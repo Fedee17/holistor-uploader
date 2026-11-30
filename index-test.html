@@ -2950,7 +2950,7 @@ function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEn
       + `<span class="concil-badge cb-ok">✓ ${r.conciliadas||0} conciliadas</span>`
       + `<span class="concil-badge cb-warn">⚠ ${r.total_a_revisar||0} total a revisar</span>`
       + `<span class="concil-badge cb-err">✗ ${r.falta_procesar||0} falta procesar</span>`
-      + ((Number(r.procesadas_antes) || 0) > 0 ? `<span class="concil-badge cb-ok">↺ ${Number(r.procesadas_antes)} en PRN de corridas anteriores</span>` : '')   // 17/11/2026 (hallazgo 14)
+      + ((Number(r.procesadas_antes) || 0) > 0 ? `<span class="concil-badge cb-ok">↺ ${Number(r.procesadas_antes)} procesadas en corridas anteriores</span>` : '')   // 17/11/2026 (hallazgo 14)
       + (_mostrarFuera ? `<span class="concil-badge cb-warn">↗ ${r.fuera_de_arca||0} en el PRN sin figurar en ARCA</span>` : '')
       + `</div>`;
     html += buildConcilSection('circle-check', 'Conciliadas — clave y total OK', (verif.conciliadas || []).map(x => ({ clave:x.clave, total:x.total })), 'ok');

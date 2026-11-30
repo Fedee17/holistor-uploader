@@ -972,6 +972,10 @@ let _sondeoEnVuelo = false;  // 17/11/2026 (hallazgo 28): hay una consulta de es
 let pollingTimeoutMax = null;
 let _procesoInicioTs = null;
 let _procesoTimeoutTotalMs = null;
+// 30/11/2026: nombres de los PDF subidos bien en la tanda actual. null = no se sabe ("Procesar ahora"): se comporta como antes.
+let _pdfsSubidosTanda = null;
+// 30/11/2026: true si el PDF ya procesado NO se subió en esta tanda (quedó en Entrada de una corrida anterior).
+function _esDeAntes(f) { return !!_pdfsSubidosTanda && !_pdfsSubidosTanda.has(titNorm(f && f.pdf)); }
 // FIX 21/09/2026 ("24 facturas"): cuando una corrida se parte en varias tandas,
 // cada tanda mostraba SOLO sus propios resultados en el cartel final y en los
 // paneles de errores/carga manual/otro cliente/discrepancias — al pasar a la
@@ -2695,7 +2699,11 @@ function iniciarPolling() {
         R.discrepancias = R.discrepancias.concat(Array.isArray(data.discrepancias) ? data.discrepancias : []);
         R.bajaConfianza = R.bajaConfianza.concat(Array.isArray(data.baja_confianza) ? data.baja_confianza : []);
         R.noEnArca = R.noEnArca.concat(Array.isArray(data.no_en_arca) ? data.no_en_arca : []);
-        R.yaProcesadas = R.yaProcesadas.concat(Array.isArray(data.ya_procesadas) ? data.ya_procesadas : []);
+        // 30/11/2026: las que quedaron en Entrada de una corrida anterior no se muestran (se descartan solas); quedan en la consola.
+        const _ypTanda = Array.isArray(data.ya_procesadas) ? data.ya_procesadas : [];
+        const _ypDeAntes = _ypTanda.filter(_esDeAntes);
+        if (_ypDeAntes.length) logProceso(`Resultado: ${_ypDeAntes.length} PDF de una corrida anterior descartado(s), no se muestran: ${_ypDeAntes.map(f => f.pdf).join(', ')}.`);
+        R.yaProcesadas = R.yaProcesadas.concat(_ypTanda.filter(f => !_esDeAntes(f)));
         R.duplicadosEnLote = R.duplicadosEnLote.concat(Array.isArray(data.duplicados_en_lote) ? data.duplicados_en_lote : []);
         if (data.resultados_por_pdf && typeof data.resultados_por_pdf === 'object') {
           Object.values(data.resultados_por_pdf).forEach(x => {
@@ -2942,7 +2950,7 @@ function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEn
       + `<span class="concil-badge cb-ok">✓ ${r.conciliadas||0} conciliadas</span>`
       + `<span class="concil-badge cb-warn">⚠ ${r.total_a_revisar||0} total a revisar</span>`
       + `<span class="concil-badge cb-err">✗ ${r.falta_procesar||0} falta procesar</span>`
-      + ((Number(r.procesadas_antes) || 0) > 0 ? `<span class="concil-badge cb-ok">↺ ${Number(r.procesadas_antes)} en PRN de corridas anteriores</span>` : '')   // 17/11/2026 (hallazgo 14)
+      + ((Number(r.procesadas_antes) || 0) > 0 ? `<span class="concil-badge cb-ok">↺ ${Number(r.procesadas_antes)} procesadas en corridas anteriores</span>` : '')   // 17/11/2026 (hallazgo 14)
       + (_mostrarFuera ? `<span class="concil-badge cb-warn">↗ ${r.fuera_de_arca||0} en el PRN sin figurar en ARCA</span>` : '')
       + `</div>`;
     html += buildConcilSection('circle-check', 'Conciliadas — clave y total OK', (verif.conciliadas || []).map(x => ({ clave:x.clave, total:x.total })), 'ok');
@@ -3724,6 +3732,7 @@ async function _startUploadTandas() {
     _corridaVencida = false;
     _corridaSinFacturas = false;
     const finDeCorrida = esperarFinDeCorrida();
+    _pdfsSubidosTanda = new Set(pending.filter(f => f.status === 'done').map(f => titNorm(f.name)));
     await escanearYProcesar();
     const corridaOk = await finDeCorrida;
     if (corridaOk === false) {
@@ -3815,7 +3824,13 @@ async function escanearYProcesar() {
 
 function manejarResultadoEscaneo(data) {
   const nuevas = Array.isArray(data.nuevas_en_escaneo) ? data.nuevas_en_escaneo.length : 0;
-  const yaProcesadas = Array.isArray(data.ya_procesadas) ? data.ya_procesadas : [];
+  let yaProcesadas = Array.isArray(data.ya_procesadas) ? data.ya_procesadas : [];
+  // 30/11/2026: las ya procesadas que NO se subieron en esta tanda quedaron en Entrada de una corrida anterior
+  // (por ejemplo, Drive no las pudo mover). No se preguntan: se descartan solas (el servidor las frena por la huella).
+  // Si el nombre no coincide (acentos, etc.), cuentan como "de antes": nunca se reprocesa algo de más.
+  const deAntes = yaProcesadas.filter(_esDeAntes);
+  yaProcesadas = yaProcesadas.filter(f => !_esDeAntes(f));
+  if (deAntes.length) logProceso(`Escaneo: ${deAntes.length} PDF ya procesado(s) que quedaron en Entrada de una corrida anterior: se descartan solos (${deAntes.map(f => f.pdf).join(', ')}).`);
   const duplicadasLote = Array.isArray(data.duplicados_en_lote) ? data.duplicados_en_lote : [];
   // Las copias repetidas dentro del lote no se preguntan: el servidor las descarta solo.
   const repetidas = yaProcesadas.length;
@@ -3824,6 +3839,12 @@ function manejarResultadoEscaneo(data) {
     showAlert(`${duplicadasLote.length} ${pluralizar(duplicadasLote.length, 'archivo es copia repetida', 'archivos son copias repetidas')} dentro del mismo lote: se procesa una sola vez.`, 'warn');
   }
 
+  // 30/11/2026: si solo quedaron PDF de antes, hay que mandar la pasada real igual para que el servidor los saque de Entrada.
+  if (nuevas === 0 && repetidas === 0 && deAntes.length > 0) {
+    logProceso('Escaneo: solo había PDF ya procesados de una corrida anterior; se descartan.');
+    sendFlush(false, false);
+    return;
+  }
   if (nuevas === 0 && repetidas === 0) {
     logProceso('Escaneo: no hay facturas de este cliente/período en la carpeta de entrada.');
     showAlert('No hay facturas para procesar: la carpeta de entrada no tiene PDFs de este cliente y período.', 'warn');
@@ -3940,7 +3961,8 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
     logProceso('Escaneo: usuario eligió reprocesar todo.');
     _procesoInicioTs = null;
     _procesoTimeoutTotalMs = null;
-    sendFlush(true, false);
+    // 30/11/2026: reprocesar solo las ya procesadas de esta subida (las que muestra el cartel).
+    sendFlush(true, false, undefined, _pdfsSubidosTanda ? yaProcesadas.map(f => f.pdf) : undefined);
   });
    document.getElementById('btnEscaneoNo').addEventListener('click', () => {
     fondo.remove();
@@ -3957,7 +3979,7 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
   });
 }
 
-async function sendFlush(forzar, soloEscanear, reintentarPdfs) {
+async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
   actualizarPeriodo(true); // releer el desplegable antes de mandar nada a n8n, por la misma razón que en el Excel
   if (!validarPrecondiciones()) return;
   if (!asegurarToken()) { showAlert('Sin clave de acceso no se puede procesar.', 'error'); return; }
@@ -3980,7 +4002,9 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs) {
         tiene_registro: registroSubido,
         forzar: forzar === true,
         soloEscanear: soloEscanear === true,
-        reintentar_pdfs: Array.isArray(reintentarPdfs) ? reintentarPdfs : []
+        reintentar_pdfs: Array.isArray(reintentarPdfs) ? reintentarPdfs : [],
+        // 30/11/2026: solo cuando el cartel lo manda; sin este campo el servidor reprocesa todo, como antes.
+        ...(forzar === true && Array.isArray(forzarPdfs) ? { forzar_pdfs: forzarPdfs } : {})
       })
     }, FETCH_TIMEOUT_MS);
     const data = await jsonSeguro(res);
@@ -4024,6 +4048,7 @@ async function procesarAhoraConEspera() {
   if (!exigirRegistro()) return;
   showAlert('Esperando indexación de Drive…', 'info');
   await sleep(DRIVE_INDEX_DELAY_MS);
+  _pdfsSubidosTanda = null;   // 30/11/2026: sin subida, no se sabe cuáles son "de ahora": queda como antes
   await escanearYProcesar();
 }
 

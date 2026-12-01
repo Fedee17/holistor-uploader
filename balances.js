@@ -38,6 +38,24 @@ const BALANCES_CODIGO_CLAVE_INCORRECTA = 'CLAVE_INCORRECTA';
 // Código de fallo cuando "procesar" no encontró ningún PDF subido (no corresponde a un archivo en particular)
 const BALANCES_CODIGO_SIN_PDFS = 'SIN_PDFS';
 
+// Grupos de fallos del resultado ("Por qué no se guardaron" y "Problemas a revisar"), en este orden.
+// Un fallo sin código o con un código que no está acá va a "Otros problemas" (el último).
+const BALANCES_GRUPOS_FALLOS = [
+  { id: 'banco', codigos: ['BANCO_NO_HABILITADO'], tono: 'alerta', titulo: 'Banco no habilitado para este cliente',
+    causa: 'Son de bancos que este cliente no tiene habilitados.', ayuda: '' },
+  { id: 'sinTexto', codigos: ['PDF_SIN_TEXTO'], tono: 'info', titulo: 'PDF sin texto',
+    causa: 'Son PDF sin texto (imagen).', ayuda: 'Pasa cuando el resumen se imprime a PDF. Descargalo del home banking y subilo de nuevo.' },
+  { id: 'formato', codigos: ['FORMATO_NO_ADMITIDO'], tono: 'info', titulo: 'Formato no admitido',
+    causa: 'Son el listado "Últimos Movimientos", no el resumen de cuenta.', ayuda: 'Descargá el resumen mensual de la cuenta y subilo de nuevo.' },
+  { id: 'sinLectura', codigos: ['BANCO_RECHAZADO'], tono: 'error', titulo: 'Banco sin lectura',
+    causa: 'Son de un banco que todavía no se puede leer.', ayuda: 'Por ahora se leen Galicia, Nación, Santander, Macro y Credicoop.' },
+  { id: 'clave', codigos: [BALANCES_CODIGO_PDF_CON_CLAVE, BALANCES_CODIGO_CLAVE_INCORRECTA], tono: 'error', titulo: 'PDF con contraseña',
+    causa: 'Tienen contraseña.', ayuda: 'Volvé a subirlos e ingresá la contraseña.' },
+  { id: 'otros', codigos: [], tono: 'alerta', titulo: 'Otros problemas',
+    causa: 'Otros problemas.', ayuda: 'Mirá el detalle de cada archivo abajo.' },
+];
+const BALANCES_RENGLONES_VISIBLES = 3; // renglones por grupo antes del botón "y N más"
+
 // Bancos que el sistema sabe leer (los únicos que acepta el servidor al dar de alta)
 const BALANCES_BANCOS = ['Galicia', 'Macro', 'Nación', 'Santander', 'Credicoop'];
 
@@ -142,10 +160,12 @@ function balancesClaveBanco(banco) {
   return ['galicia', 'macro', 'nacion', 'santander', 'credicoop'].includes(limpio) ? limpio : null;
 }
 
-function balancesChipBanco(banco) {
+// `cantidad` (opcional) se agrega después del nombre, por ejemplo "Galicia 9"
+function balancesChipBanco(banco, cantidad) {
   const clave = balancesClaveBanco(banco);
   const color = clave ? `var(--tabla-${clave})` : 'var(--tabla-acento)';
-  return `<span class="tabla-chip" style="--c:${color}">${balancesEscapar(banco)}</span>`;
+  const extra = cantidad === undefined ? '' : ` <span class="balances-num">${Number(cantidad) || 0}</span>`;
+  return `<span class="tabla-chip" style="--c:${color}">${balancesEscapar(banco)}${extra}</span>`;
 }
 
 // Cuando cambia el cliente elegido, mostramos qué bancos tiene habilitados
@@ -155,7 +175,7 @@ el.selectCliente.addEventListener('change', () => {
   const info = balancesEstado.clientes.find(c => c.cliente === nombre);
 
   el.bancosHabilitados.innerHTML = info
-    ? '<span class="balances-nota">Bancos habilitados</span>' + info.bancos.map(balancesChipBanco).join('')
+    ? '<span class="balances-nota">Bancos habilitados</span>' + info.bancos.map(b => balancesChipBanco(b)).join('')
     : '';
 
   el.btnProcesar.disabled = balancesEstado.archivos.length === 0 || !el.selectCliente.value;
@@ -222,7 +242,7 @@ function balancesRedibujarAltaBanco() {
 
   el.altaBancoCliente.textContent = cliente || 'Elegí primero un cliente arriba';
   el.altaBancoChips.innerHTML = tiene.length
-    ? tiene.map(balancesChipBanco).join('')
+    ? tiene.map(b => balancesChipBanco(b)).join('')
     : '<span class="balances-nota">Ninguno todavía</span>';
   balancesDibujarCasillas(el.altaBancoBancos, 'balances-alta-banco-banco', tiene);
   el.btnConfirmarBanco.disabled = !cliente || faltan.length === 0;
@@ -916,24 +936,20 @@ function balancesMostrarSeccionResultados(mostrar) {
 function balancesMostrarResultado(data) {
   balancesMostrarSeccionResultados(true);
 
-  const huboFallos = (data.fallos || []).length > 0;
+  const fallos = data.fallos || [];
+  const huboFallos = fallos.length > 0;
 
   // "Con problemas" = archivos distintos en la lista de fallos (no la cantidad de renglones)
   const totalPdfs = data.total_pdfs || 0;
-  // "Hoja RESULTADOS" no es un PDF: no cuenta acá, pero su fallo se sigue mostrando en el desplegable
-  const conProblemas = new Set(
-    (data.fallos || []).map(fallo => String(fallo.archivo || '').trim()).filter(archivo => archivo !== 'Hoja RESULTADOS')
-  ).size;
+  const conProblemas = balancesContarArchivos(fallos);
   const guardados = Math.max(totalPdfs - conProblemas, 0);
-  let textoResumen;
-  if (!huboFallos) {
-    textoResumen = `Se procesaron ${data.pdfs_procesados || 0} de ${totalPdfs} resúmenes.`;
-  } else if (conProblemas === 0) {
+  // Las tres cifras ya dicen cuántos se guardaron: solo queda la frase del caso especial
+  let textoResumen = '';
+  if (huboFallos && conProblemas === 0) {
     const guardadosTexto = totalPdfs === 1 ? 'Se guardó 1 resumen' : `Se guardaron ${totalPdfs} resúmenes`;
     textoResumen = `${guardadosTexto}, pero hubo un problema al actualizar la hoja. Revisá el detalle.`;
-  } else {
-    textoResumen = `Se revisaron ${totalPdfs} resúmenes: ${guardados} ${guardados === 1 ? 'guardado' : 'guardados'}, ${conProblemas} ${conProblemas === 1 ? 'con problema' : 'con problemas'}.`;
   }
+  const gruposFallos = balancesAgruparFallos(fallos);
 
   // Tipos de aviso según el comienzo del mensaje; los no reconocidos van a "otros" (nunca se descartan)
   const gruposAvisos = {
@@ -963,14 +979,7 @@ function balancesMostrarResultado(data) {
   // y la lista de archivos; se agrupa acá, al pintar, sin guardar nada nuevo
   const renglonesSinMovimientos = balancesCompactarSinMovimientos(gruposAvisos.sinMovimientos);
 
-  const renglonesFallos = (data.fallos || []).map(fallo => `
-    <li>
-      <span class="balances-archivo" title="${balancesEscapar(fallo.archivo)}">${balancesEscapar(fallo.archivo)}</span>
-      <span>${balancesEscapar(fallo.motivo)}</span>
-    </li>
-  `);
-
-  // Arriba: subtítulo con el texto de siempre y las tres cifras (número en fuente mono)
+  // Arriba: subtítulo (solo en el caso especial), las tres cifras (número en fuente mono) y "Por qué no se guardaron"
   el.resultadoSubtitulo.textContent = textoResumen;
   el.resultadoResumen.innerHTML = `
     <div class="balances-cifras">
@@ -978,15 +987,139 @@ function balancesMostrarResultado(data) {
       <div class="balances-cifra balances-cifra-alerta"><div class="balances-cifra-etiqueta">Con problemas</div><div class="balances-cifra-valor">${conProblemas}</div></div>
       <div class="balances-cifra"><div class="balances-cifra-etiqueta">Reemplazados</div><div class="balances-cifra-valor">${gruposAvisos.reemplazados.length}</div></div>
     </div>
-  `;
+  ` + balancesArmarPorQue(gruposFallos, guardados);
 
-  el.resultadoFallos.innerHTML = balancesArmarDesplegable('Problemas a revisar', renglonesFallos, 'error', true);
+  el.resultadoFallos.innerHTML = balancesArmarDesplegable('Problemas a revisar', fallos, 'error', true, balancesArmarGruposFallos(gruposFallos));
   el.resultadoAvisos.innerHTML =
     balancesArmarDesplegable('Totales que no coinciden', gruposAvisos.totales, 'alerta') +
     balancesArmarDesplegable('Sin movimientos', renglonesSinMovimientos, 'info') +
     balancesArmarDesplegable('Otros avisos', gruposAvisos.otros, 'info') +
     balancesArmarDesplegable('Resúmenes reemplazados', gruposAvisos.reemplazados, 'info');
 }
+
+// Cantidad de archivos distintos en una lista de fallos. "Hoja RESULTADOS" no es un PDF: no cuenta,
+// pero su fallo se sigue mostrando en "Problemas a revisar".
+function balancesContarArchivos(fallos) {
+  return new Set(
+    fallos.map(fallo => String(fallo.archivo || '').trim()).filter(archivo => archivo !== 'Hoja RESULTADOS')
+  ).size;
+}
+
+// Reparte los fallos en los grupos de BALANCES_GRUPOS_FALLOS (cada grupo con sus fallos y su cantidad de archivos)
+function balancesAgruparFallos(fallos) {
+  const grupos = BALANCES_GRUPOS_FALLOS.map(grupo => ({ ...grupo, fallos: [] }));
+  const otros = grupos[grupos.length - 1];
+  fallos.forEach(fallo => {
+    (grupos.find(grupo => grupo.codigos.includes(fallo.codigo)) || otros).fallos.push(fallo);
+  });
+  grupos.forEach(grupo => { grupo.archivos = balancesContarArchivos(grupo.fallos); });
+  return grupos;
+}
+
+// "Macro", "Galicia y Macro", "Galicia, Macro y Credicoop"
+function balancesListaConY(items) {
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}` : items.join('');
+}
+
+// Chips "Galicia 9", "Nación 7"… con los archivos distintos de cada banco, en el orden de BALANCES_BANCOS
+function balancesChipsPorBanco(fallos) {
+  const porBanco = new Map();
+  fallos.forEach(fallo => {
+    const banco = String(fallo.banco || '').trim();
+    if (!banco) return;
+    if (!porBanco.has(banco)) porBanco.set(banco, []);
+    porBanco.get(banco).push(fallo);
+  });
+  const orden = banco => {
+    const i = BALANCES_BANCOS.findIndex(b => balancesClaveBanco(b) === balancesClaveBanco(banco));
+    return i === -1 ? BALANCES_BANCOS.length : i;
+  };
+  return [...porBanco.keys()]
+    .sort((a, b) => orden(a) - orden(b))
+    .map(banco => balancesChipBanco(banco, balancesContarArchivos(porBanco.get(banco))))
+    .join('');
+}
+
+// Cuadro "Por qué no se guardaron": un renglón por grupo con archivos (cantidad, causa y ayuda).
+// Sin grupos con archivos no se muestra.
+function balancesArmarPorQue(grupos, guardados) {
+  const conArchivos = grupos.filter(grupo => grupo.archivos > 0);
+  if (conArchivos.length === 0) return '';
+
+  const cliente = (balancesEstado.ultimoProceso && balancesEstado.ultimoProceso.cliente) || el.selectCliente.value;
+  const renglones = conArchivos.map(grupo => {
+    let chips = '';
+    let ayuda = grupo.ayuda;
+    if (grupo.id === 'banco') {
+      chips = `<div class="balances-porque-chips">${balancesChipsPorBanco(grupo.fallos)}</div>`;
+      const habilitados = balancesBancosDe(cliente);
+      ayuda = habilitados.length
+        ? `${cliente} solo tiene habilitado ${balancesListaConY(habilitados)}.`
+        : `${cliente} no tiene ningún banco habilitado.`;
+    }
+    return `
+      <div class="balances-porque-causa">
+        <div class="balances-porque-num">${grupo.archivos}</div>
+        <div>
+          <p class="balances-porque-texto">${balancesEscapar(grupo.causa)}</p>
+          ${chips}
+          <p class="balances-porque-ayuda">${balancesEscapar(ayuda)}</p>
+        </div>
+      </div>
+    `;
+  });
+
+  // Pregunta destacada: nada guardado, algún banco no habilitado y solo fallos de banco no habilitado o sin texto
+  const grupoBanco = grupos.find(grupo => grupo.id === 'banco');
+  const soloBancoOSinTexto = grupos.every(grupo => grupo.fallos.length === 0 || grupo.id === 'banco' || grupo.id === 'sinTexto');
+  const pregunta = guardados === 0 && grupoBanco.fallos.length > 0 && soloBancoOSinTexto
+    ? '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de un banco de este cliente. <b>¿Elegiste el cliente correcto?</b> Si los bancos son de este cliente, agregalos con «+ Agregar banco a un cliente».</p>'
+    : '';
+
+  return `
+    <section class="balances-porque">
+      <h3>Por qué no se guardaron</h3>
+      ${renglones.join('')}
+      ${pregunta}
+    </section>
+  `;
+}
+
+// Contenido de "Problemas a revisar": un recuadro por grupo con sus renglones (archivo y motivo tal como
+// viene de n8n). Se ven los primeros BALANCES_RENGLONES_VISIBLES; el resto, con el botón "y N más".
+function balancesArmarGruposFallos(grupos) {
+  return `<div class="balances-grupos-fallos">${grupos.filter(grupo => grupo.fallos.length > 0).map(grupo => {
+    const renglones = grupo.fallos.map((fallo, i) => `
+      <li${i >= BALANCES_RENGLONES_VISIBLES ? ' hidden' : ''}>
+        <span class="balances-archivo">${balancesEscapar(fallo.archivo)}</span>
+        <span class="balances-motivo">${balancesEscapar(fallo.motivo)}</span>
+      </li>
+    `).join('');
+    const resto = grupo.fallos.length - BALANCES_RENGLONES_VISIBLES;
+    const boton = resto > 0
+      ? `<button type="button" class="balances-link-boton balances-ver-mas" aria-expanded="false" data-resto="${resto}">y ${resto} más ▾</button>`
+      : '';
+    return `
+      <section class="balances-grupo-fallos balances-grupo-${grupo.tono}">
+        <h4>${balancesEscapar(grupo.titulo)} <span class="balances-grupo-cuenta">${grupo.fallos.length}</span></h4>
+        <ul>${renglones}</ul>
+        ${boton}
+      </section>
+    `;
+  }).join('')}</div>`;
+}
+
+// "y N más" / "Ver menos" de cada grupo de "Problemas a revisar"
+el.resultadoFallos.addEventListener('click', evento => {
+  const boton = evento.target.closest('.balances-ver-mas');
+  if (!boton) return;
+  const abrir = boton.getAttribute('aria-expanded') !== 'true';
+  boton.closest('.balances-grupo-fallos')
+    .querySelectorAll(`li:nth-child(n+${BALANCES_RENGLONES_VISIBLES + 1})`)
+    .forEach(li => { li.hidden = !abrir; });
+  boton.setAttribute('aria-expanded', String(abrir));
+  boton.textContent = abrir ? 'Ver menos ▴' : `y ${boton.dataset.resto} más ▾`;
+});
 
 // Agrupa los avisos "Sin movimientos" por cuenta (clave banco|cuenta|moneda) y arma un renglón por cuenta.
 // Orden: por banco y después por cuenta, según el orden en que vinieron los avisos.
@@ -1023,8 +1156,8 @@ function balancesCompactarSinMovimientos(avisos) {
 }
 
 // Desplegable con una etiqueta de color en el título y la cantidad. Cerrado por defecto salvo `abierto`.
-// Sin renglones no se muestra nada.
-function balancesArmarDesplegable(titulo, renglones, tono, abierto) {
+// Sin renglones no se muestra nada. `contenido` (opcional) reemplaza a la lista armada con los renglones.
+function balancesArmarDesplegable(titulo, renglones, tono, abierto, contenido) {
   if (renglones.length === 0) return '';
   return `
     <details class="balances-desplegable"${abierto ? ' open' : ''}>
@@ -1032,7 +1165,7 @@ function balancesArmarDesplegable(titulo, renglones, tono, abierto) {
         <span class="balances-etiqueta balances-etiqueta-${tono}">${titulo}</span>
         <span class="balances-num">${renglones.length}</span>
       </summary>
-      <ul>${renglones.join('')}</ul>
+      ${contenido === undefined ? `<ul>${renglones.join('')}</ul>` : contenido}
     </details>
   `;
 }

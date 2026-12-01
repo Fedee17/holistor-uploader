@@ -505,6 +505,157 @@ button:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* ---------- Resultado: "Por qué no se guardaron" ---------- */
+
+.balances-porque {
+  margin-top: 1.75rem;
+  background: var(--tabla-superficie-2);
+  border: 1px solid var(--tabla-linea-suave);
+  border-radius: 10px;
+  padding: 1.125rem;
+}
+
+.balances-porque h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.balances-porque-causa {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--tabla-linea-suave);
+}
+
+.balances-porque h3 + .balances-porque-causa {
+  border-top: 0;
+}
+
+.balances-porque-num {
+  min-width: 2.25rem;
+  font-family: var(--tabla-fuente-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--balances-color-alerta);
+}
+
+.balances-porque-texto {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.balances-porque-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.4rem;
+}
+
+.balances-porque-ayuda {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+  color: var(--balances-color-texto-secundario);
+}
+
+.balances-porque-pregunta {
+  margin: 0.25rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--balances-color-primario) 35%, transparent);
+  background: color-mix(in srgb, var(--balances-color-primario) 10%, var(--balances-color-superficie));
+  font-size: 0.9rem;
+}
+
+/* ---------- Resultado: "Problemas a revisar" agrupado ---------- */
+
+#balances-resultado-fallos .balances-desplegable {
+  margin-top: 1.75rem;
+}
+
+#balances-seccion-resultados > .balances-acciones {
+  margin-top: 1.75rem;
+}
+
+.balances-grupos-fallos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 0.25rem 0.9rem 0.9rem;
+}
+
+.balances-grupo-fallos {
+  background: var(--tabla-superficie-2);
+  border: 1px solid var(--tabla-linea-suave);
+  border-left: 4px solid var(--balances-color-alerta);
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem;
+}
+
+.balances-grupo-info {
+  border-left-color: var(--balances-color-info);
+}
+
+.balances-grupo-error {
+  border-left-color: var(--balances-color-error);
+}
+
+.balances-grupo-fallos h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.balances-grupo-cuenta {
+  font-family: var(--tabla-fuente-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--tabla-linea-suave);
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto-secundario);
+}
+
+.balances-desplegable .balances-grupo-fallos ul {
+  padding: 0;
+}
+
+.balances-desplegable .balances-grupo-fallos li {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+}
+
+.balances-desplegable .balances-grupo-fallos li:first-child {
+  border-top: 0;
+}
+
+.balances-desplegable .balances-grupo-fallos li[hidden] {
+  display: none;
+}
+
+.balances-grupo-fallos .balances-archivo {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--balances-color-texto);
+}
+
+.balances-motivo {
+  color: var(--balances-color-texto-secundario);
+}
+
+.balances-ver-mas {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+
 /* ---------- Ventana de contraseña de PDF ---------- */
 
 .balances-dialogo {

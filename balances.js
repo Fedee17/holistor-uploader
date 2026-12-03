@@ -41,6 +41,8 @@ const BALANCES_CODIGO_SIN_PDFS = 'SIN_PDFS';
 // Grupos de fallos del resultado ("Por qué no se guardaron" y "Problemas a revisar"), en este orden.
 // Un fallo sin código o con un código que no está acá va a "Otros problemas" (el último).
 const BALANCES_GRUPOS_FALLOS = [
+  { id: 'otroCliente', codigos: ['CUIT_OTRO_CLIENTE'], tono: 'error', titulo: 'Resumen de otro cliente',
+    causa: 'Son resúmenes de otro cliente.', ayuda: '' },
   { id: 'banco', codigos: ['BANCO_NO_HABILITADO'], tono: 'alerta', titulo: 'Banco no habilitado para este cliente',
     causa: 'Son de bancos que este cliente no tiene habilitados.', ayuda: '' },
   { id: 'sinTexto', codigos: ['PDF_SIN_TEXTO'], tono: 'info', titulo: 'PDF sin texto',
@@ -1136,6 +1138,8 @@ function balancesArmarPorQue(grupos, guardados) {
       ayuda = habilitados.length
         ? `${cliente} solo tiene habilitado ${balancesListaConY(habilitados)}.`
         : `${cliente} no tiene ningún banco habilitado.`;
+    } else if (grupo.id === 'otroCliente') {
+      ayuda = `El CUIT impreso en el PDF no es el de ${cliente}.`;
     }
     return `
       <div class="balances-porque-causa">
@@ -1149,12 +1153,16 @@ function balancesArmarPorQue(grupos, guardados) {
     `;
   });
 
-  // Pregunta destacada: nada guardado, algún banco no habilitado y solo fallos de banco no habilitado o sin texto
-  const grupoBanco = grupos.find(grupo => grupo.id === 'banco');
-  const soloBancoOSinTexto = grupos.every(grupo => grupo.fallos.length === 0 || grupo.id === 'banco' || grupo.id === 'sinTexto');
-  const pregunta = guardados === 0 && grupoBanco.fallos.length > 0 && soloBancoOSinTexto
-    ? '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de un banco de este cliente. <b>¿Elegiste el cliente correcto?</b> Si los bancos son de este cliente, agregalos con «+ Agregar banco a un cliente».</p>'
-    : '';
+  // Pregunta destacada: nada guardado, algún fallo de banco no habilitado o de otro cliente, y solo fallos
+  // de banco no habilitado, sin texto u otro cliente
+  const conFallos = id => grupos.find(grupo => grupo.id === id).fallos.length > 0;
+  const soloEsosGrupos = grupos.every(grupo => grupo.fallos.length === 0 || ['banco', 'sinTexto', 'otroCliente'].includes(grupo.id));
+  let pregunta = '';
+  if (guardados === 0 && (conFallos('banco') || conFallos('otroCliente')) && soloEsosGrupos) {
+    pregunta = conFallos('otroCliente')
+      ? '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de este cliente. <b>¿Elegiste el cliente correcto?</b> Elegí el cliente de arriba y volvé a subirlos.</p>'
+      : '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de un banco de este cliente. <b>¿Elegiste el cliente correcto?</b> Si los bancos son de este cliente, agregalos con «+ Agregar banco a un cliente».</p>';
+  }
 
   return `
     <section class="balances-porque">

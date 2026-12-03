@@ -444,8 +444,18 @@ function calcularTimeoutProceso(cantidadFacturas) {
 // ──────────────────────────────────────────────────────────────────────────────
 const TOKEN_HEADER = 'X-Holistor-Token';
 const TOKEN_STORAGE_KEY = 'holistor_token_v1';
+// 03/12/2026: la clave viaja en un encabezado HTTP. Un texto con saltos de línea, caracteres
+// fuera de latin-1 o muy largo (ej. se pegó otra cosa) hace que el navegador no mande el pedido
+// y la página quedaba en "Error al cargar" sin pedir la clave de nuevo.
+function claveValida(t) {
+  return !!t && t.length <= 500 && /^[\x20-\x7E\xA0-\xFF]+$/.test(t);
+}
 function obtenerToken() {
-  try { return sessionStorage.getItem(TOKEN_STORAGE_KEY) || ''; } catch(e) { return ''; }
+  try {
+    const t = sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    if (t && !claveValida(t)) { sessionStorage.removeItem(TOKEN_STORAGE_KEY); return ''; }
+    return t;
+  } catch(e) { return ''; }
 }
 function guardarToken(t) {
   try { if (t) sessionStorage.setItem(TOKEN_STORAGE_KEY, t); else sessionStorage.removeItem(TOKEN_STORAGE_KEY); } catch(e) {}
@@ -456,7 +466,15 @@ function guardarToken(t) {
 function pedirToken(mensaje) {
   const actual = obtenerToken();
   const t = window.prompt(mensaje || 'Ingresá la clave de acceso del sistema Holistor:', '');
-  const limpio = String(t || '').trim();
+  let limpio = String(t || '').trim();
+  if (limpio && !claveValida(limpio)) {
+    const t2 = window.prompt('Eso no parece la clave (tiene saltos de línea, caracteres raros o es demasiado largo). Copiá solo la clave y pegala de nuevo:', '');
+    limpio = String(t2 || '').trim();
+    if (limpio && !claveValida(limpio)) {
+      limpio = '';
+      showAlert('No se guardó la clave: lo pegado no es una clave válida. Recargá la página y pegá solo la clave.', 'error');
+    }
+  }
   if (limpio) { guardarToken(limpio); return limpio; }
   return actual;
 }
@@ -1519,7 +1537,7 @@ async function loadClientes(forzar = false) {
   sel.innerHTML = '<option value="">— Cargando… —</option>';
   try {
     const res = await fetchConTimeout(WEBHOOK.clientes(), {}, 30000);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) { const errHttp = new Error('HTTP ' + res.status); errHttp.status = res.status; throw errHttp; }
     const lista = await res.json();
     if (!Array.isArray(lista) || !lista.length) throw new Error('Lista vacía');
     const listaValida = lista.filter(c =>
@@ -1535,7 +1553,11 @@ async function loadClientes(forzar = false) {
     sel.innerHTML = '<option value="">— Error al cargar —</option>';
     sel.disabled = false;
     hint.className = 'field-error';
-    hint.innerHTML = 'No se pudo cargar la lista. <a href="#" onclick="loadClientes(true);return false;" style="color:inherit;text-decoration:underline;">Reintentar</a>';
+    // 03/12/2026: con 401/403 la clave ya se borró (fetchConTimeout): se ofrece volver a ingresarla.
+    const claveMal = !!(e && (e.status === 401 || e.status === 403));
+    hint.innerHTML = claveMal
+      ? 'La clave de acceso no es válida o venció. <a href="#" onclick="pedirToken();loadClientes(true);return false;" style="color:inherit;text-decoration:underline;">Ingresar la clave</a>'
+      : 'No se pudo cargar la lista. <a href="#" onclick="loadClientes(true);return false;" style="color:inherit;text-decoration:underline;">Reintentar</a>';
   }
 }
 

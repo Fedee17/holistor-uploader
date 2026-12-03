@@ -32,11 +32,17 @@
     <section id="balances-seccion-cliente" class="balances-card">
       <h2>Paso 1 <b>Elegí el cliente</b></h2>
 
-      <div class="balances-campo">
-        <label for="balances-select-cliente">Cliente</label>
-        <select id="balances-select-cliente">
-          <option value="">Cargando clientes…</option>
-        </select>
+      <div class="balances-fila-cliente">
+        <div class="balances-campo">
+          <label for="balances-select-cliente">Cliente</label>
+          <select id="balances-select-cliente">
+            <option value="">Cargando clientes…</option>
+          </select>
+        </div>
+        <div class="balances-campo">
+          <label for="balances-cuit-cliente">CUIT</label>
+          <input type="text" id="balances-cuit-cliente" readonly tabindex="-1" placeholder="—">
+        </div>
       </div>
 
       <!-- "Bancos habilitados" + un chip por banco (lo arma balances.js) -->
@@ -54,9 +60,16 @@
           <h3>Agregar cliente</h3>
           <p class="balances-nota">Nombre tal como va a figurar en la lista, y los bancos con los que opera. Podés tildar más de uno. Solo aparecen los bancos que el sistema sabe leer.</p>
 
-          <div class="balances-campo">
-            <label for="balances-alta-nombre">Nombre del cliente</label>
-            <input type="text" id="balances-alta-nombre" placeholder="Ej.: Abast. El Cimarrón" autocomplete="off">
+          <div class="balances-fila-cliente balances-fila-cliente-alta">
+            <div class="balances-campo">
+              <label for="balances-alta-nombre">Nombre del cliente</label>
+              <input type="text" id="balances-alta-nombre" placeholder="Ej.: Abast. El Cimarrón" autocomplete="off">
+            </div>
+            <div class="balances-campo">
+              <label for="balances-alta-cuit">CUIT</label>
+              <input type="text" id="balances-alta-cuit" inputmode="numeric" autocomplete="off" placeholder="20-12345678-6" maxlength="13" aria-describedby="balances-alta-cuit-estado">
+              <span id="balances-alta-cuit-estado" class="balances-nota" aria-live="polite"></span>
+            </div>
           </div>
 
           <div class="balances-campo" role="group" aria-labelledby="balances-alta-cliente-bancos-titulo">

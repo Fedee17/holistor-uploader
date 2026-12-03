@@ -90,6 +90,52 @@
   outline-offset: 1px;
 }
 
+/* Cliente + CUIT en la misma fila */
+.balances-fila-cliente {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  column-gap: 0.9rem;
+  align-items: end;
+}
+
+/* En el alta, el aviso del CUIT va debajo del campo: se alinea por arriba para que los dos campos
+   queden a la misma altura aunque haya aviso */
+.balances-fila-cliente-alta {
+  align-items: start;
+}
+
+/* CUIT de solo lectura: se ve que ahí no se escribe */
+.balances-campo input[type="text"][readonly] {
+  font-family: var(--tabla-fuente-mono);
+  font-variant-numeric: tabular-nums;
+  border-style: dashed;
+  background: var(--balances-color-fondo);
+  cursor: default;
+  caret-color: transparent;
+}
+
+.balances-campo input[type="text"][readonly]:focus-visible {
+  outline: none;
+}
+
+/* Aviso en vivo debajo del CUIT del alta */
+.balances-alta #balances-alta-cuit-estado {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+#balances-alta-cuit-estado:empty {
+  display: none;
+}
+
+.balances-cuit-ok {
+  color: var(--balances-color-exito);
+}
+
+.balances-cuit-error {
+  color: var(--balances-color-error);
+}
+
 /* "Bancos habilitados" en gris seguido de los chips de cada banco */
 .balances-chips-linea {
   display: flex;
@@ -717,7 +763,8 @@ button:focus-visible {
     padding: 1rem;
   }
 
-  .balances-cifras {
+  .balances-cifras,
+  .balances-fila-cliente {
     grid-template-columns: minmax(0, 1fr);
   }
 

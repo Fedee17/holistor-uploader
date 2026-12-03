@@ -65,12 +65,15 @@ const BALANCES_BANCOS = ['Galicia', 'Macro', 'Nación', 'Santander', 'Credicoop'
 
 const el = {
   selectCliente: document.getElementById('balances-select-cliente'),
+  cuitCliente: document.getElementById('balances-cuit-cliente'),
   bancosHabilitados: document.getElementById('balances-bancos-habilitados'),
   btnAltaCliente: document.getElementById('balances-btn-alta-cliente'),
   btnAltaBanco: document.getElementById('balances-btn-alta-banco'),
 
   altaCliente: document.getElementById('balances-alta-cliente'),
   altaNombre: document.getElementById('balances-alta-nombre'),
+  altaCuit: document.getElementById('balances-alta-cuit'),
+  altaCuitEstado: document.getElementById('balances-alta-cuit-estado'),
   altaClienteBancos: document.getElementById('balances-alta-cliente-bancos'),
   btnConfirmarCliente: document.getElementById('balances-btn-confirmar-cliente'),
   btnCancelarCliente: document.getElementById('balances-btn-cancelar-cliente'),
@@ -121,6 +124,7 @@ const el = {
 
 async function balancesCargarClientes() {
   el.selectCliente.innerHTML = '<option value="">Cargando clientes…</option>';
+  el.cuitCliente.value = ''; // se vuelve a llenar cuando se elige un cliente
 
   try {
     const resp = await fetch(`${BALANCES_URL_BASE}/balances-clientes`);
@@ -173,6 +177,7 @@ function balancesChipBanco(banco, cantidad) {
 el.selectCliente.addEventListener('change', () => {
   const nombre = el.selectCliente.value;
   const info = balancesEstado.clientes.find(c => c.cliente === nombre);
+  el.cuitCliente.value = info ? balancesFormatearCuit(info.cuit) : '';
 
   el.bancosHabilitados.innerHTML = info
     ? '<span class="balances-nota">Bancos habilitados</span>' + info.bancos.map(b => balancesChipBanco(b)).join('')
@@ -202,6 +207,8 @@ function balancesAbrirAlta(cual) {
   balancesMostrarMensajeAlta('', 'nota');
 
   el.altaNombre.value = '';
+  el.altaCuit.value = '';
+  el.altaCuitEstado.textContent = '';
   balancesDibujarCasillas(el.altaClienteBancos, 'balances-alta-cliente-banco', []);
   if (cual === 'banco') balancesRedibujarAltaBanco();
 
@@ -229,6 +236,49 @@ function balancesNormalizarNombre(nombre) {
   return String(nombre || '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+// CUIT: solo los números
+function balancesSoloNumerosCuit(texto) {
+  return String(texto || '').replace(/\D/g, '');
+}
+
+// 11 números con dígito verificador correcto (misma regla que n8n, "Validar y Preparar Alta")
+function balancesCuitValido(texto) {
+  const n = balancesSoloNumerosCuit(texto);
+  if (n.length !== 11) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((acc, p, i) => acc + p * Number(n[i]), 0);
+  let dv = 11 - (suma % 11);
+  if (dv === 11) dv = 0;
+  if (dv === 10) dv = 9;
+  return dv === Number(n[10]);
+}
+
+// "20123456786" → "20-12345678-6". Si no son 11 números, devuelve ''
+function balancesFormatearCuit(texto) {
+  const n = balancesSoloNumerosCuit(texto);
+  return n.length === 11 ? `${n.slice(0, 2)}-${n.slice(2, 10)}-${n.slice(10)}` : '';
+}
+
+// Aviso en vivo debajo del CUIT del alta (el control que frena el alta se hace al confirmar)
+el.altaCuit.addEventListener('input', () => {
+  const n = balancesSoloNumerosCuit(el.altaCuit.value);
+  let texto = '';
+  let clase = 'balances-nota';
+  if (n.length > 11) {
+    texto = 'Tiene más de 11 números.';
+    clase += ' balances-cuit-error';
+  } else if (n.length === 11 && balancesCuitValido(n)) {
+    texto = '✓ CUIT válido';
+    clase += ' balances-cuit-ok';
+    el.altaCuit.value = balancesFormatearCuit(n);
+  } else if (n.length === 11) {
+    texto = 'El dígito verificador no coincide. Revisá el número.';
+    clase += ' balances-cuit-error';
+  }
+  el.altaCuitEstado.textContent = texto;
+  el.altaCuitEstado.className = clase;
+});
+
 function balancesBancosDe(cliente) {
   const info = balancesEstado.clientes.find(c => c.cliente === cliente);
   return info ? info.bancos : [];
@@ -240,7 +290,15 @@ function balancesRedibujarAltaBanco() {
   const tiene = balancesBancosDe(cliente);
   const faltan = BALANCES_BANCOS.filter(b => !tiene.includes(b));
 
-  el.altaBancoCliente.textContent = cliente || 'Elegí primero un cliente arriba';
+  if (!cliente) {
+    el.altaBancoCliente.textContent = 'Elegí primero un cliente arriba';
+  } else {
+    // El CUIT se muestra, no se edita: el servidor usa el que ya tiene el cliente
+    const info = balancesEstado.clientes.find(c => c.cliente === cliente);
+    const cuit = balancesFormatearCuit(info && info.cuit);
+    el.altaBancoCliente.innerHTML = `${balancesEscapar(cliente)} · ` +
+      (cuit ? `CUIT <span class="balances-num">${cuit}</span>` : 'sin CUIT cargado');
+  }
   el.altaBancoChips.innerHTML = tiene.length
     ? tiene.map(b => balancesChipBanco(b)).join('')
     : '<span class="balances-nota">Ninguno todavía</span>';
@@ -252,19 +310,22 @@ function balancesRedibujarAltaBanco() {
 }
 
 // Manda un pedido por banco, uno después del otro (el servidor guarda estado entre pedidos).
+// `cuit` (opcional) va solo en el alta de cliente; al agregar bancos el servidor usa el que ya tiene.
 // Devuelve { guardados, yaEstaban, fallidos: [{banco, error}] }.
-async function balancesAgregarBancos(cliente, bancos) {
+async function balancesAgregarBancos(cliente, bancos, cuit) {
   const resultado = { guardados: [], yaEstaban: [], fallidos: [] };
   for (const banco of bancos) {
     try {
       const resp = await fetch(`${BALANCES_URL_BASE}/balances-agregar-cliente-banco`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cliente, banco }),
+        body: JSON.stringify(cuit ? { cliente, banco, cuit } : { cliente, banco }),
       });
       const data = await resp.json();
       if (!data.ok) {
-        resultado.fallidos.push({ banco, error: data.error || 'no se pudo guardar' });
+        // Si el servidor rechaza (por ejemplo, por el CUIT), los demás bancos fallarían por lo mismo: se corta acá
+        resultado.fallidos.push({ banco, error: data.mensaje || data.error || 'no se pudo guardar' });
+        break;
       } else if (data.yaExistia) {
         resultado.yaEstaban.push(banco);
       } else {
@@ -282,6 +343,8 @@ async function balancesAgregarBancos(cliente, bancos) {
 function balancesTextoErrorParcial(resultado) {
   const partes = [];
   const ok = [...resultado.guardados, ...resultado.yaEstaban];
+  // No se guardó nada y hubo un solo rechazo: alcanza con el texto del servidor
+  if (ok.length === 0 && resultado.fallidos.length === 1) return resultado.fallidos[0].error;
   if (ok.length) partes.push(`Se ${ok.length === 1 ? 'agregó' : 'agregaron'} ${ok.join(', ')}.`);
   resultado.fallidos.forEach(f => partes.push(`No se pudo agregar ${f.banco}: ${f.error}.`));
   return partes.join(' ');
@@ -294,6 +357,23 @@ el.btnConfirmarCliente.addEventListener('click', async () => {
   if (!cliente) {
     balancesMostrarMensajeAlta('Escribí el nombre del cliente.', 'error');
     el.altaNombre.focus();
+    return;
+  }
+  const cuit = balancesSoloNumerosCuit(el.altaCuit.value);
+  if (!cuit) {
+    balancesMostrarMensajeAlta('Escribí el CUIT del cliente.', 'error');
+    el.altaCuit.focus();
+    return;
+  }
+  if (!balancesCuitValido(cuit)) {
+    balancesMostrarMensajeAlta('El CUIT no es válido: revisá el número.', 'error');
+    el.altaCuit.focus();
+    return;
+  }
+  const duenioCuit = balancesEstado.clientes.find(c => balancesSoloNumerosCuit(c.cuit) === cuit);
+  if (duenioCuit) {
+    balancesMostrarMensajeAlta(`Ese CUIT ya es del cliente ${duenioCuit.cliente}.`, 'error');
+    el.altaCuit.focus();
     return;
   }
   if (bancos.length === 0) {
@@ -310,7 +390,7 @@ el.btnConfirmarCliente.addEventListener('click', async () => {
   el.btnCancelarCliente.disabled = true;
   balancesMostrarMensajeAlta('Guardando…', 'nota');
 
-  const resultado = await balancesAgregarBancos(cliente, bancos);
+  const resultado = await balancesAgregarBancos(cliente, bancos, cuit);
 
   // Se refresca la lista para que el cliente nuevo aparezca en el desplegable y quede elegido
   await balancesCargarClientes();

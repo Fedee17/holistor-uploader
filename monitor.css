@@ -351,7 +351,40 @@
   padding: 0.75rem 0.9rem;
 }
 
+/* Las cifras son botones que filtran la tabla */
+.monitor-main .monitor-cifras button.monitor-cifra {
+  font: inherit;
+  text-align: left;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--balances-color-fondo);
+  color: inherit;
+  cursor: pointer;
+}
+
+.monitor-main .monitor-cifras button.monitor-cifra:hover:not(:disabled) {
+  border-color: var(--balances-color-primario);
+  background: var(--balances-color-fondo);
+}
+
+.monitor-main .monitor-cifras button.monitor-cifra:focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 1px;
+}
+
+.monitor-main .monitor-cifras button.monitor-cifra-activa,
+.monitor-main .monitor-cifras button.monitor-cifra-activa:hover:not(:disabled) {
+  border: 2px solid var(--balances-color-primario);
+  background: var(--balances-color-superficie);
+}
+
+.monitor-main .monitor-cifras button.monitor-cifra:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .monitor-cifra-etiqueta {
+  display: block;
   font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -359,6 +392,7 @@
 }
 
 .monitor-cifra-valor {
+  display: block;
   font-family: var(--tabla-fuente-mono);
   font-variant-numeric: tabular-nums;
   font-size: 1.4rem;
@@ -374,10 +408,32 @@
   color: var(--balances-color-alerta);
 }
 
+/* ---------- Buscador ---------- */
+
+.monitor-buscador {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.monitor-card .monitor-buscador .monitor-campo {
+  flex: 1 1 16rem;
+  max-width: 22rem;
+  margin-bottom: 0;
+}
+
+.monitor-buscador .balances-nota {
+  padding-bottom: 0.6rem;
+  white-space: nowrap;
+}
+
 /* ---------- Tabla ---------- */
 
 .monitor-tabla-caja {
-  overflow-x: auto;
+  max-height: 60vh;
+  overflow: auto;
   border: 1px solid var(--balances-color-borde);
   border-radius: 10px;
 }
@@ -385,8 +441,24 @@
 .monitor-tabla {
   width: 100%;
   min-width: 860px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.9rem;
+}
+
+/* Anchos fijos: no se mueven cuando cambia lo que se muestra */
+.monitor-tabla th:nth-child(1) { width: 24%; }
+.monitor-tabla th:nth-child(2) { width: 9%; }
+.monitor-tabla th:nth-child(3) { width: 15%; }
+.monitor-tabla th:nth-child(4) { width: 14%; }
+.monitor-tabla th:nth-child(5) { width: 12%; }
+.monitor-tabla th:nth-child(6) { width: 11%; }
+.monitor-tabla th:nth-child(7) { width: 15%; }
+
+.monitor-tabla thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .monitor-tabla th {
@@ -420,12 +492,9 @@
   font-family: inherit;
 }
 
-.monitor-col-cliente {
-  min-width: 16rem;
-}
-
 .monitor-nombre {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .monitor-sub {

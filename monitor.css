@@ -408,6 +408,115 @@
   color: var(--balances-color-alerta);
 }
 
+/* ---------- Avisos ---------- */
+
+.monitor-avisos {
+  margin-bottom: 0.9rem;
+}
+
+.monitor-avisos-titulo {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--balances-color-alerta);
+  margin-bottom: 0.25rem;
+}
+
+.monitor-avisos-titulo span {
+  font-family: var(--tabla-fuente-mono);
+  margin-left: 0.25rem;
+}
+
+/* Las reglas de los avisos tienen que ganarle a .monitor-main button y a su :hover */
+.monitor-main .monitor-avisos .monitor-aviso-barra {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.35;
+  padding: 0.55rem 0.8rem;
+  color: var(--balances-color-alerta);
+  background: var(--balances-color-alerta-fondo);
+  border: 1px solid color-mix(in srgb, var(--balances-color-alerta) 25%, transparent);
+  border-left: 4px solid var(--balances-color-alerta);
+  border-radius: 8px;
+  box-shadow: var(--balances-sombra);
+}
+
+.monitor-main .monitor-avisos .monitor-aviso-barra:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--balances-color-alerta) 12%, var(--balances-color-alerta-fondo));
+}
+
+.monitor-main .monitor-avisos .monitor-aviso-barra:focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 1px;
+}
+
+.monitor-aviso-icono {
+  flex: none;
+  font-size: 0.95rem;
+}
+
+/* Todos los textos en la misma celda: la barra mide lo que el más largo, sin medir con JS */
+.monitor-aviso-textos {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.monitor-aviso-texto {
+  grid-area: 1 / 1;
+  overflow-wrap: anywhere;
+}
+
+.monitor-aviso-texto[data-oculto] {
+  visibility: hidden;
+}
+
+.monitor-aviso-entra {
+  animation: monitor-aviso-entra 0.35s ease;
+}
+
+@keyframes monitor-aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.monitor-avisos-pie {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+}
+
+.monitor-main .monitor-avisos-pie button {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--balances-color-alerta);
+}
+
+.monitor-main .monitor-avisos-pie button:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+.monitor-main .monitor-avisos-pie button:focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 2px;
+}
+
 /* ---------- Buscador ---------- */
 
 .monitor-buscador {
@@ -504,9 +613,26 @@
   white-space: normal;
 }
 
-.monitor-aviso {
+.monitor-aviso-marca {
   font-size: 0.8rem;
+  font-weight: 600;
   color: var(--balances-color-alerta);
+}
+
+.monitor-tabla tbody tr.monitor-fila-senalada td {
+  animation: monitor-senal 3s ease forwards;
+}
+
+@keyframes monitor-senal {
+  0%,
+  60% {
+    background: var(--balances-color-alerta-fondo);
+    box-shadow: inset 0 2px 0 var(--balances-color-alerta), inset 0 -2px 0 var(--balances-color-alerta);
+  }
+  100% {
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 .monitor-vacio {
@@ -650,5 +776,16 @@
 @media (prefers-reduced-motion: reduce) {
   .monitor-dropzone {
     transition: none;
+  }
+
+  .monitor-aviso-entra {
+    animation: none;
+  }
+
+  /* Sin animación, la fila queda señalada fija hasta que se saca la marca */
+  .monitor-tabla tbody tr.monitor-fila-senalada td {
+    animation: none;
+    background: var(--balances-color-alerta-fondo);
+    box-shadow: inset 0 2px 0 var(--balances-color-alerta), inset 0 -2px 0 var(--balances-color-alerta);
   }
 }

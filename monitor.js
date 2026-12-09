@@ -36,10 +36,12 @@ const monitorEl = {
   btnCalcular: document.getElementById('monitor-btn-calcular'),
   estado: document.getElementById('monitor-estado'),
   mensaje: document.getElementById('monitor-mensaje'),
+  calculados: document.getElementById('monitor-calculados'),
+  calculadosTotal: document.getElementById('monitor-calculados-total'),
+  calculadosLista: document.getElementById('monitor-calculados-lista'),
   noCalculados: document.getElementById('monitor-no-calculados'),
   noCalculadosTotal: document.getElementById('monitor-no-calculados-total'),
   noCalculadosLista: document.getElementById('monitor-no-calculados-lista'),
-  resultadoTitulo: document.getElementById('monitor-resultado-titulo'),
   cifras: document.getElementById('monitor-cifras'),
   avisos: document.getElementById('monitor-avisos'),
   buscar: document.getElementById('monitor-buscar'),
@@ -60,6 +62,7 @@ const monitorEl = {
 
 let monitorDatos = null;        // { topes: [...], clientes: [...] } tal como llega de n8n
 let monitorArchivos = [];       // archivos elegidos (File), en el orden en que se agregaron
+let monitorCalculados = [];     // { nombre, cliente, periodo } de la última vez que se tocó Calcular
 let monitorNoCalculados = [];   // { nombre, motivo } de la última vez que se tocó Calcular
 let monitorOcupado = false;     // true mientras se da de alta un cliente o se calcula
 let monitorFiltro = 'todos';    // cifra tocada: 'todos', 'pasan', 'cerca' o 'sin'
@@ -192,22 +195,14 @@ async function monitorCargarDatos() {
 
 function monitorDibujarTodo() {
   monitorDibujarChips();
+  monitorDibujarCalculados();
   monitorDibujarNoCalculados();
   monitorDibujarResultado();
 }
 
 // ------------------------------------------------------------
-// Paso 1: período y archivos
+// Carga de archivos (sin período: n8n lo toma del último comprobante de cada Excel)
 // ------------------------------------------------------------
-
-monitorEl.periodo.value = monitorPeriodoPorDefecto();
-monitorEl.periodoNota.textContent = monitorTextoRango(monitorEl.periodo.value);
-
-monitorEl.periodo.addEventListener('input', () => {
-  monitorEl.periodoNota.textContent = monitorTextoRango(monitorEl.periodo.value);
-  monitorActualizarBoton();
-  monitorDibujarResultado();
-});
 
 monitorEl.btnElegir.addEventListener('click', e => {
   e.stopPropagation();
@@ -292,7 +287,7 @@ monitorEl.chips.addEventListener('click', e => {
 
 function monitorActualizarBoton(clasificados = monitorClasificar()) {
   const hayValidos = clasificados.some(c => c.tipo === 'cliente' || c.tipo === 'nuevo');
-  monitorEl.btnCalcular.disabled = monitorOcupado || !monitorDatos || !hayValidos || !monitorPeriodoValido(monitorEl.periodo.value);
+  monitorEl.btnCalcular.disabled = monitorOcupado || !monitorDatos || !hayValidos;
   monitorEl.btnElegir.disabled = monitorOcupado;
 }
 
@@ -392,7 +387,7 @@ monitorEl.dialogoForm.addEventListener('submit', async e => {
   if (respOk && data && data.ok === true) {
     const guardado = data.cliente && data.cliente.cuit ? data.cliente : { ...cuerpo, activo: true };
     monitorDatos.clientes = monitorDatos.clientes.filter(c => String(c.cuit) !== String(guardado.cuit));
-    monitorDatos.clientes.push({ ultimo: null, ...guardado });
+    monitorDatos.clientes.push({ calculos: {}, ...guardado });
     monitorDibujarChips();
     monitorDialogoCerrar('guardado');
     return;
@@ -430,17 +425,17 @@ function monitorMostrarMensaje(texto) {
 function monitorMarcarOcupado(ocupado) {
   monitorOcupado = ocupado;
   monitorEl.zonaDrop.classList.toggle('monitor-dropzone-bloqueada', ocupado);
-  monitorEl.periodo.disabled = ocupado;
   monitorDibujarChips();
 }
 
 async function monitorCalcular() {
-  const periodo = monitorEl.periodo.value;
-  if (monitorOcupado || !monitorDatos || !monitorPeriodoValido(periodo)) return;
+  if (monitorOcupado || !monitorDatos) return;
 
-  // Cada vez que se toca Calcular se arranca de cero con los avisos.
+  // Cada vez que se toca Calcular se arranca de cero con las listas de archivos.
+  monitorCalculados = [];
   monitorNoCalculados = [];
   monitorMostrarMensaje('');
+  monitorDibujarCalculados();
   monitorDibujarNoCalculados();
   monitorMarcarOcupado(true);
 
@@ -471,7 +466,7 @@ async function monitorCalcular() {
       const r = await monitorFetchConLimite(monitorUrl('calcular'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ periodo, archivos }),
+        body: JSON.stringify({ archivos }),
       }, MONITOR_LIMITE_TANDA_MS, true);
       data = r.data;
       respOk = r.resp.status === 200;
@@ -487,6 +482,7 @@ async function monitorCalcular() {
     }
 
     monitorArchivos = monitorArchivos.filter(a => !tanda.includes(a));
+    (Array.isArray(data.resultados) ? data.resultados : []).forEach(x => monitorCalculados.push({ nombre: x?.archivo, cliente: x?.cliente, periodo: x?.periodo_hasta }));
     (Array.isArray(data.errores) ? data.errores : []).forEach(x => monitorNoCalculados.push({ nombre: x?.nombre, motivo: x?.motivo }));
     (Array.isArray(data.desconocidos) ? data.desconocidos : []).forEach(x => monitorNoCalculados.push({ nombre: x?.nombre, motivo: 'CUIT no cargado' }));
     monitorDibujarChips();
@@ -494,10 +490,22 @@ async function monitorCalcular() {
 
   monitorEl.estado.textContent = '';
   monitorMarcarOcupado(false);
+  // La tabla pasa al período más nuevo que se acaba de calcular.
+  const ultimoCalculado = monitorCalculados.map(x => x.periodo).filter(monitorPeriodoValido).sort().pop();
+  if (ultimoCalculado) monitorElegirPeriodo(ultimoCalculado);
   if (total > 0 || fallo) await monitorCargarDatos();
   else monitorDibujarTodo();
   // Si el foco quedó en un botón que se deshabilitó, vuelve a la elección de archivos.
   if (document.activeElement === document.body && !monitorEl.contenido.hidden) monitorEl.btnElegir.focus();
+}
+
+function monitorDibujarCalculados() {
+  const n = monitorCalculados.length;
+  monitorEl.calculados.hidden = n === 0;
+  monitorEl.calculadosTotal.textContent = n === 1 ? '1 archivo' : `${n} archivos`;
+  monitorEl.calculadosLista.innerHTML = monitorCalculados.map(x =>
+    `<li><span class="monitor-no-calculado-archivo">${monitorEscapar(x.cliente || x.nombre || '—')}</span><span>Calculado hasta ${monitorEscapar(monitorMes(x.periodo))}</span></li>`
+  ).join('');
 }
 
 function monitorDibujarNoCalculados() {
@@ -513,12 +521,28 @@ function monitorDibujarNoCalculados() {
 // Resultado: cifras y tabla del período elegido
 // ------------------------------------------------------------
 
+function monitorElegirPeriodo(periodo) {
+  monitorEl.periodo.value = periodo;
+  monitorEl.periodoNota.textContent = monitorTextoRango(periodo);
+}
+
+monitorElegirPeriodo(monitorPeriodoPorDefecto());
+monitorEl.periodo.addEventListener('input', () => {
+  monitorElegirPeriodo(monitorEl.periodo.value);
+  monitorDibujarResultado();
+});
+
+// Período más nuevo calculado de un cliente, 'AAAA-MM' o null.
+function monitorUltimoPeriodo(c) {
+  return Object.keys(c.calculos || {}).sort().pop() || null;
+}
+
 function monitorFilas(periodo) {
   const topes = {};
   (monitorDatos.topes || []).forEach(t => { topes[t.categoria] = t.tope; });
 
   return (monitorDatos.clientes || []).filter(c => c.activo !== false).map(c => {
-    const u = c.ultimo && c.ultimo.periodo_hasta === periodo ? c.ultimo : null;
+    const u = (c.calculos || {})[periodo] || null;
     const estado = !u ? MONITOR_SIN_ARCHIVO : (MONITOR_ESTADOS[u.estado] || MONITOR_ESTADO_VACIO);
     return { c, u, estado, tope: u ? u.tope : topes[c.categoria], porcentaje: u ? monitorNumero(u.porcentaje) : null };
   }).sort((a, b) =>
@@ -559,7 +583,6 @@ function monitorDibujarResultado() {
   if (!monitorDatos) return;
   const periodo = monitorEl.periodo.value;
   const valido = monitorPeriodoValido(periodo);
-  monitorEl.resultadoTitulo.textContent = valido ? `12 meses hasta ${monitorMes(periodo)}` : '';
   const filas = valido ? monitorFilas(periodo).map(f => ({ ...f, grupo: monitorGrupo(f) })) : [];
 
   // Las cifras cuentan siempre a todos los clientes del período, no solo a los filtrados.
@@ -627,7 +650,7 @@ monitorEl.buscar.addEventListener('keydown', e => {
 });
 
 // ---------- Avisos ----------
-// Los avisos llegan de n8n en ultimo.avisos; acá solo se juntan los de todos los clientes del período
+// Los avisos llegan de n8n en calculos[período].avisos; acá solo se juntan los de todos los clientes del período
 // (sin mirar filtro ni búsqueda), en el orden de la tabla, y se muestran de a uno.
 
 const MONITOR_AVISOS_CADA_MS = 4000;
@@ -736,8 +759,9 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
   let sub = monitorCuit(c.cuit);
   if (u) sub += ` · ${monitorMes(u.desde)} a ${monitorMes(u.hasta)}`;
   let debajo = `<div class="monitor-sub">${e(sub)}</div>`;
-  if (!u && c.ultimo && c.ultimo.periodo_hasta) {
-    debajo += `<div class="monitor-sub">Último cálculo: ${e(monitorMes(c.ultimo.periodo_hasta))}</div>`;
+  const ultimoPeriodo = monitorUltimoPeriodo(c);
+  if (!u && ultimoPeriodo) {
+    debajo += `<div class="monitor-sub">Último cálculo: ${e(monitorMes(ultimoPeriodo))}</div>`;
   }
   if (u && Array.isArray(u.avisos) && u.avisos.length) {
     debajo += `<div class="monitor-aviso-marca">⚠ ${u.avisos.length === 1 ? '1 aviso' : `${u.avisos.length} avisos`}</div>`;

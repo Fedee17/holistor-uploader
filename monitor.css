@@ -547,6 +547,40 @@
   border-radius: 10px;
 }
 
+/* Barras para moverse: finas, redondeadas y sin flechas, en el tono del texto secundario */
+.monitor-tabla-caja::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.monitor-tabla-caja::-webkit-scrollbar-track,
+.monitor-tabla-caja::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.monitor-tabla-caja::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--balances-color-texto-secundario) 40%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+.monitor-tabla-caja::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--balances-color-texto-secundario) 70%, transparent);
+}
+
+.monitor-tabla-caja::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Firefox no tiene las reglas de arriba */
+@supports not selector(::-webkit-scrollbar) {
+  .monitor-tabla-caja {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--balances-color-texto-secundario) 45%, transparent) transparent;
+  }
+}
+
 .monitor-tabla {
   width: 100%;
   min-width: 860px;

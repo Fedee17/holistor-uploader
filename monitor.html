@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estudio Riorda — Monitor de topes</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="estilos-base.css">
+  <link rel="stylesheet" href="monitor.css">
+</head>
+<body>
+
+  <header class="balances-header">
+    <h1>Monitor de topes</h1>
+    <nav class="balances-nav">
+      <a href="index.html">Facturas</a>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances Bancarios ▾</a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="balances.html">Cargar resúmenes</a>
+            <a href="tabla-datos.html">Tabla de datos</a>
+          </div>
+        </div>
+      </div>
+      <a href="monitor.html" aria-current="page">Monitor de topes</a>
+    </nav>
+  </header>
+
+  <main class="monitor-main">
+    <p class="balances-nota">Facturación de los últimos 12 meses de cada monotributista contra el tope de su categoría.</p>
+
+    <p id="monitor-cargando" class="balances-nota" role="status">Cargando clientes…</p>
+    <p id="monitor-error-carga" class="balances-mensaje balances-mensaje-error" role="alert" hidden></p>
+
+    <div id="monitor-contenido" class="monitor-contenido" hidden>
+
+      <!-- Paso 1: período y archivos -->
+      <section class="monitor-card">
+        <h2>Paso 1 <b>Período y archivos</b></h2>
+
+        <div class="monitor-campo">
+          <label for="monitor-periodo">12 meses hasta</label>
+          <input type="month" id="monitor-periodo" required>
+          <span id="monitor-periodo-nota" class="balances-nota" aria-live="polite"></span>
+        </div>
+
+        <div id="monitor-zona-drop" class="monitor-dropzone">
+          <p>Arrastrá los Excel de Mis Comprobantes Emitidos de todos los clientes juntos.</p>
+          <button id="monitor-btn-elegir" type="button" class="monitor-boton-chico">Elegir archivos</button>
+          <input type="file" id="monitor-input-archivos" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+        </div>
+
+        <ul id="monitor-chips" class="monitor-chips" aria-label="Archivos elegidos"></ul>
+
+        <div class="monitor-acciones">
+          <button id="monitor-btn-calcular" type="button" class="monitor-boton-primario" disabled>Calcular</button>
+          <span id="monitor-estado" class="balances-nota" role="status" aria-live="polite"></span>
+        </div>
+        <p id="monitor-mensaje" class="balances-mensaje balances-mensaje-error monitor-mensaje" role="alert" hidden></p>
+      </section>
+
+      <!-- Archivos que n8n no calculó (solo si hay) -->
+      <section id="monitor-no-calculados" class="monitor-card" hidden>
+        <h2>Archivos no calculados <b id="monitor-no-calculados-total"></b></h2>
+        <ul id="monitor-no-calculados-lista" class="monitor-no-calculados"></ul>
+      </section>
+
+      <!-- Resultado -->
+      <section class="monitor-card">
+        <h2>Resultado <b id="monitor-resultado-titulo"></b></h2>
+
+        <div id="monitor-cifras" class="monitor-cifras"></div>
+
+        <div class="monitor-tabla-caja">
+          <table class="monitor-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Cliente</th>
+                <th scope="col">Categoría</th>
+                <th scope="col" class="monitor-num">Facturado 12 meses</th>
+                <th scope="col" class="monitor-num">Tope</th>
+                <th scope="col">% del tope</th>
+                <th scope="col">Le corresponde</th>
+                <th scope="col">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="monitor-tabla-cuerpo"></tbody>
+          </table>
+        </div>
+
+        <p class="balances-nota monitor-nota-fija">Solo controla los ingresos brutos facturados. ARCA también mira energía eléctrica, alquileres y superficie: eso no se controla acá.</p>
+      </section>
+    </div>
+  </main>
+
+  <!-- Alta de un CUIT que no está cargado (la abre monitor.js al tocar Calcular) -->
+  <dialog id="monitor-dialogo" class="monitor-dialogo" aria-labelledby="monitor-dialogo-titulo">
+    <form id="monitor-dialogo-form" method="dialog" autocomplete="off">
+      <h2 id="monitor-dialogo-titulo">Cliente nuevo</h2>
+      <p class="balances-nota monitor-dialogo-texto">El archivo <strong id="monitor-dialogo-archivo"></strong> es del CUIT <strong id="monitor-dialogo-cuit-texto"></strong>, que no está cargado.</p>
+
+      <div class="monitor-campo">
+        <label for="monitor-dialogo-nombre">Nombre del cliente</label>
+        <input type="text" id="monitor-dialogo-nombre" required>
+      </div>
+
+      <div class="monitor-fila">
+        <div class="monitor-campo">
+          <label for="monitor-dialogo-categoria">Categoría</label>
+          <select id="monitor-dialogo-categoria" required>
+            <option value="">Elegí</option>
+          </select>
+        </div>
+        <div class="monitor-campo">
+          <label for="monitor-dialogo-cuit">CUIT</label>
+          <input type="text" id="monitor-dialogo-cuit" readonly tabindex="-1">
+        </div>
+      </div>
+
+      <div class="monitor-campo">
+        <label for="monitor-dialogo-inicio">Inicio en el monotributo</label>
+        <input type="month" id="monitor-dialogo-inicio" aria-describedby="monitor-dialogo-inicio-nota">
+        <span id="monitor-dialogo-inicio-nota" class="balances-nota">Completalo si empezó hace menos de 12 meses: cambia la cuenta.</span>
+      </div>
+
+      <p id="monitor-dialogo-mensaje" class="balances-mensaje balances-mensaje-error" role="alert" hidden></p>
+
+      <div class="monitor-acciones">
+        <button id="monitor-dialogo-guardar" type="submit" class="monitor-boton-primario">Guardar</button>
+        <button id="monitor-dialogo-saltear" type="button">Saltear este archivo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="monitor.js"></script>
+</body>
+</html>

@@ -1,0 +1,585 @@
+/* Estilos propios del Monitor de topes. Los tokens (colores, fuentes), la barra superior, las notas
+   y los mensajes están en estilos-base.css. Ningún color suelto acá: solo variables --balances-color-*. */
+
+/* ---------- Menú: en esta página la entrada activa es "Monitor de topes" ---------- */
+
+.balances-nav-item > a {
+  color: var(--balances-color-texto-secundario);
+  font-weight: 400;
+  border-bottom-color: transparent;
+}
+
+.balances-nav-item > a:hover {
+  color: var(--balances-color-texto);
+}
+
+.balances-nav > a[aria-current="page"] {
+  color: var(--balances-color-primario);
+  font-weight: 600;
+  border-bottom-color: var(--balances-color-primario);
+}
+
+/* ---------- Layout general ---------- */
+
+.monitor-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.monitor-contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.monitor-contenido[hidden] {
+  display: none;
+}
+
+.monitor-card {
+  background: var(--balances-color-superficie);
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 12px;
+  padding: 1.25rem 1.4rem;
+  min-width: 0;
+}
+
+.monitor-card[hidden] {
+  display: none;
+}
+
+.monitor-card h2,
+.monitor-dialogo h2 {
+  margin: 0 0 0.9rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--balances-color-texto-secundario);
+}
+
+.monitor-card h2 b {
+  display: block;
+  margin-top: 2px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--balances-color-texto);
+}
+
+.monitor-card h2 b:empty {
+  display: none;
+}
+
+.monitor-num {
+  font-family: var(--tabla-fuente-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Campos ---------- */
+
+.monitor-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.monitor-campo > label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--balances-color-texto-secundario);
+}
+
+.monitor-campo input,
+.monitor-campo select {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 8px;
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  width: 100%;
+}
+
+.monitor-card .monitor-campo {
+  max-width: 22rem;
+}
+
+.monitor-campo input:focus-visible,
+.monitor-campo select:focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 1px;
+}
+
+.monitor-campo input[readonly] {
+  font-family: var(--tabla-fuente-mono);
+  font-variant-numeric: tabular-nums;
+  border-style: dashed;
+  background: var(--balances-color-fondo);
+  cursor: default;
+}
+
+.monitor-campo input[readonly]:focus-visible {
+  outline: none;
+}
+
+/* Dos campos en la misma fila, alineados abajo */
+.monitor-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 0.9rem;
+  align-items: end;
+}
+
+/* ---------- Botones ---------- */
+
+.monitor-main button,
+.monitor-dialogo button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.25rem;
+  border-radius: 8px;
+  border: 1px solid var(--balances-color-borde);
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  cursor: pointer;
+}
+
+.monitor-main button:hover:not(:disabled),
+.monitor-dialogo button:hover:not(:disabled) {
+  background: var(--balances-color-fondo);
+}
+
+.monitor-main .monitor-boton-primario,
+.monitor-dialogo .monitor-boton-primario {
+  background: var(--balances-color-primario);
+  border-color: var(--balances-color-primario);
+  color: var(--balances-color-superficie);
+}
+
+.monitor-main .monitor-boton-primario:hover:not(:disabled),
+.monitor-dialogo .monitor-boton-primario:hover:not(:disabled) {
+  background: var(--balances-color-primario-hover);
+  border-color: var(--balances-color-primario-hover);
+}
+
+.monitor-main button:disabled,
+.monitor-dialogo button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.monitor-main button:focus-visible,
+.monitor-dialogo button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--balances-color-primario) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.monitor-main .monitor-boton-chico {
+  padding: 0.35rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.monitor-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-top: 1rem;
+}
+
+.monitor-mensaje {
+  margin-top: 0.9rem;
+}
+
+.monitor-mensaje[hidden],
+#monitor-dialogo-mensaje[hidden] {
+  display: none;
+}
+
+/* ---------- Zona de carga y chips de archivos ---------- */
+
+.monitor-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  border: 2px dashed var(--balances-color-borde);
+  border-radius: 10px;
+  padding: 1.4rem 1rem;
+  text-align: center;
+  color: var(--balances-color-texto-secundario);
+  background: var(--balances-color-fondo);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.monitor-dropzone:hover,
+.monitor-dropzone.monitor-dropzone-activa {
+  border-color: var(--balances-color-primario);
+}
+
+.monitor-dropzone.monitor-dropzone-bloqueada {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.monitor-dropzone p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.monitor-chips {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.monitor-chips:empty {
+  display: none;
+}
+
+.monitor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.25rem 0.3rem 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--balances-color-info-fondo);
+  color: var(--balances-color-info);
+}
+
+.monitor-chip > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.monitor-chip-nuevo {
+  background: var(--balances-color-alerta-fondo);
+  color: var(--balances-color-alerta);
+}
+
+.monitor-chip-error {
+  background: var(--balances-color-error-fondo);
+  color: var(--balances-color-error);
+}
+
+.monitor-chip-archivo {
+  font-weight: 600;
+}
+
+.monitor-chip-archivo::after {
+  content: ":";
+}
+
+.monitor-main .monitor-chip-quitar {
+  flex: none;
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.monitor-main .monitor-chip-quitar:hover:not(:disabled) {
+  background: var(--balances-color-superficie);
+}
+
+/* ---------- Archivos no calculados ---------- */
+
+.monitor-no-calculados {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 8px;
+}
+
+.monitor-no-calculados li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--balances-color-borde);
+  font-size: 0.9rem;
+}
+
+.monitor-no-calculados li:last-child {
+  border-bottom: 0;
+}
+
+.monitor-no-calculado-archivo {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.monitor-no-calculados li span:last-child {
+  color: var(--balances-color-error);
+}
+
+/* ---------- Cifras ---------- */
+
+.monitor-cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.monitor-cifra {
+  background: var(--balances-color-fondo);
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+
+.monitor-cifra-etiqueta {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--balances-color-texto-secundario);
+}
+
+.monitor-cifra-valor {
+  font-family: var(--tabla-fuente-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.monitor-cifra-error .monitor-cifra-valor {
+  color: var(--balances-color-error);
+}
+
+.monitor-cifra-alerta .monitor-cifra-valor {
+  color: var(--balances-color-alerta);
+}
+
+/* ---------- Tabla ---------- */
+
+.monitor-tabla-caja {
+  overflow-x: auto;
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 10px;
+}
+
+.monitor-tabla {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.monitor-tabla th {
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--balances-color-texto-secundario);
+  background: var(--balances-color-fondo);
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--balances-color-borde);
+  white-space: nowrap;
+}
+
+.monitor-tabla td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--balances-color-borde);
+  vertical-align: top;
+}
+
+.monitor-tabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.monitor-tabla .monitor-num {
+  text-align: right;
+}
+
+.monitor-tabla th.monitor-num {
+  font-family: inherit;
+}
+
+.monitor-col-cliente {
+  min-width: 16rem;
+}
+
+.monitor-nombre {
+  font-weight: 600;
+}
+
+.monitor-sub {
+  font-size: 0.8rem;
+  color: var(--balances-color-texto-secundario);
+  font-family: var(--balances-fuente);
+  white-space: normal;
+}
+
+.monitor-aviso {
+  font-size: 0.8rem;
+  color: var(--balances-color-alerta);
+}
+
+.monitor-vacio {
+  text-align: center;
+  color: var(--balances-color-texto-secundario);
+}
+
+/* Tono según el estado: lo usan la barra del % y la píldora de estado */
+.monitor-tono-error {
+  --monitor-tono: var(--balances-color-error);
+  --monitor-tono-fondo: var(--balances-color-error-fondo);
+}
+
+.monitor-tono-alerta {
+  --monitor-tono: var(--balances-color-alerta);
+  --monitor-tono-fondo: var(--balances-color-alerta-fondo);
+}
+
+.monitor-tono-info {
+  --monitor-tono: var(--balances-color-info);
+  --monitor-tono-fondo: var(--balances-color-info-fondo);
+}
+
+.monitor-tono-exito {
+  --monitor-tono: var(--balances-color-exito);
+  --monitor-tono-fondo: var(--balances-color-exito-fondo);
+}
+
+.monitor-pct {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 6rem;
+  max-width: 120px;
+}
+
+.monitor-tabla .monitor-pct .monitor-num {
+  text-align: left;
+}
+
+.monitor-barra {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--balances-color-borde);
+  overflow: hidden;
+}
+
+.monitor-barra > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--monitor-tono);
+}
+
+.monitor-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--monitor-tono);
+  background: var(--monitor-tono-fondo);
+}
+
+.monitor-estado::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--monitor-tono);
+}
+
+.monitor-nota-fija {
+  margin-top: 0.9rem;
+}
+
+/* ---------- Popup "Cliente nuevo" ---------- */
+
+.monitor-dialogo {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 12px;
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--balances-color-texto) 18%, transparent);
+}
+
+.monitor-dialogo::backdrop {
+  background: color-mix(in srgb, var(--balances-color-fondo) 60%, transparent);
+}
+
+.monitor-dialogo h2 {
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--balances-color-texto);
+  margin-bottom: 0.5rem;
+}
+
+.monitor-dialogo-texto {
+  margin: 0 0 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.monitor-dialogo-texto strong {
+  color: var(--balances-color-texto);
+}
+
+#monitor-dialogo-mensaje {
+  margin: 0 0 0.25rem;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 480px) {
+  .monitor-card,
+  .monitor-dialogo {
+    padding: 1rem;
+  }
+
+  .monitor-cifras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .monitor-card .monitor-campo {
+    max-width: none;
+  }
+
+  .monitor-dialogo .monitor-acciones button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monitor-dropzone {
+    transition: none;
+  }
+}

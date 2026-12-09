@@ -35,18 +35,12 @@
 
     <div id="monitor-contenido" class="monitor-contenido" hidden>
 
-      <!-- Paso 1: período y archivos -->
+      <!-- Carga: cada Excel se calcula hasta el mes de su último comprobante -->
       <section class="monitor-card">
-        <h2>Paso 1 <b>Período y archivos</b></h2>
-
-        <div class="monitor-campo">
-          <label for="monitor-periodo">12 meses hasta</label>
-          <input type="month" id="monitor-periodo" required>
-          <span id="monitor-periodo-nota" class="balances-nota" aria-live="polite"></span>
-        </div>
+        <h2>Cargar <b>Excel de Mis Comprobantes Emitidos</b></h2>
 
         <div id="monitor-zona-drop" class="monitor-dropzone">
-          <p>Arrastrá los Excel de Mis Comprobantes Emitidos de todos los clientes juntos.</p>
+          <p>Arrastrá los Excel de todos los clientes juntos, de cualquier período. Cada uno se calcula hasta el mes de su último comprobante.</p>
           <button id="monitor-btn-elegir" type="button" class="monitor-boton-chico">Elegir archivos</button>
           <input type="file" id="monitor-input-archivos" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
         </div>
@@ -60,6 +54,12 @@
         <p id="monitor-mensaje" class="balances-mensaje balances-mensaje-error monitor-mensaje" role="alert" hidden></p>
       </section>
 
+      <!-- Archivos que n8n calculó y hasta qué mes (solo después de Calcular) -->
+      <section id="monitor-calculados" class="monitor-card" hidden>
+        <h2>Archivos calculados <b id="monitor-calculados-total"></b></h2>
+        <ul id="monitor-calculados-lista" class="monitor-no-calculados monitor-calculados"></ul>
+      </section>
+
       <!-- Archivos que n8n no calculó (solo si hay) -->
       <section id="monitor-no-calculados" class="monitor-card" hidden>
         <h2>Archivos no calculados <b id="monitor-no-calculados-total"></b></h2>
@@ -68,7 +68,13 @@
 
       <!-- Resultado -->
       <section class="monitor-card">
-        <h2>Resultado <b id="monitor-resultado-titulo"></b></h2>
+        <h2>Resultado</h2>
+
+        <div class="monitor-campo monitor-campo-periodo">
+          <label for="monitor-periodo">12 meses hasta</label>
+          <input type="month" id="monitor-periodo" required>
+          <span id="monitor-periodo-nota" class="balances-nota" aria-live="polite"></span>
+        </div>
 
         <div id="monitor-cifras" class="monitor-cifras"></div>
 

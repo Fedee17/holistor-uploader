@@ -335,6 +335,10 @@
   color: var(--balances-color-error);
 }
 
+.monitor-calculados li span:last-child {
+  color: var(--balances-color-texto-secundario);
+}
+
 /* ---------- Cifras ---------- */
 
 .monitor-cifras {

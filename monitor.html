@@ -52,12 +52,12 @@
           <span id="monitor-estado" class="balances-nota" role="status" aria-live="polite"></span>
         </div>
         <p id="monitor-mensaje" class="balances-mensaje balances-mensaje-error monitor-mensaje" role="alert" hidden></p>
-      </section>
 
-      <!-- Archivos que n8n calculó y hasta qué mes (solo después de Calcular) -->
-      <section id="monitor-calculados" class="monitor-card" hidden>
-        <h2>Archivos calculados <b id="monitor-calculados-total"></b></h2>
-        <ul id="monitor-calculados-lista" class="monitor-no-calculados monitor-calculados"></ul>
+        <!-- Archivos que n8n calculó y hasta qué mes (solo después de Calcular) -->
+        <div id="monitor-calculados" class="monitor-subbloque" hidden>
+          <h3>Archivos calculados <b id="monitor-calculados-total"></b></h3>
+          <ul id="monitor-calculados-lista" class="monitor-no-calculados monitor-calculados"></ul>
+        </div>
       </section>
 
       <!-- Archivos que n8n no calculó (solo si hay) -->

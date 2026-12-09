@@ -41,6 +41,8 @@ const monitorEl = {
   noCalculadosLista: document.getElementById('monitor-no-calculados-lista'),
   resultadoTitulo: document.getElementById('monitor-resultado-titulo'),
   cifras: document.getElementById('monitor-cifras'),
+  buscar: document.getElementById('monitor-buscar'),
+  contador: document.getElementById('monitor-contador'),
   tablaCuerpo: document.getElementById('monitor-tabla-cuerpo'),
   dialogo: document.getElementById('monitor-dialogo'),
   dialogoForm: document.getElementById('monitor-dialogo-form'),
@@ -59,6 +61,7 @@ let monitorDatos = null;        // { topes: [...], clientes: [...] } tal como ll
 let monitorArchivos = [];       // archivos elegidos (File), en el orden en que se agregaron
 let monitorNoCalculados = [];   // { nombre, motivo } de la última vez que se tocó Calcular
 let monitorOcupado = false;     // true mientras se da de alta un cliente o se calcula
+let monitorFiltro = 'todos';    // cifra tocada: 'todos', 'pasan', 'cerca' o 'sin'
 
 // ------------------------------------------------------------
 // Utilidades
@@ -524,30 +527,101 @@ function monitorFilas(periodo) {
   );
 }
 
+// Grupo de cada fila para las cifras y su filtro: 'pasan', 'cerca', 'sin' u 'otros'.
+// Única lista de estados por grupo: la usan las cuentas de las cifras y el filtro de la tabla.
+function monitorGrupo(fila) {
+  if (!fila.u) return 'sin';
+  if (['pasa', 'excluido', 'queda_en_K'].includes(fila.u.estado)) return 'pasan';
+  if (fila.u.estado === 'cerca') return 'cerca';
+  return 'otros';
+}
+
+// Minúsculas y sin tildes, para buscar sin distinguir.
+function monitorNormalizar(texto) {
+  return String(texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// La búsqueda mira el nombre y el CUIT; con 4 dígitos o más, también solo los dígitos del CUIT.
+function monitorCoincide(fila, busqueda) {
+  const texto = monitorNormalizar(busqueda.trim());
+  if (!texto) return true;
+  const cuit = String(fila.c.cuit || '');
+  if (monitorNormalizar(`${fila.c.cliente} ${cuit} ${monitorCuit(cuit)}`).includes(texto)) return true;
+  const digitos = texto.replace(/\D/g, '');
+  return digitos.length >= 4 && cuit.replace(/\D/g, '').includes(digitos);
+}
+
+const MONITOR_FILTRO_ENTRE = { pasan: ' entre los que pasan el tope', cerca: ' entre los de 80 % o más', sin: ' entre los sin cálculo' };
+const MONITOR_FILTRO_VACIO = { pasan: 'Ningún cliente pasa el tope.', cerca: 'Ningún cliente está en 80 % o más.', sin: 'Todos los clientes tienen cálculo de este período.' };
+
 function monitorDibujarResultado() {
   if (!monitorDatos) return;
   const periodo = monitorEl.periodo.value;
   const valido = monitorPeriodoValido(periodo);
   monitorEl.resultadoTitulo.textContent = valido ? `12 meses hasta ${monitorMes(periodo)}` : '';
-  const filas = valido ? monitorFilas(periodo) : [];
+  const filas = valido ? monitorFilas(periodo).map(f => ({ ...f, grupo: monitorGrupo(f) })) : [];
 
-  const pasan = filas.filter(f => f.u && ['pasa', 'excluido', 'queda_en_K'].includes(f.u.estado)).length;
-  const cerca = filas.filter(f => f.u && f.u.estado === 'cerca').length;
-  const sinCalculo = filas.filter(f => !f.u).length;
-  const cifra = (etiqueta, valor, tono) =>
-    `<div class="monitor-cifra${tono ? ` monitor-cifra-${tono}` : ''}"><div class="monitor-cifra-etiqueta">${etiqueta}</div><div class="monitor-cifra-valor">${valor}</div></div>`;
+  // Las cifras cuentan siempre a todos los clientes del período, no solo a los filtrados.
+  const cuenta = { todos: filas.length, pasan: 0, cerca: 0, sin: 0, otros: 0 };
+  filas.forEach(f => { cuenta[f.grupo] += 1; });
+  if (monitorFiltro !== 'todos' && !cuenta[monitorFiltro]) monitorFiltro = 'todos';
+
+  // Al redibujar las cifras se conserva el foco en la que lo tenía (teclado).
+  const enfocada = monitorEl.cifras.contains(document.activeElement) ? document.activeElement.dataset.filtro : null;
+  const cifra = (filtro, etiqueta, tono) => {
+    const activa = monitorFiltro === filtro;
+    const apagada = filtro !== 'todos' && !cuenta[filtro];
+    return `<button type="button" class="monitor-cifra${tono ? ` monitor-cifra-${tono}` : ''}${activa ? ' monitor-cifra-activa' : ''}" data-filtro="${filtro}" aria-pressed="${activa}"${apagada ? ' disabled' : ''}>`
+      + `<span class="monitor-cifra-etiqueta">${etiqueta}</span><span class="monitor-cifra-valor">${cuenta[filtro]}</span></button>`;
+  };
   monitorEl.cifras.innerHTML =
-    cifra('Clientes', filas.length) +
-    cifra('Pasan el tope', pasan, 'error') +
-    cifra('80 % o más', cerca, 'alerta') +
-    cifra(`Sin cálculo de ${valido ? monitorMes(periodo) : '—'}`, sinCalculo);
+    cifra('todos', 'Clientes') +
+    cifra('pasan', 'Pasan el tope', 'error') +
+    cifra('cerca', '80 % o más', 'alerta') +
+    cifra('sin', `Sin cálculo de ${valido ? monitorMes(periodo) : '—'}`);
+  if (enfocada) {
+    const boton = monitorEl.cifras.querySelector(`[data-filtro="${enfocada}"]`);
+    (boton && !boton.disabled ? boton : monitorEl.cifras.querySelector('[data-filtro="todos"]')).focus();
+  }
 
-  if (!filas.length) {
-    monitorEl.tablaCuerpo.innerHTML = `<tr><td colspan="7" class="monitor-vacio">${valido ? 'No hay clientes activos.' : 'Elegí el período.'}</td></tr>`;
+  const busqueda = monitorEl.buscar.value;
+  const hayBusqueda = busqueda.trim() !== '';
+  const visibles = filas.filter(f => (monitorFiltro === 'todos' || f.grupo === monitorFiltro) && monitorCoincide(f, busqueda));
+
+  if (!valido) monitorEl.contador.textContent = '';
+  else if (!hayBusqueda && monitorFiltro === 'todos') monitorEl.contador.textContent = filas.length === 1 ? '1 cliente' : `${filas.length} clientes`;
+  else monitorEl.contador.textContent = `${visibles.length} de ${filas.length}`;
+
+  if (!visibles.length) {
+    let texto;
+    if (!valido) texto = 'Elegí el período.';
+    else if (!filas.length) texto = 'No hay clientes activos.';
+    else if (hayBusqueda) texto = `Ningún cliente coincide con «${busqueda.trim()}»${MONITOR_FILTRO_ENTRE[monitorFiltro] || ''}.`;
+    else texto = MONITOR_FILTRO_VACIO[monitorFiltro];
+    monitorEl.tablaCuerpo.innerHTML = `<tr><td colspan="7" class="monitor-vacio">${monitorEscapar(texto)}</td></tr>`;
     return;
   }
-  monitorEl.tablaCuerpo.innerHTML = filas.map(monitorFilaHtml).join('');
+  monitorEl.tablaCuerpo.innerHTML = visibles.map(monitorFilaHtml).join('');
 }
+
+// Tocar una cifra pone su filtro; tocar la misma otra vez, o "Clientes", vuelve a todos.
+monitorEl.cifras.addEventListener('click', e => {
+  const boton = e.target.closest('button[data-filtro]');
+  if (!boton || boton.disabled) return;
+  const filtro = boton.dataset.filtro;
+  monitorFiltro = filtro === 'todos' || filtro === monitorFiltro ? 'todos' : filtro;
+  monitorDibujarResultado();
+});
+
+monitorEl.buscar.addEventListener('input', monitorDibujarResultado);
+
+// Escape vacía la búsqueda.
+monitorEl.buscar.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !monitorEl.buscar.value) return;
+  e.preventDefault();
+  monitorEl.buscar.value = '';
+  monitorDibujarResultado();
+});
 
 function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
   const e = monitorEscapar;

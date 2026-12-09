@@ -41,6 +41,7 @@ const monitorEl = {
   noCalculadosLista: document.getElementById('monitor-no-calculados-lista'),
   resultadoTitulo: document.getElementById('monitor-resultado-titulo'),
   cifras: document.getElementById('monitor-cifras'),
+  avisos: document.getElementById('monitor-avisos'),
   buscar: document.getElementById('monitor-buscar'),
   contador: document.getElementById('monitor-contador'),
   tablaCuerpo: document.getElementById('monitor-tabla-cuerpo'),
@@ -584,6 +585,8 @@ function monitorDibujarResultado() {
     (boton && !boton.disabled ? boton : monitorEl.cifras.querySelector('[data-filtro="todos"]')).focus();
   }
 
+  monitorDibujarAvisos(filas);
+
   const busqueda = monitorEl.buscar.value;
   const hayBusqueda = busqueda.trim() !== '';
   const visibles = filas.filter(f => (monitorFiltro === 'todos' || f.grupo === monitorFiltro) && monitorCoincide(f, busqueda));
@@ -623,6 +626,111 @@ monitorEl.buscar.addEventListener('keydown', e => {
   monitorDibujarResultado();
 });
 
+// ---------- Avisos ----------
+// Los avisos llegan de n8n en ultimo.avisos; acá solo se juntan los de todos los clientes del período
+// (sin mirar filtro ni búsqueda), en el orden de la tabla, y se muestran de a uno.
+
+const MONITOR_AVISOS_CADA_MS = 4000;
+const MONITOR_SENAL_MS = 3000;
+const monitorMenosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+let monitorAvisos = [];           // { cliente, cuit, texto }
+let monitorAvisosClave = '';      // para no rehacer el recuadro si los avisos no cambiaron
+let monitorAvisoActual = 0;
+let monitorAvisosTimer = null;
+let monitorAvisosMouse = false;   // el mouse está sobre el recuadro
+let monitorAvisosFoco = false;    // el foco del teclado está adentro
+let monitorSenalTimer = null;
+
+function monitorDibujarAvisos(filas) {
+  const avisos = [];
+  filas.forEach(f => {
+    if (f.u && Array.isArray(f.u.avisos)) f.u.avisos.forEach(texto => avisos.push({ cliente: f.c.cliente, cuit: String(f.c.cuit), texto }));
+  });
+  const clave = JSON.stringify(avisos);
+  if (clave === monitorAvisosClave) return;
+
+  // Si el aviso que se estaba mostrando sigue existiendo, se queda en ese; si no, vuelve al primero.
+  const anterior = monitorAvisos[monitorAvisoActual];
+  const sigue = anterior ? avisos.findIndex(a => a.cuit === anterior.cuit && a.texto === anterior.texto) : -1;
+  monitorAvisos = avisos;
+  monitorAvisosClave = clave;
+  monitorAvisoActual = Math.max(0, sigue);
+  clearInterval(monitorAvisosTimer);
+
+  const caja = monitorEl.avisos;
+  if (!avisos.length) {
+    caja.hidden = true;
+    caja.innerHTML = '';
+    monitorAvisosFoco = false;
+    return;
+  }
+
+  const e = monitorEscapar;
+  // Todos los textos van superpuestos en la misma celda: la barra toma el alto del más largo y no salta.
+  const textos = avisos.map((a, i) =>
+    `<span class="monitor-aviso-texto"${i === monitorAvisoActual ? '' : ' data-oculto'}><b>${e(a.cliente)}</b> · ${e(a.texto)}</span>`).join('');
+  caja.innerHTML = `<div class="monitor-avisos-titulo">Avisos <span>${avisos.length}</span></div>
+    <button type="button" class="monitor-aviso-barra"><span class="monitor-aviso-icono" aria-hidden="true">⚠</span><span class="monitor-aviso-textos">${textos}</span></button>
+    ${avisos.length > 1 ? '<div class="monitor-avisos-pie"><button type="button" data-mover="-1">Anterior</button><button type="button" data-mover="1">Siguiente</button></div>' : ''}`;
+  caja.hidden = false;
+  monitorAvisosFoco = caja.contains(document.activeElement);
+
+  if (avisos.length > 1) {
+    monitorAvisosTimer = setInterval(() => {
+      if (!monitorAvisosMouse && !monitorAvisosFoco && !monitorMenosMovimiento.matches) monitorMostrarAviso(monitorAvisoActual + 1);
+    }, MONITOR_AVISOS_CADA_MS);
+  }
+}
+
+function monitorMostrarAviso(indice) {
+  const n = monitorAvisos.length;
+  monitorAvisoActual = ((indice % n) + n) % n;
+  monitorEl.avisos.querySelectorAll('.monitor-aviso-texto').forEach((t, i) => {
+    const visible = i === monitorAvisoActual;
+    t.toggleAttribute('data-oculto', !visible);
+    t.classList.remove('monitor-aviso-entra');
+    if (visible && !monitorMenosMovimiento.matches) {
+      void t.offsetWidth; // reinicia la animación de entrada
+      t.classList.add('monitor-aviso-entra');
+    }
+  });
+}
+
+// Tocar el aviso lleva a la fila del cliente: si está oculta por el filtro o la búsqueda, se sacan.
+function monitorIrACliente(cuit) {
+  const buscarFila = () => [...monitorEl.tablaCuerpo.querySelectorAll('tr[data-cuit]')].find(tr => tr.dataset.cuit === cuit);
+  let fila = buscarFila();
+  if (!fila) {
+    monitorFiltro = 'todos';
+    monitorEl.buscar.value = '';
+    monitorDibujarResultado();
+    fila = buscarFila();
+  }
+  if (!fila) return;
+  fila.scrollIntoView({ block: 'center', behavior: monitorMenosMovimiento.matches ? 'auto' : 'smooth' });
+  clearTimeout(monitorSenalTimer);
+  monitorEl.tablaCuerpo.querySelectorAll('.monitor-fila-senalada').forEach(tr => tr.classList.remove('monitor-fila-senalada'));
+  void fila.offsetWidth;
+  fila.classList.add('monitor-fila-senalada');
+  monitorSenalTimer = setTimeout(() => fila.classList.remove('monitor-fila-senalada'), MONITOR_SENAL_MS);
+}
+
+monitorEl.avisos.addEventListener('click', e => {
+  const mover = e.target.closest('[data-mover]');
+  if (mover) {
+    monitorMostrarAviso(monitorAvisoActual + Number(mover.dataset.mover));
+    return;
+  }
+  if (e.target.closest('.monitor-aviso-barra')) monitorIrACliente(monitorAvisos[monitorAvisoActual].cuit);
+});
+
+// Se frena mientras el mouse está encima o el foco del teclado está adentro.
+monitorEl.avisos.addEventListener('mouseenter', () => { monitorAvisosMouse = true; });
+monitorEl.avisos.addEventListener('mouseleave', () => { monitorAvisosMouse = false; });
+monitorEl.avisos.addEventListener('focusin', () => { monitorAvisosFoco = true; });
+monitorEl.avisos.addEventListener('focusout', e => { monitorAvisosFoco = monitorEl.avisos.contains(e.relatedTarget); });
+
 function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
   const e = monitorEscapar;
   let sub = monitorCuit(c.cuit);
@@ -631,8 +739,8 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
   if (!u && c.ultimo && c.ultimo.periodo_hasta) {
     debajo += `<div class="monitor-sub">Último cálculo: ${e(monitorMes(c.ultimo.periodo_hasta))}</div>`;
   }
-  if (u && Array.isArray(u.avisos)) {
-    debajo += u.avisos.map(a => `<div class="monitor-aviso">${e(a)}</div>`).join('');
+  if (u && Array.isArray(u.avisos) && u.avisos.length) {
+    debajo += `<div class="monitor-aviso-marca">⚠ ${u.avisos.length === 1 ? '1 aviso' : `${u.avisos.length} avisos`}</div>`;
   }
 
   let facturado = '—';
@@ -659,7 +767,7 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
     }
   }
 
-  return `<tr>
+  return `<tr data-cuit="${e(c.cuit)}">
     <td class="monitor-col-cliente"><div class="monitor-nombre">${e(c.cliente)}</div>${debajo}</td>
     <td>${e(c.categoria || '—')}</td>
     <td class="monitor-num">${facturado}</td>

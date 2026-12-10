@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estudio Riorda — Recibos de sueldo</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="estilos-base.css">
+  <link rel="stylesheet" href="recibos.css">
+</head>
+<body>
+
+  <header class="balances-header">
+    <h1>Recibos de sueldo</h1>
+    <nav class="balances-nav">
+      <a href="index.html">Facturas</a>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances Bancarios ▾</a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="balances.html">Cargar resúmenes</a>
+            <a href="tabla-datos.html">Tabla de datos</a>
+          </div>
+        </div>
+      </div>
+      <a href="monitor.html">Monitor de topes</a>
+      <a href="recibos.html" aria-current="page">Recibos de sueldo</a>
+    </nav>
+  </header>
+
+  <main class="recibos-main">
+    <p class="balances-nota">Arma una hoja A4 apaisada por recibo, con el original y el duplicado. Los archivos no salen de esta computadora.</p>
+
+    <section class="recibos-card">
+      <h2>Cargar recibos de sueldo</h2>
+
+      <div id="recibos-zona-drop" class="recibos-dropzone" tabindex="0">
+        <p>Arrastrá los PDF de los recibos.</p>
+        <button id="recibos-btn-elegir" type="button" class="recibos-boton-chico">Elegir archivos</button>
+        <input type="file" id="recibos-input-archivos" accept=".pdf,application/pdf" multiple hidden>
+      </div>
+
+      <ul id="recibos-chips" class="recibos-chips" aria-label="Archivos elegidos"></ul>
+      <p id="recibos-contador" class="balances-nota recibos-contador" aria-live="polite" hidden></p>
+      <p id="recibos-mensaje" class="balances-mensaje balances-mensaje-error recibos-mensaje" role="alert" hidden></p>
+
+      <div class="recibos-acciones">
+        <button id="recibos-btn-imprimir" type="button" class="recibos-boton-primario" disabled>Duplicar y apaisar</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="recibos.js"></script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+/* Estilos propios de Recibos de sueldo. Los tokens (colores, fuentes), la barra superior, las notas
+   y los mensajes están en estilos-base.css. Las reglas de tarjeta, zona de arrastre, burbujas y botones
+   salen de monitor.css, con prefijo recibos- (esta página no enlaza monitor.css).
+   Ningún color suelto acá: solo variables --balances-color-*. */
+
+/* ---------- Menú: en esta página la entrada activa es "Recibos de sueldo" ---------- */
+
+.balances-nav-item > a {
+  color: var(--balances-color-texto-secundario);
+  font-weight: 400;
+  border-bottom-color: transparent;
+}
+
+.balances-nav-item > a:hover {
+  color: var(--balances-color-texto);
+}
+
+.balances-nav > a[aria-current="page"] {
+  color: var(--balances-color-primario);
+  font-weight: 600;
+  border-bottom-color: var(--balances-color-primario);
+}
+
+/* ---------- Layout general ---------- */
+
+.recibos-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.recibos-card {
+  background: var(--balances-color-superficie);
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 12px;
+  padding: 1.25rem 1.4rem;
+  min-width: 0;
+}
+
+.recibos-card h2 {
+  margin: 0 0 1rem;
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--balances-color-texto);
+}
+
+/* ---------- Botones ---------- */
+
+.recibos-main button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.25rem;
+  border-radius: 8px;
+  border: 1px solid var(--balances-color-borde);
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  cursor: pointer;
+}
+
+.recibos-main button:hover:not(:disabled) {
+  background: var(--balances-color-fondo);
+}
+
+/* Las reglas de cada botón tienen que ganarle a .recibos-main button y a su :hover */
+.recibos-main .recibos-boton-primario {
+  background: var(--balances-color-primario);
+  border-color: var(--balances-color-primario);
+  color: var(--balances-color-superficie);
+}
+
+.recibos-main .recibos-boton-primario:hover:not(:disabled) {
+  background: var(--balances-color-primario-hover);
+  border-color: var(--balances-color-primario-hover);
+}
+
+.recibos-main button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.recibos-main button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--balances-color-primario) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.recibos-main .recibos-boton-chico {
+  padding: 0.35rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.recibos-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-top: 1rem;
+}
+
+.recibos-mensaje {
+  margin: 0.9rem 0 0;
+}
+
+.recibos-mensaje[hidden],
+.recibos-contador[hidden] {
+  display: none;
+}
+
+.recibos-contador {
+  margin: 0.6rem 0 0;
+}
+
+/* ---------- Zona de carga y burbujas de archivos ---------- */
+
+.recibos-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  border: 2px dashed var(--balances-color-borde);
+  border-radius: 10px;
+  padding: 1.4rem 1rem;
+  text-align: center;
+  color: var(--balances-color-texto-secundario);
+  background: var(--balances-color-fondo);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.recibos-dropzone:hover,
+.recibos-dropzone.recibos-dropzone-activa {
+  border-color: var(--balances-color-primario);
+}
+
+.recibos-dropzone:focus-visible {
+  border-color: var(--balances-color-primario);
+  outline: 3px solid color-mix(in srgb, var(--balances-color-primario) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.recibos-dropzone.recibos-dropzone-bloqueada {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.recibos-dropzone p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Una sola fila que se desplaza (la mueve recibos.js), sin barra visible y con los bordes desvanecidos, como en el Monitor */
+.recibos-chips {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+
+.recibos-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.recibos-chips:empty {
+  display: none;
+}
+
+.recibos-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.25rem 0.3rem 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  flex: none;
+  white-space: nowrap;
+  background: var(--balances-color-info-fondo);
+  color: var(--balances-color-info);
+}
+
+.recibos-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recibos-chip-revisando {
+  opacity: 0.6;
+}
+
+.recibos-chip-error {
+  background: var(--balances-color-error-fondo);
+  color: var(--balances-color-error);
+}
+
+.recibos-chip-archivo {
+  font-weight: 600;
+}
+
+.recibos-chip-archivo::after {
+  content: ":";
+}
+
+.recibos-main .recibos-chip-quitar {
+  flex: none;
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.recibos-main .recibos-chip-quitar:hover:not(:disabled) {
+  background: var(--balances-color-superficie);
+}
+
+/* ---------- Progreso (copiado de monitor.css) ---------- */
+
+.recibos-progreso {
+  margin-top: 1rem;
+}
+
+.recibos-progreso[hidden] {
+  display: none;
+}
+
+.recibos-progreso-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.recibos-progreso-barra {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--balances-color-borde);
+  overflow: hidden;
+}
+
+.recibos-progreso-relleno {
+  position: relative;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--balances-color-primario);
+  overflow: hidden;
+  transition: width 0.4s ease;
+}
+
+/* Brillo suave que corre mientras trabaja */
+.recibos-progreso-relleno.recibos-progreso-trabajando::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--balances-color-superficie) 40%, transparent), transparent);
+  animation: recibos-brillo 1.2s linear infinite;
+}
+
+@keyframes recibos-brillo {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Marco para imprimir: tiene que estar en la página para que cargue el PDF, pero no se ve */
+.recibos-marco-impresion {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 480px) {
+  .recibos-card {
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recibos-dropzone,
+  .recibos-progreso-relleno {
+    transition: none;
+  }
+
+  .recibos-progreso-relleno.recibos-progreso-trabajando::after {
+    animation: none;
+  }
+}

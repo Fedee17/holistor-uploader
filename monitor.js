@@ -34,10 +34,16 @@ const monitorEl = {
   inputArchivos: document.getElementById('monitor-input-archivos'),
   chips: document.getElementById('monitor-chips'),
   btnCalcular: document.getElementById('monitor-btn-calcular'),
-  estado: document.getElementById('monitor-estado'),
+  progreso: document.getElementById('monitor-progreso'),
+  progresoPaso: document.getElementById('monitor-progreso-paso'),
+  progresoListos: document.getElementById('monitor-progreso-listos'),
+  progresoRelleno: document.getElementById('monitor-progreso-relleno'),
   mensaje: document.getElementById('monitor-mensaje'),
   calculados: document.getElementById('monitor-calculados'),
-  calculadosTotal: document.getElementById('monitor-calculados-total'),
+  resumenOk: document.getElementById('monitor-resumen-ok'),
+  resumenMal: document.getElementById('monitor-resumen-mal'),
+  calculadosDetalle: document.getElementById('monitor-calculados-detalle'),
+  calculadosVer: document.getElementById('monitor-calculados-ver'),
   calculadosLista: document.getElementById('monitor-calculados-lista'),
   noCalculados: document.getElementById('monitor-no-calculados'),
   noCalculadosTotal: document.getElementById('monitor-no-calculados-total'),
@@ -66,6 +72,8 @@ let monitorCalculados = [];     // { nombre, cliente, periodo } de la última ve
 let monitorNoCalculados = [];   // { nombre, motivo } de la última vez que se tocó Calcular
 let monitorOcupado = false;     // true mientras se da de alta un cliente o se calcula
 let monitorFiltro = 'todos';    // cifra tocada: 'todos', 'pasan', 'cerca' o 'sin'
+
+const monitorMenosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // ------------------------------------------------------------
 // Utilidades
@@ -259,9 +267,13 @@ function monitorClasificar() {
   });
 }
 
+const MONITOR_ORDEN_CHIP = { error: 0, nuevo: 1, cliente: 2 };
+
 function monitorDibujarChips() {
   const clasificados = monitorClasificar();
-  monitorEl.chips.innerHTML = clasificados.map((c, i) => {
+  // Primero los rojos, después los ámbar, después los grises: un archivo con problema no queda escondido al final.
+  const enOrden = clasificados.map((c, i) => ({ c, i })).sort((a, b) => MONITOR_ORDEN_CHIP[a.c.tipo] - MONITOR_ORDEN_CHIP[b.c.tipo] || a.i - b.i);
+  monitorEl.chips.innerHTML = enOrden.map(({ c, i }) => {
     // En los chips rojos va también el nombre del archivo, para saber cuál sacar.
     const texto = c.tipo === 'error'
       ? `<span class="monitor-chip-archivo">${monitorEscapar(c.archivo.name)}</span> ${monitorEscapar(c.texto)}`
@@ -277,18 +289,93 @@ function monitorDibujarChips() {
 monitorEl.chips.addEventListener('click', e => {
   const boton = e.target.closest('.monitor-chip-quitar');
   if (!boton || monitorOcupado) return;
+  const lugar = [...monitorEl.chips.querySelectorAll('.monitor-chip-quitar')].indexOf(boton);
   monitorArchivos.splice(Number(boton.dataset.indice), 1);
   monitorDibujarChips();
   // El foco va al chip que quedó en el mismo lugar, o al botón de elegir si no quedan.
   const botones = monitorEl.chips.querySelectorAll('.monitor-chip-quitar');
-  const siguiente = botones[Math.min(Number(boton.dataset.indice), botones.length - 1)];
+  const siguiente = botones[Math.min(lugar, botones.length - 1)];
   (siguiente || monitorEl.btnElegir).focus();
 });
 
 function monitorActualizarBoton(clasificados = monitorClasificar()) {
-  const hayValidos = clasificados.some(c => c.tipo === 'cliente' || c.tipo === 'nuevo');
-  monitorEl.btnCalcular.disabled = monitorOcupado || !monitorDatos || !hayValidos;
+  const validos = clasificados.filter(c => c.tipo === 'cliente' || c.tipo === 'nuevo').length;
+  monitorEl.btnCalcular.disabled = monitorOcupado || !monitorDatos || !validos;
+  monitorEl.btnCalcular.textContent = monitorOcupado ? 'Calculando…'
+    : validos === 1 ? 'Calcular 1 archivo' : validos ? `Calcular ${validos} archivos` : 'Calcular';
   monitorEl.btnElegir.disabled = monitorOcupado;
+}
+
+// La fila de chips se mueve sola si no entra: ~40 px por segundo; al final espera 1,5 s, vuelve al principio
+// y espera 1,5 s más. Se frena con el mouse encima o el foco adentro, y no se mueve con "reducir movimiento".
+const MONITOR_CHIPS_PX_POR_MS = 0.04;
+const MONITOR_CHIPS_ESPERA_MS = 1500;
+let monitorChipsPausa = { mouse: false, foco: false };
+let monitorChipsPosicion = 0;
+let monitorChipsEsperaHasta = 0;
+let monitorChipsVolver = false;
+let monitorChipsUltimoT = 0;
+
+function monitorMoverChips(t) {
+  const fila = monitorEl.chips;
+  const dt = monitorChipsUltimoT ? Math.min(t - monitorChipsUltimoT, 100) : 0;
+  monitorChipsUltimoT = t;
+  const max = fila.scrollWidth - fila.clientWidth;
+  const quieta = monitorChipsPausa.mouse || monitorChipsPausa.foco || monitorMenosMovimiento.matches || max <= 0;
+  if (quieta) {
+    monitorChipsPosicion = fila.scrollLeft;
+    monitorChipsVolver = false;
+  } else if (t >= monitorChipsEsperaHasta) {
+    if (monitorChipsVolver) {
+      monitorChipsVolver = false;
+      monitorChipsPosicion = 0;
+      fila.scrollTo({ left: 0, behavior: 'smooth' });
+      monitorChipsEsperaHasta = t + MONITOR_CHIPS_ESPERA_MS;
+    } else {
+      // Si la fila se corrió por otro lado (rueda, chips nuevos), sigue desde ahí.
+      if (Math.abs(fila.scrollLeft - monitorChipsPosicion) > 2) monitorChipsPosicion = fila.scrollLeft;
+      monitorChipsPosicion = Math.min(monitorChipsPosicion + dt * MONITOR_CHIPS_PX_POR_MS, max);
+      fila.scrollLeft = monitorChipsPosicion;
+      if (monitorChipsPosicion >= max) {
+        monitorChipsVolver = true;
+        monitorChipsEsperaHasta = t + MONITOR_CHIPS_ESPERA_MS;
+      }
+    }
+  }
+  requestAnimationFrame(monitorMoverChips);
+}
+requestAnimationFrame(monitorMoverChips);
+
+monitorEl.chips.addEventListener('mouseenter', () => { monitorChipsPausa.mouse = true; });
+monitorEl.chips.addEventListener('mouseleave', () => { monitorChipsPausa.mouse = false; });
+monitorEl.chips.addEventListener('focusin', e => {
+  monitorChipsPausa.foco = true;
+  // El chip con foco queda a la vista, fuera de los bordes desvanecidos (15 % de cada lado).
+  const fila = monitorEl.chips;
+  const chip = e.target.closest('.monitor-chip');
+  if (!chip) return;
+  const f = fila.getBoundingClientRect(), c = chip.getBoundingClientRect();
+  const margen = fila.clientWidth * 0.15;
+  if (c.left < f.left + margen) fila.scrollLeft -= f.left + margen - c.left;
+  else if (c.right > f.right - margen) fila.scrollLeft += c.right - (f.right - margen);
+});
+monitorEl.chips.addEventListener('focusout', e => { monitorChipsPausa.foco = monitorEl.chips.contains(e.relatedTarget); });
+// La rueda del mouse (vertical) corre la fila de costado.
+monitorEl.chips.addEventListener('wheel', e => {
+  const max = monitorEl.chips.scrollWidth - monitorEl.chips.clientWidth;
+  if (max <= 0 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  monitorEl.chips.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
+
+// Los chips de una tanda ya calculada salen por la izquierda antes de sacarlos de la lista.
+async function monitorSacarChips(archivos) {
+  monitorEl.chips.querySelectorAll('.monitor-chip-quitar').forEach(b => {
+    if (archivos.includes(monitorArchivos[Number(b.dataset.indice)])) b.closest('.monitor-chip').classList.add('monitor-chip-sale');
+  });
+  if (!monitorMenosMovimiento.matches) await new Promise(r => setTimeout(r, 450));
+  monitorArchivos = monitorArchivos.filter(a => !archivos.includes(a));
+  monitorDibujarChips();
 }
 
 // ------------------------------------------------------------
@@ -422,6 +509,16 @@ function monitorMostrarMensaje(texto) {
   monitorEl.mensaje.hidden = !texto;
 }
 
+// Bloque de progreso debajo de Calcular. paso vacío = se oculta.
+function monitorMostrarProgreso(paso, listos = 0, total = 0) {
+  monitorEl.progreso.hidden = !paso;
+  monitorEl.progresoRelleno.classList.toggle('monitor-progreso-trabajando', Boolean(paso));
+  if (!paso) return;
+  monitorEl.progresoPaso.textContent = paso;
+  monitorEl.progresoListos.textContent = `${listos} de ${total} listos`;
+  monitorEl.progresoRelleno.style.width = `${total ? listos / total * 100 : 0}%`;
+}
+
 function monitorMarcarOcupado(ocupado) {
   monitorOcupado = ocupado;
   monitorEl.zonaDrop.classList.toggle('monitor-dropzone-bloqueada', ocupado);
@@ -435,6 +532,7 @@ async function monitorCalcular() {
   monitorCalculados = [];
   monitorNoCalculados = [];
   monitorMostrarMensaje('');
+  monitorEl.calculadosDetalle.open = false;
   monitorDibujarCalculados();
   monitorDibujarNoCalculados();
   monitorMarcarOcupado(true);
@@ -451,12 +549,14 @@ async function monitorCalcular() {
   // 2. Tandas: solo los archivos de clientes cargados.
   const aMandar = monitorClasificar().filter(c => c.tipo === 'cliente').map(c => c.archivo);
   const total = aMandar.length;
+  const tandas = Math.ceil(total / MONITOR_POR_TANDA);
   let fallo = false;
 
   for (let i = 0; i < total; i += MONITOR_POR_TANDA) {
     const numero = i / MONITOR_POR_TANDA + 1;
     const tanda = aMandar.slice(i, i + MONITOR_POR_TANDA);
-    monitorEl.estado.textContent = `Calculando… ${i + tanda.length} de ${total} archivos`;
+    // "X de N listos" cuenta solo las tandas que ya terminaron bien.
+    monitorMostrarProgreso(`Calculando tanda ${numero} de ${tandas}…`, i, total);
 
     let data = null;
     let respOk = false;
@@ -476,33 +576,42 @@ async function monitorCalcular() {
 
     if (!respOk || !data || data.ok !== true) {
       // Se para acá: esta tanda y las siguientes quedan en la lista para volver a calcular.
+      monitorMostrarProgreso('');
       monitorMostrarMensaje(`No se pudo calcular la tanda ${numero}. Lo calculado antes quedó guardado. Volvé a tocar Calcular para los archivos que faltan.`);
       fallo = true;
       break;
     }
 
-    monitorArchivos = monitorArchivos.filter(a => !tanda.includes(a));
+    monitorMostrarProgreso(`Calculando tanda ${numero} de ${tandas}…`, i + tanda.length, total);
+    await monitorSacarChips(tanda);
     (Array.isArray(data.resultados) ? data.resultados : []).forEach(x => monitorCalculados.push({ nombre: x?.archivo, cliente: x?.cliente, periodo: x?.periodo_hasta }));
     (Array.isArray(data.errores) ? data.errores : []).forEach(x => monitorNoCalculados.push({ nombre: x?.nombre, motivo: x?.motivo }));
     (Array.isArray(data.desconocidos) ? data.desconocidos : []).forEach(x => monitorNoCalculados.push({ nombre: x?.nombre, motivo: 'CUIT no cargado' }));
-    monitorDibujarChips();
   }
 
-  monitorEl.estado.textContent = '';
+  if (!fallo && total > 0) monitorMostrarProgreso('Actualizando la tabla…', total, total);
   monitorMarcarOcupado(false);
   // La tabla pasa al período más nuevo que se acaba de calcular.
   const ultimoCalculado = monitorCalculados.map(x => x.periodo).filter(monitorPeriodoValido).sort().pop();
   if (ultimoCalculado) monitorElegirPeriodo(ultimoCalculado);
   if (total > 0 || fallo) await monitorCargarDatos();
   else monitorDibujarTodo();
+  monitorMostrarProgreso('');
   // Si el foco quedó en un botón que se deshabilitó, vuelve a la elección de archivos.
   if (document.activeElement === document.body && !monitorEl.contenido.hidden) monitorEl.btnElegir.focus();
 }
 
+// Resumen en una línea; la lista de archivos queda cerrada adentro de "Ver los N archivos".
 function monitorDibujarCalculados() {
   const n = monitorCalculados.length;
+  const m = monitorNoCalculados.length;
   monitorEl.calculados.hidden = n === 0;
-  monitorEl.calculadosTotal.textContent = n === 1 ? '1 archivo' : `${n} archivos`;
+  // El mes va solo si todos se calcularon hasta el mismo.
+  const periodos = [...new Set(monitorCalculados.map(x => x.periodo))];
+  const hasta = periodos.length === 1 && monitorPeriodoValido(periodos[0]) ? ` hasta ${monitorMes(periodos[0])}` : '';
+  monitorEl.resumenOk.textContent = `✓ ${n} ${n === 1 ? 'calculado' : 'calculados'}${hasta}`;
+  monitorEl.resumenMal.textContent = m ? `· ${m} ${m === 1 ? 'no calculado' : 'no calculados'}` : '';
+  monitorEl.calculadosVer.textContent = n === 1 ? 'Ver el archivo' : `Ver los ${n} archivos`;
   monitorEl.calculadosLista.innerHTML = monitorCalculados.map(x =>
     `<li><span class="monitor-no-calculado-archivo">${monitorEscapar(x.cliente || x.nombre || '—')}</span><span>Calculado hasta ${monitorEscapar(monitorMes(x.periodo))}</span></li>`
   ).join('');
@@ -655,7 +764,6 @@ monitorEl.buscar.addEventListener('keydown', e => {
 
 const MONITOR_AVISOS_CADA_MS = 4000;
 const MONITOR_SENAL_MS = 3000;
-const monitorMenosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let monitorAvisos = [];           // { cliente, cuit, texto }
 let monitorAvisosClave = '';      // para no rehacer el recuadro si los avisos no cambiaron

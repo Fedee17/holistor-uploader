@@ -201,7 +201,7 @@ function monitorDibujarTodo() {
 }
 
 // ------------------------------------------------------------
-// Carga de archivos (sin período: n8n lo toma del último comprobante de cada Excel)
+// Carga de archivos (sin período: n8n calcula hasta el último mes ya terminado)
 // ------------------------------------------------------------
 
 monitorEl.btnElegir.addEventListener('click', e => {

@@ -53,6 +53,7 @@
 }
 
 .monitor-card h2,
+.monitor-subbloque h3,
 .monitor-dialogo h2 {
   margin: 0 0 0.9rem;
   font-size: 0.75rem;
@@ -62,7 +63,8 @@
   color: var(--balances-color-texto-secundario);
 }
 
-.monitor-card h2 b {
+.monitor-card h2 b,
+.monitor-subbloque h3 b {
   display: block;
   margin-top: 2px;
   font-size: 1rem;
@@ -72,7 +74,8 @@
   color: var(--balances-color-texto);
 }
 
-.monitor-card h2 b:empty {
+.monitor-card h2 b:empty,
+.monitor-subbloque h3 b:empty {
   display: none;
 }
 
@@ -130,6 +133,21 @@
 
 .monitor-campo input[readonly]:focus-visible {
   outline: none;
+}
+
+/* Período de la tabla: etiqueta, mes y rango en una sola línea */
+.monitor-card .monitor-campo-periodo {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  max-width: none;
+  margin-bottom: 1.1rem;
+}
+
+.monitor-campo-periodo input {
+  width: auto;
+  padding: 0.4rem 0.6rem;
 }
 
 /* Dos campos en la misma fila, alineados abajo */
@@ -300,6 +318,18 @@
 
 .monitor-main .monitor-chip-quitar:hover:not(:disabled) {
   background: var(--balances-color-superficie);
+}
+
+/* ---------- Archivos calculados (dentro de la tarjeta de carga) ---------- */
+
+.monitor-subbloque {
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--balances-color-borde);
+}
+
+.monitor-subbloque[hidden] {
+  display: none;
 }
 
 /* ---------- Archivos no calculados ---------- */

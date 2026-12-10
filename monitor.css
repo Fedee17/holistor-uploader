@@ -591,15 +591,10 @@
 }
 
 /* Las reglas de los avisos tienen que ganarle a .monitor-main button y a su :hover */
-.monitor-main .monitor-avisos .monitor-aviso-barra {
+/* La barra es un contenedor: adentro, el botón que lleva a la fila (todo el ancho) y la ✕ al final */
+.monitor-avisos .monitor-aviso-barra {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  text-align: left;
-  font-weight: 400;
-  line-height: 1.35;
-  padding: 0.55rem 0.8rem;
   color: var(--balances-color-alerta);
   background: var(--balances-color-alerta-fondo);
   border: 1px solid color-mix(in srgb, var(--balances-color-alerta) 25%, transparent);
@@ -608,13 +603,61 @@
   box-shadow: var(--balances-sombra);
 }
 
-.monitor-main .monitor-avisos .monitor-aviso-barra:hover:not(:disabled) {
+.monitor-avisos .monitor-aviso-barra:has(.monitor-aviso-ir:hover) {
   background: color-mix(in srgb, var(--balances-color-alerta) 12%, var(--balances-color-alerta-fondo));
 }
 
-.monitor-main .monitor-avisos .monitor-aviso-barra:focus-visible {
+.monitor-main .monitor-avisos .monitor-aviso-ir {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.35;
+  padding: 0.55rem 0.4rem 0.55rem 0.8rem;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.monitor-main .monitor-avisos .monitor-aviso-ir:hover:not(:disabled) {
+  background: none;
+}
+
+/* La ✕ ocupa todo el alto del final de la barra: no quedan bordes muertos alrededor y se toca fácil en el celular */
+.monitor-main .monitor-avisos .monitor-aviso-cerrar {
+  flex: none;
+  align-self: stretch;
+  min-width: 2.75rem;
+  padding: 0 0.75rem;
+  font-size: 0.95rem;
+  line-height: 1;
+  color: var(--balances-color-alerta);
+  background: none;
+  border: 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.monitor-main .monitor-avisos .monitor-aviso-cerrar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--balances-color-alerta) 12%, transparent);
+}
+
+.monitor-main .monitor-avisos .monitor-aviso-cerrar[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.monitor-main .monitor-avisos .monitor-aviso-cerrar[aria-disabled="true"]:hover {
+  background: none;
+}
+
+.monitor-main .monitor-avisos .monitor-aviso-ir:focus-visible,
+.monitor-main .monitor-avisos .monitor-aviso-cerrar:focus-visible {
   outline: 2px solid var(--balances-color-primario);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .monitor-aviso-icono {

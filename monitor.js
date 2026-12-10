@@ -2,7 +2,7 @@
 // La página no hace ninguna cuenta fiscal: estado, %, categoría que corresponde y avisos llegan calculados de n8n.
 
 const MONITOR_URL_BASE = 'https://fede123.app.n8n.cloud/webhook';
-const MONITOR_RUTAS = { datos: 'monotributo-datos', calcular: 'monotributo-calcular', cliente: 'monotributo-cliente' };
+const MONITOR_RUTAS = { datos: 'monotributo-datos', calcular: 'monotributo-calcular', cliente: 'monotributo-cliente', aviso: 'monotributo-aviso' };
 
 const MONITOR_LIMITE_DATOS_MS = 30000;
 const MONITOR_LIMITE_CLIENTE_MS = 30000;
@@ -768,7 +768,7 @@ monitorEl.buscar.addEventListener('keydown', e => {
 const MONITOR_AVISOS_CADA_MS = 4000;
 const MONITOR_SENAL_MS = 3000;
 
-let monitorAvisos = [];           // { cliente, cuit, texto }
+let monitorAvisos = [];           // { cliente, cuit, texto, u } (u: el cálculo del período, para cerrar el aviso)
 let monitorAvisosClave = '';      // para no rehacer el recuadro si los avisos no cambiaron
 let monitorAvisoActual = 0;
 let monitorAvisosTimer = null;
@@ -776,13 +776,23 @@ let monitorAvisosMouse = false;   // el mouse está sobre el recuadro
 let monitorAvisosFoco = false;    // el foco del teclado está adentro
 let monitorSenalTimer = null;
 
+// Avisos que se ven de un cálculo: los que mandó n8n menos los que alguien del estudio ya cerró.
+function monitorAvisosVisibles(u) {
+  if (!u || !Array.isArray(u.avisos)) return [];
+  const cerrados = Array.isArray(u.avisos_cerrados) ? u.avisos_cerrados : [];
+  return u.avisos.filter(texto => !cerrados.includes(texto));
+}
+
 function monitorDibujarAvisos(filas) {
   const avisos = [];
   filas.forEach(f => {
-    if (f.u && Array.isArray(f.u.avisos)) f.u.avisos.forEach(texto => avisos.push({ cliente: f.c.cliente, cuit: String(f.c.cuit), texto }));
+    monitorAvisosVisibles(f.u).forEach(texto => avisos.push({ cliente: f.c.cliente, cuit: String(f.c.cuit), texto, u: f.u }));
   });
-  const clave = JSON.stringify(avisos);
-  if (clave === monitorAvisosClave) return;
+  const clave = JSON.stringify(avisos.map(a => [a.cuit, a.texto]));
+  if (clave === monitorAvisosClave) {
+    monitorAvisos = avisos; // mismos avisos, pero con los cálculos recién llegados (la ✕ tiene que tocar esos)
+    return;
+  }
 
   // Si el aviso que se estaba mostrando sigue existiendo, se queda en ese; si no, vuelve al primero.
   const anterior = monitorAvisos[monitorAvisoActual];
@@ -805,7 +815,10 @@ function monitorDibujarAvisos(filas) {
   const textos = avisos.map((a, i) =>
     `<span class="monitor-aviso-texto"${i === monitorAvisoActual ? '' : ' data-oculto'}><b>${e(a.cliente)}</b> · ${e(a.texto)}</span>`).join('');
   caja.innerHTML = `<div class="monitor-avisos-titulo">Avisos <span>${avisos.length}</span></div>
-    <button type="button" class="monitor-aviso-barra"><span class="monitor-aviso-icono" aria-hidden="true">⚠</span><span class="monitor-aviso-textos">${textos}</span></button>
+    <div class="monitor-aviso-barra">
+      <button type="button" class="monitor-aviso-ir"><span class="monitor-aviso-icono" aria-hidden="true">⚠</span><span class="monitor-aviso-textos">${textos}</span></button>
+      <button type="button" class="monitor-aviso-cerrar" title="Cerrar aviso"${monitorAvisoEnviando ? ' aria-disabled="true"' : ''} aria-label="${e(`Cerrar este aviso de ${avisos[monitorAvisoActual].cliente}`)}">✕</button>
+    </div>
     ${avisos.length > 1 ? '<div class="monitor-avisos-pie"><button type="button" data-mover="-1">Anterior</button><button type="button" data-mover="1">Siguiente</button></div>' : ''}`;
   caja.hidden = false;
   monitorAvisosFoco = caja.contains(document.activeElement);
@@ -820,6 +833,8 @@ function monitorDibujarAvisos(filas) {
 function monitorMostrarAviso(indice) {
   const n = monitorAvisos.length;
   monitorAvisoActual = ((indice % n) + n) % n;
+  monitorEl.avisos.querySelector('.monitor-aviso-cerrar')
+    .setAttribute('aria-label', `Cerrar este aviso de ${monitorAvisos[monitorAvisoActual].cliente}`);
   monitorEl.avisos.querySelectorAll('.monitor-aviso-texto').forEach((t, i) => {
     const visible = i === monitorAvisoActual;
     t.toggleAttribute('data-oculto', !visible);
@@ -856,10 +871,63 @@ monitorEl.avisos.addEventListener('click', e => {
     monitorMostrarAviso(monitorAvisoActual + Number(mover.dataset.mover));
     return;
   }
-  if (e.target.closest('.monitor-aviso-barra')) monitorIrACliente(monitorAvisos[monitorAvisoActual].cuit);
+  if (e.target.closest('.monitor-aviso-cerrar')) {
+    if (!monitorAvisoEnviando) monitorCerrarAviso(monitorAvisos[monitorAvisoActual]);
+    return;
+  }
+  if (e.target.closest('.monitor-aviso-ir')) monitorIrACliente(monitorAvisos[monitorAvisoActual].cuit);
 });
 
-// Se frena mientras el mouse está encima o el foco del teclado está adentro.
+// ---------- Cerrar un aviso ----------
+// Cerrado para todo el estudio: se guarda en Supabase (monotributo-aviso). Se saca de la vista al tocar la ✕;
+// si el servidor no lo confirma, vuelve a su lugar y sale el mensaje. Mientras se envía, la ✕ queda desactivada
+// (aria-disabled y no disabled, para que el foco pueda quedarse en ella).
+
+const MONITOR_AVISO_ERROR = 'No se pudo cerrar el aviso. Probá de nuevo.';
+const MONITOR_AVISO_ERROR_MS = 5000;
+let monitorAvisoEnviando = false;
+
+function monitorMarcarEnviandoAviso(enviando) {
+  monitorAvisoEnviando = enviando;
+  monitorEl.avisos.querySelector('.monitor-aviso-cerrar')?.toggleAttribute('aria-disabled', enviando);
+}
+
+async function monitorCerrarAviso(aviso) {
+  const { u, texto } = aviso;
+  monitorMarcarEnviandoAviso(true);
+
+  // Se pasa al aviso siguiente: queda como "actual" y el redibujo lo conserva.
+  monitorAvisoActual = (monitorAvisoActual + 1) % monitorAvisos.length;
+  if (!Array.isArray(u.avisos_cerrados)) u.avisos_cerrados = [];
+  u.avisos_cerrados.push(texto);
+  monitorDibujarResultado();
+  (monitorAvisos.length ? monitorEl.avisos.querySelector('.monitor-aviso-cerrar') : monitorEl.buscar).focus();
+
+  let ok = false;
+  try {
+    const r = await monitorFetchConLimite(monitorUrl('aviso'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cliente_id: u.cliente_id, periodo: u.periodo_hasta, texto }),
+    }, MONITOR_LIMITE_CLIENTE_MS, true);
+    ok = r.resp.ok && r.data && r.data.ok === true;
+  } catch (err) {
+    ok = false;
+  }
+  monitorMarcarEnviandoAviso(false);
+  if (ok) return;
+
+  // Vuelve a su lugar y se muestra; si el foco estaba en los avisos (o se perdió al redibujar), queda en su ✕.
+  const focoEnAvisos = monitorEl.avisos.contains(document.activeElement) || document.activeElement === document.body;
+  u.avisos_cerrados = u.avisos_cerrados.filter(t => t !== texto);
+  monitorDibujarResultado();
+  const indice = monitorAvisos.findIndex(a => a.u === u && a.texto === texto);
+  if (indice >= 0) monitorMostrarAviso(indice);
+  if (focoEnAvisos) monitorEl.avisos.querySelector('.monitor-aviso-cerrar')?.focus();
+  monitorMostrarMensaje(MONITOR_AVISO_ERROR);
+  setTimeout(() => { if (monitorEl.mensaje.textContent === MONITOR_AVISO_ERROR) monitorMostrarMensaje(''); }, MONITOR_AVISO_ERROR_MS);
+}
+
 // ---------- Popup de avisos de un cliente ----------
 // Tocar "⚠ N aviso(s)" en la fila muestra esos avisos al lado de la marca. Se cierra con ✕, Escape o tocando afuera.
 
@@ -916,6 +984,7 @@ monitorEl.avisoPopup.addEventListener('toggle', e => {
 window.addEventListener('scroll', () => { if (monitorEl.avisoPopup.matches(':popover-open')) monitorEl.avisoPopup.hidePopover(); }, { passive: true });
 window.addEventListener('resize', () => { if (monitorEl.avisoPopup.matches(':popover-open')) monitorEl.avisoPopup.hidePopover(); });
 
+// Se frena mientras el mouse está encima o el foco del teclado está adentro.
 monitorEl.avisos.addEventListener('mouseenter', () => { monitorAvisosMouse = true; });
 monitorEl.avisos.addEventListener('mouseleave', () => { monitorAvisosMouse = false; });
 monitorEl.avisos.addEventListener('focusin', () => { monitorAvisosFoco = true; });
@@ -930,8 +999,9 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
   if (!u && ultimoPeriodo) {
     debajo += `<div class="monitor-sub">Último cálculo: ${e(monitorMes(ultimoPeriodo))}</div>`;
   }
-  if (u && Array.isArray(u.avisos) && u.avisos.length) {
-    debajo += `<button type="button" class="monitor-aviso-marca" aria-haspopup="dialog">⚠ ${u.avisos.length === 1 ? '1 aviso' : `${u.avisos.length} avisos`}</button>`;
+  const avisosVisibles = monitorAvisosVisibles(u).length;
+  if (avisosVisibles) {
+    debajo += `<button type="button" class="monitor-aviso-marca" aria-haspopup="dialog">⚠ ${avisosVisibles === 1 ? '1 aviso' : `${avisosVisibles} avisos`}</button>`;
   }
 
   let facturado = '—';

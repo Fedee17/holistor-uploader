@@ -50,6 +50,9 @@ const monitorEl = {
   noCalculadosLista: document.getElementById('monitor-no-calculados-lista'),
   cifras: document.getElementById('monitor-cifras'),
   avisos: document.getElementById('monitor-avisos'),
+  avisoPopup: document.getElementById('monitor-aviso-popup'),
+  avisoPopupTitulo: document.getElementById('monitor-aviso-popup-titulo'),
+  avisoPopupLista: document.getElementById('monitor-aviso-popup-lista'),
   buscar: document.getElementById('monitor-buscar'),
   contador: document.getElementById('monitor-contador'),
   tablaCuerpo: document.getElementById('monitor-tabla-cuerpo'),
@@ -857,6 +860,62 @@ monitorEl.avisos.addEventListener('click', e => {
 });
 
 // Se frena mientras el mouse está encima o el foco del teclado está adentro.
+// ---------- Popup de avisos de un cliente ----------
+// Tocar "⚠ N aviso(s)" en la fila muestra esos avisos al lado de la marca. Se cierra con ✕, Escape o tocando afuera.
+
+let monitorAvisoPopupMarca = null;   // la marca que abrió el popup (el foco vuelve ahí)
+let monitorAvisoPopupDeEsaMarca = false; // al apretar la marca, el popup ya estaba abierto por ella: el toque lo cierra y no lo reabre
+
+function monitorAbrirAvisoPopup(marca) {
+  const fila = marca.closest('tr[data-cuit]');
+  const avisos = monitorAvisos.filter(a => a.cuit === fila.dataset.cuit);
+  if (!avisos.length) return;
+  const e = monitorEscapar;
+  monitorEl.avisoPopupTitulo.textContent = avisos[0].cliente;
+  monitorEl.avisoPopupLista.innerHTML = avisos.map(a => `<li>${e(a.texto)}</li>`).join('');
+  monitorAvisoPopupMarca = marca;
+  const popup = monitorEl.avisoPopup;
+  popup.showPopover();
+  // Debajo de la marca; si no entra, arriba. Siempre dentro de la pantalla.
+  const m = marca.getBoundingClientRect();
+  const p = popup.getBoundingClientRect();
+  const borde = 8;
+  const left = Math.max(borde, Math.min(m.left, window.innerWidth - p.width - borde));
+  let top = m.bottom + 6;
+  if (top + p.height > window.innerHeight - borde) top = Math.max(borde, m.top - p.height - 6);
+  popup.style.left = `${left}px`;
+  popup.style.top = `${top}px`;
+  popup.focus();
+}
+
+// Se mira al apretar, antes de que tocar afuera cierre el popup.
+monitorEl.tablaCuerpo.addEventListener('pointerdown', e => {
+  const marca = e.target.closest('.monitor-aviso-marca');
+  monitorAvisoPopupDeEsaMarca = !!marca && marca === monitorAvisoPopupMarca && monitorEl.avisoPopup.matches(':popover-open');
+}, true);
+
+monitorEl.tablaCuerpo.addEventListener('click', e => {
+  const marca = e.target.closest('.monitor-aviso-marca');
+  if (!marca) return;
+  const deEsaMarca = monitorAvisoPopupDeEsaMarca;
+  monitorAvisoPopupDeEsaMarca = false;
+  if (deEsaMarca) {
+    if (monitorEl.avisoPopup.matches(':popover-open')) monitorEl.avisoPopup.hidePopover();
+    return;
+  }
+  monitorAbrirAvisoPopup(marca);
+});
+
+monitorEl.avisoPopup.addEventListener('toggle', e => {
+  if (e.newState !== 'closed') return;
+  const marca = monitorAvisoPopupMarca;
+  if (marca && marca.isConnected && (!document.activeElement || document.activeElement === document.body || monitorEl.avisoPopup.contains(document.activeElement))) marca.focus();
+});
+
+// Si la página se mueve, el popup quedaría lejos de su marca: se cierra.
+window.addEventListener('scroll', () => { if (monitorEl.avisoPopup.matches(':popover-open')) monitorEl.avisoPopup.hidePopover(); }, { passive: true });
+window.addEventListener('resize', () => { if (monitorEl.avisoPopup.matches(':popover-open')) monitorEl.avisoPopup.hidePopover(); });
+
 monitorEl.avisos.addEventListener('mouseenter', () => { monitorAvisosMouse = true; });
 monitorEl.avisos.addEventListener('mouseleave', () => { monitorAvisosMouse = false; });
 monitorEl.avisos.addEventListener('focusin', () => { monitorAvisosFoco = true; });
@@ -872,7 +931,7 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
     debajo += `<div class="monitor-sub">Último cálculo: ${e(monitorMes(ultimoPeriodo))}</div>`;
   }
   if (u && Array.isArray(u.avisos) && u.avisos.length) {
-    debajo += `<div class="monitor-aviso-marca">⚠ ${u.avisos.length === 1 ? '1 aviso' : `${u.avisos.length} avisos`}</div>`;
+    debajo += `<button type="button" class="monitor-aviso-marca" aria-haspopup="dialog">⚠ ${u.avisos.length === 1 ? '1 aviso' : `${u.avisos.length} avisos`}</button>`;
   }
 
   let facturado = '—';

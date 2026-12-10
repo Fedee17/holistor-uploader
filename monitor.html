@@ -117,6 +117,15 @@
         <p class="balances-nota monitor-nota-fija">Solo controla los ingresos brutos facturados. ARCA también mira energía eléctrica, alquileres y superficie: eso no se controla acá.</p>
       </section>
     </div>
+
+    <!-- Avisos de un cliente: se abre al tocar "⚠ N aviso(s)" en la tabla -->
+    <div id="monitor-aviso-popup" class="monitor-aviso-popup" popover role="dialog" aria-labelledby="monitor-aviso-popup-titulo" tabindex="-1">
+      <div class="monitor-aviso-popup-cabeza">
+        <strong id="monitor-aviso-popup-titulo"></strong>
+        <button type="button" class="monitor-aviso-popup-cerrar" popovertarget="monitor-aviso-popup" popovertargetaction="hide" aria-label="Cerrar">✕</button>
+      </div>
+      <ul id="monitor-aviso-popup-lista" class="monitor-aviso-popup-lista"></ul>
+    </div>
   </main>
 
   <!-- Alta de un CUIT que no está cargado (la abre monitor.js al tocar Calcular) -->

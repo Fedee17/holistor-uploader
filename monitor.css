@@ -809,10 +809,74 @@
   white-space: normal;
 }
 
-.monitor-aviso-marca {
+/* La marca es un botón: estas reglas tienen que ganarle a .monitor-main button y a su :hover */
+.monitor-main .monitor-tabla .monitor-aviso-marca {
+  display: block;
+  padding: 0;
+  margin-top: 0.15rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--balances-color-alerta);
+  text-align: left;
+}
+
+.monitor-main .monitor-tabla .monitor-aviso-marca:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+/* ---------- Popup de avisos de un cliente ---------- */
+
+.monitor-main .monitor-aviso-popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(22rem, calc(100vw - 1rem));
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--balances-color-borde);
+  border-left: 3px solid var(--balances-color-alerta);
+  border-radius: 10px;
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--balances-color-texto) 18%, transparent);
+  font-size: 0.85rem;
+}
+
+.monitor-main .monitor-aviso-popup:focus {
+  outline: none;
+}
+
+.monitor-aviso-popup-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.monitor-main .monitor-aviso-popup .monitor-aviso-popup-cerrar {
+  padding: 0.1rem 0.45rem;
+  border: 0;
+  background: none;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--balances-color-texto-secundario);
+}
+
+.monitor-main .monitor-aviso-popup .monitor-aviso-popup-cerrar:hover:not(:disabled) {
+  background: var(--balances-color-fondo);
+  color: var(--balances-color-texto);
+}
+
+.monitor-aviso-popup-lista {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  line-height: 1.4;
 }
 
 .monitor-tabla tbody tr.monitor-fila-senalada td {
@@ -993,4 +1057,10 @@
     background: var(--balances-color-alerta-fondo);
     box-shadow: inset 0 2px 0 var(--balances-color-alerta), inset 0 -2px 0 var(--balances-color-alerta);
   }
+}
+
+/* Un solo aviso: sin viñeta */
+.monitor-aviso-popup-lista:has(> li:only-child) {
+  list-style: none;
+  padding-left: 0;
 }

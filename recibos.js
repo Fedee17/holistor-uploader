@@ -15,6 +15,10 @@ const recibosEl = {
   contador: document.getElementById('recibos-contador'),
   mensaje: document.getElementById('recibos-mensaje'),
   btnImprimir: document.getElementById('recibos-btn-imprimir'),
+  progreso: document.getElementById('recibos-progreso'),
+  progresoPaso: document.getElementById('recibos-progreso-paso'),
+  progresoListos: document.getElementById('recibos-progreso-listos'),
+  progresoRelleno: document.getElementById('recibos-progreso-relleno'),
 };
 
 // Cada elemento: { archivo, revisando, doc, paginas, error }. Con error, la burbuja va en rojo y no cuenta.
@@ -37,6 +41,16 @@ function recibosEscapar(texto) {
 function recibosMostrarMensaje(texto) {
   recibosEl.mensaje.textContent = texto || '';
   recibosEl.mensaje.hidden = !texto;
+}
+
+// Bloque de progreso debajo del botón, como en monitor.js. paso vacío = se oculta; trabajando = brillo en la barra.
+function recibosMostrarProgreso(paso, listos = 0, total = 0, trabajando = true) {
+  recibosEl.progreso.hidden = !paso;
+  recibosEl.progresoRelleno.classList.toggle('recibos-progreso-trabajando', Boolean(paso) && trabajando);
+  if (!paso) return;
+  recibosEl.progresoPaso.textContent = paso;
+  recibosEl.progresoListos.textContent = `${listos} de ${total}`;
+  recibosEl.progresoRelleno.style.width = `${total ? listos / total * 100 : 0}%`;
 }
 
 const recibosValidos = () => recibosArchivos.filter(r => !r.error && !r.revisando);
@@ -123,6 +137,7 @@ async function recibosLeer(archivo) {
 function recibosListaCambio() {
   recibosDescartarPdf();
   recibosMostrarMensaje('');
+  recibosMostrarProgreso('');
   recibosDibujar();
 }
 
@@ -146,6 +161,11 @@ function recibosDibujar() {
     : '';
 
   recibosEl.btnImprimir.disabled = recibosBloqueado() || recibosRevisando() || !validos.length;
+  if (recibosRevisando()) {
+    recibosMostrarProgreso('Revisando archivos', recibosArchivos.filter(r => !r.revisando).length, recibosArchivos.length);
+  } else if (!recibosOcupado && !recibosPdf) {
+    recibosMostrarProgreso('');
+  }
   recibosEl.btnElegir.disabled = recibosBloqueado();
   recibosEl.zonaDrop.classList.toggle('recibos-dropzone-bloqueada', recibosBloqueado());
   recibosEl.zonaDrop.tabIndex = recibosBloqueado() ? -1 : 0;
@@ -241,12 +261,11 @@ function recibosDescartarPdf() {
 }
 
 async function recibosArmar() {
-  const boton = recibosEl.btnImprimir;
   if (recibosPdf) return recibosPdf;
   const validos = recibosValidos();
   const total = validos.reduce((s, r) => s + r.paginas, 0);
-  const textoBoton = boton.textContent;
   recibosOcupado = true;
+  recibosMostrarProgreso('Duplicando y apaisando', 0, total);
   recibosMostrarMensaje('');
   recibosDibujar();
   try {
@@ -260,7 +279,7 @@ async function recibosArmar() {
       const paginas = await salida.embedPdf(origen.doc, origen.doc.getPageIndices());
       for (const p of paginas) {
         hecho++;
-        boton.textContent = `Armando ${hecho} de ${total}…`;
+        recibosMostrarProgreso('Duplicando y apaisando', hecho, total);
         await new Promise(r => setTimeout(r));
         const hoja = salida.addPage([RECIBOS_ANCHO, RECIBOS_ALTO]);
         // Nunca se recorta ni se gira: solo se achica para que entre en la mitad.
@@ -278,14 +297,14 @@ async function recibosArmar() {
       }
     }
     const bytes = await salida.save();
-    recibosPdf = { url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })) };
+    recibosPdf = { url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), hojas: total };
     return recibosPdf;
   } catch (e) {
+    recibosMostrarProgreso('');
     recibosMostrarMensaje('No se pudo armar el PDF. Probá de nuevo.');
     return null;
   } finally {
     recibosOcupado = false;
-    boton.textContent = textoBoton;
     recibosDibujar();
   }
 }
@@ -296,6 +315,7 @@ recibosEl.btnImprimir.addEventListener('click', async () => {
   if (recibosBloqueado() || recibosRevisando()) return;
   const pdf = await recibosArmar();
   if (!pdf) return;
+  recibosMostrarProgreso('Abriendo la impresión…', pdf.hojas, pdf.hojas);
   if (recibosMarco) {
     recibosImprimirMarco(pdf);
     return;
@@ -317,6 +337,7 @@ function recibosImprimirMarco(pdf) {
   } catch (e) {
     window.open(pdf.url, '_blank');
   }
+  recibosMostrarProgreso(`Listo: ${pdf.hojas === 1 ? 'se mandó 1 hoja' : `se mandaron ${pdf.hojas} hojas`} a imprimir`, pdf.hojas, pdf.hojas, false);
 }
 
 // ------------------------------------------------------------

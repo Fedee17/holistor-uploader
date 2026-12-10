@@ -226,6 +226,60 @@
   background: var(--balances-color-superficie);
 }
 
+/* ---------- Progreso (copiado de monitor.css) ---------- */
+
+.recibos-progreso {
+  margin-top: 1rem;
+}
+
+.recibos-progreso[hidden] {
+  display: none;
+}
+
+.recibos-progreso-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.recibos-progreso-barra {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--balances-color-borde);
+  overflow: hidden;
+}
+
+.recibos-progreso-relleno {
+  position: relative;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--balances-color-primario);
+  overflow: hidden;
+  transition: width 0.4s ease;
+}
+
+/* Brillo suave que corre mientras trabaja */
+.recibos-progreso-relleno.recibos-progreso-trabajando::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--balances-color-superficie) 40%, transparent), transparent);
+  animation: recibos-brillo 1.2s linear infinite;
+}
+
+@keyframes recibos-brillo {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
 /* Marco para imprimir: tiene que estar en la página para que cargue el PDF, pero no se ve */
 .recibos-marco-impresion {
   position: fixed;
@@ -247,7 +301,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .recibos-dropzone {
+  .recibos-dropzone,
+  .recibos-progreso-relleno {
     transition: none;
+  }
+
+  .recibos-progreso-relleno.recibos-progreso-trabajando::after {
+    animation: none;
   }
 }

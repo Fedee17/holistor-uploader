@@ -53,7 +53,6 @@
 }
 
 .monitor-card h2,
-.monitor-subbloque h3,
 .monitor-dialogo h2 {
   margin: 0 0 0.9rem;
   font-size: 0.75rem;
@@ -63,8 +62,7 @@
   color: var(--balances-color-texto-secundario);
 }
 
-.monitor-card h2 b,
-.monitor-subbloque h3 b {
+.monitor-card h2 b {
   display: block;
   margin-top: 2px;
   font-size: 1rem;
@@ -74,8 +72,7 @@
   color: var(--balances-color-texto);
 }
 
-.monitor-card h2 b:empty,
-.monitor-subbloque h3 b:empty {
+.monitor-card h2 b:empty {
   display: none;
 }
 
@@ -256,13 +253,22 @@
   font-size: 0.9rem;
 }
 
+/* Una sola fila que se desplaza (la mueve monitor.js), sin barra visible y con los bordes desvanecidos */
 .monitor-chips {
   list-style: none;
   margin: 0.75rem 0 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+
+.monitor-chips::-webkit-scrollbar {
+  display: none;
 }
 
 .monitor-chips:empty {
@@ -284,7 +290,23 @@
 
 .monitor-chip > span {
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+
+.monitor-chips .monitor-chip {
+  flex: none;
+  white-space: nowrap;
+  transition: transform 0.45s ease, opacity 0.45s ease;
+}
+
+.monitor-chips .monitor-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Chips de una tanda ya calculada: salen por la izquierda antes de sacarlos */
+.monitor-chips .monitor-chip-sale {
+  transform: translateX(-30px);
+  opacity: 0;
 }
 
 .monitor-chip-nuevo {
@@ -330,6 +352,112 @@
 
 .monitor-subbloque[hidden] {
   display: none;
+}
+
+.monitor-resumen {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.monitor-resumen-ok {
+  color: var(--balances-color-exito);
+}
+
+.monitor-resumen-mal {
+  color: var(--balances-color-error);
+}
+
+.monitor-resumen-mal:empty {
+  display: none;
+}
+
+.monitor-calculados-detalle {
+  margin-top: 0.6rem;
+}
+
+.monitor-calculados-detalle summary {
+  width: max-content;
+  max-width: 100%;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--balances-color-primario);
+}
+
+.monitor-calculados-detalle summary:focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.monitor-calculados-detalle ul {
+  margin-top: 0.6rem;
+  max-height: 16rem;
+  overflow: auto;
+}
+
+/* ---------- Progreso de las tandas ---------- */
+
+.monitor-progreso {
+  margin-top: 1rem;
+}
+
+.monitor-progreso[hidden] {
+  display: none;
+}
+
+.monitor-progreso-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.monitor-progreso-barra {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--balances-color-borde);
+  overflow: hidden;
+}
+
+.monitor-progreso-relleno {
+  position: relative;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--balances-color-primario);
+  overflow: hidden;
+  transition: width 0.4s ease;
+}
+
+/* Brillo suave que corre mientras se calcula */
+.monitor-progreso-relleno.monitor-progreso-trabajando::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--balances-color-superficie) 40%, transparent), transparent);
+  animation: monitor-brillo 1.2s linear infinite;
+}
+
+@keyframes monitor-brillo {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.monitor-progreso-nota {
+  margin: 0.45rem 0 0;
+  font-size: 0.8rem;
+  color: var(--balances-color-texto-secundario);
 }
 
 /* ---------- Archivos no calculados ---------- */
@@ -847,6 +975,15 @@
   }
 
   .monitor-aviso-entra {
+    animation: none;
+  }
+
+  .monitor-chips .monitor-chip,
+  .monitor-progreso-relleno {
+    transition: none;
+  }
+
+  .monitor-progreso-relleno.monitor-progreso-trabajando::after {
     animation: none;
   }
 

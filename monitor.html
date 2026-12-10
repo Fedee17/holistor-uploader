@@ -49,14 +49,23 @@
 
         <div class="monitor-acciones">
           <button id="monitor-btn-calcular" type="button" class="monitor-boton-primario" disabled>Calcular</button>
-          <span id="monitor-estado" class="balances-nota" role="status" aria-live="polite"></span>
+        </div>
+
+        <!-- Progreso de las tandas (solo mientras se calcula) -->
+        <div id="monitor-progreso" class="monitor-progreso" role="status" aria-live="polite" hidden>
+          <div class="monitor-progreso-texto"><span id="monitor-progreso-paso"></span><span id="monitor-progreso-listos" class="monitor-num"></span></div>
+          <div class="monitor-progreso-barra"><div id="monitor-progreso-relleno" class="monitor-progreso-relleno"></div></div>
+          <p class="monitor-progreso-nota">No cierres la página hasta que termine.</p>
         </div>
         <p id="monitor-mensaje" class="balances-mensaje balances-mensaje-error monitor-mensaje" role="alert" hidden></p>
 
         <!-- Archivos que n8n calculó y hasta qué mes (solo después de Calcular) -->
         <div id="monitor-calculados" class="monitor-subbloque" hidden>
-          <h3>Archivos calculados <b id="monitor-calculados-total"></b></h3>
-          <ul id="monitor-calculados-lista" class="monitor-no-calculados monitor-calculados"></ul>
+          <p class="monitor-resumen"><span id="monitor-resumen-ok" class="monitor-resumen-ok"></span><span id="monitor-resumen-mal" class="monitor-resumen-mal"></span></p>
+          <details id="monitor-calculados-detalle" class="monitor-calculados-detalle">
+            <summary id="monitor-calculados-ver"></summary>
+            <ul id="monitor-calculados-lista" class="monitor-no-calculados monitor-calculados"></ul>
+          </details>
         </div>
       </section>
 

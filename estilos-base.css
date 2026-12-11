@@ -160,12 +160,23 @@ body {
 }
 
 .balances-nav-item > a {
-  color: var(--balances-color-primario);
+  color: var(--balances-color-texto-secundario);
   text-decoration: none;
   font-size: 0.95rem;
-  font-weight: 600;
-  border-bottom: 2px solid var(--balances-color-primario);
+  border-bottom: 2px solid transparent;
   padding-bottom: 2px;
+}
+
+.balances-nav-item > a:hover {
+  color: var(--balances-color-texto);
+}
+
+/* Entrada activa: la página actual o la sección que contiene a la página actual */
+.balances-nav > a[aria-current],
+.balances-nav-item > a[aria-current] {
+  color: var(--balances-color-primario);
+  font-weight: 600;
+  border-bottom-color: var(--balances-color-primario);
 }
 
 .balances-nav-dropdown {

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estudio Riorda — Clientes del monitor</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="estilos-base.css">
+  <link rel="stylesheet" href="monitor.css">
+  <link rel="stylesheet" href="monitor-clientes.css">
+</head>
+<body>
+
+  <header class="balances-header">
+    <h1>Clientes del monitor</h1>
+    <nav class="balances-nav">
+      <a href="index.html">Facturas</a>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances Bancarios ▾</a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="balances.html">Cargar resúmenes</a>
+            <a href="tabla-datos.html">Tabla de datos</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="monitor.html" aria-current="page">Monitor de topes ▾</a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="monitor.html">Control de topes</a>
+            <a href="monitor-clientes.html" class="balances-nav-activa">Clientes</a>
+          </div>
+        </div>
+      </div>
+      <a href="recibos.html">Recibos de sueldo</a>
+    </nav>
+  </header>
+
+  <main class="monitor-main">
+    <p id="monitor-clientes-cargando" class="balances-nota" role="status">Cargando clientes…</p>
+    <p id="monitor-clientes-error-carga" class="balances-mensaje balances-mensaje-error" role="alert" hidden></p>
+
+    <div id="monitor-clientes-contenido" class="monitor-contenido" hidden>
+      <section class="monitor-card">
+        <h2>Clientes <b id="monitor-clientes-total"></b></h2>
+        <p id="monitor-clientes-ok" class="balances-mensaje balances-mensaje-exito monitor-clientes-aviso" role="status" hidden></p>
+        <p id="monitor-clientes-error" class="balances-mensaje balances-mensaje-error monitor-clientes-aviso" role="alert" hidden></p>
+
+        <div class="monitor-buscador">
+          <div class="monitor-campo">
+            <label for="monitor-clientes-buscar">Buscar</label>
+            <input type="search" id="monitor-clientes-buscar" placeholder="Nombre o CUIT" autocomplete="off">
+          </div>
+          <span id="monitor-clientes-contador" class="balances-nota" aria-live="polite"></span>
+          <button type="button" id="monitor-clientes-agregar" class="monitor-boton-primario monitor-clientes-agregar">+ Agregar cliente</button>
+        </div>
+
+        <div class="monitor-tabla-caja">
+          <table class="monitor-tabla monitor-clientes-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Cliente</th>
+                <th scope="col">Categoría</th>
+                <th scope="col">Inicio en el monotributo</th>
+                <th scope="col">Último cálculo</th>
+                <th scope="col" class="monitor-clientes-col-editar"><span class="monitor-clientes-oculto">Editar</span></th>
+              </tr>
+            </thead>
+            <tbody id="monitor-clientes-cuerpo"></tbody>
+          </table>
+        </div>
+
+        <details id="monitor-clientes-bajas" class="monitor-clientes-bajas" hidden>
+          <summary id="monitor-clientes-bajas-titulo"></summary>
+          <ul id="monitor-clientes-bajas-lista" class="monitor-no-calculados"></ul>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <!-- Agregar o editar un cliente; al editar también se da de baja -->
+  <dialog id="monitor-clientes-dialogo" class="monitor-dialogo monitor-clientes-dialogo" aria-labelledby="monitor-clientes-dialogo-titulo">
+    <form id="monitor-clientes-form" method="dialog" autocomplete="off" novalidate>
+      <h2 id="monitor-clientes-dialogo-titulo">Agregar cliente</h2>
+
+      <div class="monitor-campo">
+        <label for="monitor-clientes-nombre">Nombre del cliente</label>
+        <input type="text" id="monitor-clientes-nombre">
+      </div>
+
+      <div class="monitor-fila">
+        <div class="monitor-campo">
+          <label for="monitor-clientes-cuit">CUIT</label>
+          <input type="text" id="monitor-clientes-cuit" inputmode="numeric" placeholder="20-12345678-9" aria-describedby="monitor-clientes-cuit-nota">
+          <span id="monitor-clientes-cuit-nota" class="balances-nota" hidden>El CUIT no se cambia.</span>
+        </div>
+        <div class="monitor-campo">
+          <label for="monitor-clientes-categoria">Categoría</label>
+          <select id="monitor-clientes-categoria">
+            <option value="">Elegí</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="monitor-campo">
+        <label for="monitor-clientes-inicio">Inicio en el monotributo</label>
+        <input type="month" id="monitor-clientes-inicio" aria-describedby="monitor-clientes-inicio-nota">
+        <span id="monitor-clientes-inicio-nota" class="balances-nota">Completalo si empezó hace menos de 12 meses: cambia la cuenta.</span>
+      </div>
+
+      <p id="monitor-clientes-dialogo-mensaje" class="balances-mensaje balances-mensaje-error" role="alert" hidden></p>
+
+      <div id="monitor-clientes-pie" class="monitor-clientes-pie">
+        <button type="button" id="monitor-clientes-baja" class="monitor-clientes-baja">Dar de baja</button>
+        <div class="monitor-clientes-derecha">
+          <button type="button" id="monitor-clientes-cancelar">Cancelar</button>
+          <button type="submit" id="monitor-clientes-guardar" class="monitor-boton-primario">Guardar</button>
+        </div>
+      </div>
+
+      <div id="monitor-clientes-confirmar" class="monitor-clientes-confirmar" hidden>
+        <p id="monitor-clientes-confirmar-texto"></p>
+        <div class="monitor-clientes-confirmar-botones">
+          <button type="button" id="monitor-clientes-no-baja">No, volver</button>
+          <button type="button" id="monitor-clientes-si-baja" class="monitor-clientes-si-baja">Dar de baja</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="monitor-clientes.js"></script>
+</body>
+</html>

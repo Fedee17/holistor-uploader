@@ -1,24 +1,6 @@
 /* Estilos propios del Monitor de topes. Los tokens (colores, fuentes), la barra superior, las notas
    y los mensajes están en estilos-base.css. Ningún color suelto acá: solo variables --balances-color-*. */
 
-/* ---------- Menú: en esta página la entrada activa es "Monitor de topes" ---------- */
-
-.balances-nav-item > a {
-  color: var(--balances-color-texto-secundario);
-  font-weight: 400;
-  border-bottom-color: transparent;
-}
-
-.balances-nav-item > a:hover {
-  color: var(--balances-color-texto);
-}
-
-.balances-nav > a[aria-current="page"] {
-  color: var(--balances-color-primario);
-  font-weight: 600;
-  border-bottom-color: var(--balances-color-primario);
-}
-
 /* ---------- Layout general ---------- */
 
 .monitor-main {

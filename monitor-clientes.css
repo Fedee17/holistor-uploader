@@ -1,0 +1,169 @@
+/* Estilos propios de Clientes del monitor. Tarjeta, buscador, tabla, campos, botones y popup salen de
+   monitor.css; tokens, barra superior y mensajes, de estilos-base.css. Solo variables --balances-color-*. */
+
+.monitor-clientes-aviso {
+  margin: 0 0 0.75rem;
+}
+
+.monitor-clientes-aviso[hidden] {
+  display: none;
+}
+
+/* Buscador: "+ Agregar cliente" a la derecha, en la misma línea que el campo */
+.monitor-main .monitor-buscador .monitor-clientes-agregar {
+  margin-left: auto;
+  margin-bottom: 0.1rem;
+}
+
+/* ---------- Tabla: 5 columnas ---------- */
+
+.monitor-tabla.monitor-clientes-tabla {
+  min-width: 620px;
+}
+
+.monitor-clientes-tabla th:nth-child(1) { width: 42%; }
+.monitor-clientes-tabla th:nth-child(2) { width: 14%; }
+.monitor-clientes-tabla th:nth-child(3) { width: 20%; }
+.monitor-clientes-tabla th:nth-child(4) { width: 17%; }
+.monitor-clientes-tabla th:nth-child(5) { width: 3.25rem; }
+
+.monitor-clientes-col-editar {
+  text-align: center;
+}
+
+.monitor-clientes-tabla td.monitor-clientes-col-editar {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+.monitor-clientes-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.monitor-main .monitor-clientes-editar {
+  border: 0;
+  background: none;
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  color: var(--balances-color-texto-secundario);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.monitor-main .monitor-clientes-editar:hover:not(:disabled) {
+  background: var(--tabla-hover);
+  color: var(--balances-color-primario);
+}
+
+/* ---------- Dados de baja ---------- */
+
+.monitor-clientes-bajas {
+  margin-top: 1rem;
+}
+
+.monitor-clientes-bajas[hidden] {
+  display: none;
+}
+
+.monitor-clientes-bajas summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--balances-color-texto-secundario);
+  width: max-content;
+  margin-bottom: 0.5rem;
+}
+
+.monitor-clientes-bajas li {
+  align-items: center;
+}
+
+.monitor-main .monitor-clientes-reactivar {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+/* ---------- Popup ---------- */
+
+.monitor-clientes-dialogo [hidden] {
+  display: none !important;
+}
+
+.monitor-clientes-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.monitor-clientes-derecha {
+  margin-left: auto;
+  display: flex;
+  gap: 0.6rem;
+}
+
+.monitor-clientes-dialogo button.monitor-clientes-baja {
+  border: 0;
+  background: none;
+  color: var(--balances-color-error);
+  padding: 0.4rem 0;
+}
+
+.monitor-clientes-dialogo button.monitor-clientes-baja:hover:not(:disabled) {
+  text-decoration: underline;
+  background: none;
+}
+
+.monitor-clientes-confirmar {
+  margin-top: 1rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 8px;
+  background: var(--balances-color-error-fondo);
+  color: var(--balances-color-texto);
+}
+
+.monitor-clientes-confirmar p {
+  margin: 0 0 0.7rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.monitor-clientes-confirmar-botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.monitor-clientes-dialogo button.monitor-clientes-si-baja {
+  background: var(--balances-color-error);
+  border-color: var(--balances-color-error);
+  color: var(--balances-color-superficie);
+}
+
+.monitor-clientes-dialogo button.monitor-clientes-si-baja:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--balances-color-error) 85%, var(--balances-color-texto));
+}
+
+@media (max-width: 480px) {
+  .monitor-main .monitor-buscador .monitor-clientes-agregar {
+    margin-left: 0;
+  }
+
+  .monitor-clientes-derecha,
+  .monitor-clientes-confirmar-botones {
+    flex: 1 1 100%;
+  }
+
+  .monitor-clientes-derecha button,
+  .monitor-clientes-confirmar-botones button {
+    flex: 1 1 0;
+  }
+}

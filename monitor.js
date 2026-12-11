@@ -90,10 +90,11 @@ function monitorEscapar(texto) {
 
 // fetch con tiempo límite; si leerJson, data queda en null cuando la respuesta no es JSON.
 async function monitorFetchConLimite(url, opciones, limiteMs, leerJson = false) {
+  await window.sesionLista; // el tiempo límite corre recién después del ingreso
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), limiteMs);
   try {
-    const resp = await fetch(url, { ...opciones, signal: ctrl.signal });
+    const resp = await sesionFetch(url, { ...opciones, signal: ctrl.signal });
     let data = null;
     if (leerJson) {
       try {

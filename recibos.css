@@ -3,24 +3,6 @@
    salen de monitor.css, con prefijo recibos- (esta página no enlaza monitor.css).
    Ningún color suelto acá: solo variables --balances-color-*. */
 
-/* ---------- Menú: en esta página la entrada activa es "Recibos de sueldo" ---------- */
-
-.balances-nav-item > a {
-  color: var(--balances-color-texto-secundario);
-  font-weight: 400;
-  border-bottom-color: transparent;
-}
-
-.balances-nav-item > a:hover {
-  color: var(--balances-color-texto);
-}
-
-.balances-nav > a[aria-current="page"] {
-  color: var(--balances-color-primario);
-  font-weight: 600;
-  border-bottom-color: var(--balances-color-primario);
-}
-
 /* ---------- Layout general ---------- */
 
 .recibos-main {

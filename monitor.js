@@ -264,6 +264,8 @@ function monitorClasificar() {
   return base.map(c => {
     if (!c.cuit) return c;
     if (porCuit[c.cuit] > 1) return { ...c, tipo: 'error', texto: `Hay ${porCuit[c.cuit]} archivos de este cliente: dejá uno` };
+    const baja = (monitorDatos?.clientes_baja || []).find(b => String(b.cuit) === c.cuit);
+    if (baja) return { ...c, tipo: 'error', baja: baja.cliente, texto: ' · dado de baja: reactivalo en Clientes' };
     const cliente = monitorClientePorCuit(c.cuit);
     if (cliente) return { ...c, tipo: 'cliente', cliente, texto: `${cliente.cliente} · ${monitorCuit(c.cuit)}` };
     return { ...c, tipo: 'nuevo', texto: `CUIT ${monitorCuit(c.cuit)} · cliente nuevo` };
@@ -277,8 +279,9 @@ function monitorDibujarChips() {
   // Primero los rojos, después los ámbar, después los grises: un archivo con problema no queda escondido al final.
   const enOrden = clasificados.map((c, i) => ({ c, i })).sort((a, b) => MONITOR_ORDEN_CHIP[a.c.tipo] - MONITOR_ORDEN_CHIP[b.c.tipo] || a.i - b.i);
   monitorEl.chips.innerHTML = enOrden.map(({ c, i }) => {
-    // En los chips rojos va también el nombre del archivo, para saber cuál sacar.
-    const texto = c.tipo === 'error'
+    // En los chips rojos va también el nombre del archivo, para saber cuál sacar (o el del cliente, si está dado de baja).
+    const texto = c.baja ? `<strong>${monitorEscapar(c.baja)}</strong>${monitorEscapar(c.texto)}`
+      : c.tipo === 'error'
       ? `<span class="monitor-chip-archivo">${monitorEscapar(c.archivo.name)}</span> ${monitorEscapar(c.texto)}`
       : monitorEscapar(c.texto);
     return `<li class="monitor-chip monitor-chip-${c.tipo}" title="${monitorEscapar(c.archivo.name)}">

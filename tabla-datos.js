@@ -39,7 +39,7 @@ async function tablaCargarClientes() {
   el.selectCliente.innerHTML = '<option value="" disabled selected hidden>Cargando clientes…</option>';
 
   try {
-    const resp = await fetch(`${TABLA_URL_BASE}/balances-clientes`);
+    const resp = await sesionFetch(`${TABLA_URL_BASE}/balances-clientes`);
     if (!resp.ok) throw new Error('El servidor respondió con un error');
     const data = await resp.json();
     const clientes = data.clientes || [];
@@ -77,7 +77,7 @@ async function tablaCargarDashboard(cliente) {
   el.leyenda.textContent = '';
 
   try {
-    const resp = await fetch(`${TABLA_URL_BASE}/balances-dashboard?cliente=${encodeURIComponent(cliente)}`);
+    const resp = await sesionFetch(`${TABLA_URL_BASE}/balances-dashboard?cliente=${encodeURIComponent(cliente)}`);
     if (!resp.ok) throw new Error('El servidor respondió con un error');
     const data = await resp.json();
     if (numeroPedido !== tablaEstado.pedido) return; // ya eligieron otro cliente

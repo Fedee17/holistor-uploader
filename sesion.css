@@ -1,0 +1,128 @@
+/* Pantalla de ingreso al panel (sesion.js) y enlace "Salir".
+   Solo variables de estilos-base.css. Las reglas fijan margen, tamaño y fuente
+   de cada elemento para que no las cambien los estilos propios de cada página. */
+
+html.sesion-bloqueada {
+  overflow: hidden;
+}
+
+html.sesion-bloqueada body > :not(#sesion-ingreso) {
+  visibility: hidden;
+}
+
+.sesion-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--balances-color-fondo);
+  color: var(--balances-color-texto);
+  font-family: var(--balances-fuente);
+  line-height: 1.45;
+}
+
+.sesion-card {
+  width: min(24rem, 100%);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 1.6rem 1.5rem;
+  background: var(--balances-color-superficie);
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 12px;
+  box-shadow: var(--balances-sombra);
+}
+
+.sesion-card .sesion-marca {
+  margin: 0 0 0.3rem;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--balances-color-texto-secundario);
+}
+
+.sesion-card .sesion-titulo {
+  display: block;
+  margin: 0 0 1.1rem;
+  padding: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--balances-color-texto);
+}
+
+.sesion-card .sesion-etiqueta {
+  display: block;
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--balances-color-texto);
+}
+
+.sesion-card .sesion-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 8px;
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  font: inherit;
+}
+
+.sesion-card .sesion-input:focus-visible,
+.sesion-card .sesion-entrar:focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 2px;
+}
+
+.sesion-card .sesion-error {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background: var(--balances-color-error-fondo);
+  color: var(--balances-color-error);
+}
+
+.sesion-card .sesion-error[hidden] {
+  display: none;
+}
+
+.sesion-card .sesion-entrar {
+  display: block;
+  width: 100%;
+  margin: 0.9rem 0 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--balances-color-primario);
+  border-radius: 8px;
+  background: var(--balances-color-primario);
+  color: var(--balances-color-superficie);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sesion-card .sesion-entrar:hover:not(:disabled) {
+  background: var(--balances-color-primario-hover);
+}
+
+.sesion-card .sesion-entrar:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* "Salir" al final del menú: discreto */
+.balances-nav > .sesion-salir {
+  font-size: 0.85rem;
+}
+
+.balances-nav > .sesion-salir:hover {
+  color: var(--balances-color-error);
+  text-decoration: underline;
+}

@@ -129,7 +129,7 @@ async function balancesCargarClientes() {
   el.cuitCliente.value = ''; // se vuelve a llenar cuando se elige un cliente
 
   try {
-    const resp = await fetch(`${BALANCES_URL_BASE}/balances-clientes`);
+    const resp = await sesionFetch(`${BALANCES_URL_BASE}/balances-clientes`);
     if (!resp.ok) throw new Error('El servidor respondió con un error');
     const data = await resp.json();
 
@@ -318,7 +318,7 @@ async function balancesAgregarBancos(cliente, bancos, cuit) {
   const resultado = { guardados: [], yaEstaban: [], fallidos: [] };
   for (const banco of bancos) {
     try {
-      const resp = await fetch(`${BALANCES_URL_BASE}/balances-agregar-cliente-banco`, {
+      const resp = await sesionFetch(`${BALANCES_URL_BASE}/balances-agregar-cliente-banco`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cuit ? { cliente, banco, cuit } : { cliente, banco }),
@@ -559,10 +559,11 @@ function balancesArchivoABase64(archivo) {
 // ------------------------------------------------------------
 
 async function balancesFetchConLimite(url, opciones, limiteMs, leerJson = false) {
+  await window.sesionLista; // el tiempo límite corre recién después del ingreso
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), limiteMs);
   try {
-    const resp = await fetch(url, { ...opciones, signal: ctrl.signal });
+    const resp = await sesionFetch(url, { ...opciones, signal: ctrl.signal });
     let data = null;
     if (leerJson) {
       try {

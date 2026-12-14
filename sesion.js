@@ -7,7 +7,7 @@
 
 const SESION_CLAVE_STORAGE = 'holistor_token_v1';
 const SESION_ENCABEZADO = 'X-Holistor-Token';
-const SESION_URL_VERIFICAR = 'https://fede123.app.n8n.cloud/webhook/holistor-maestros';
+const SESION_URL_VERIFICAR = 'https://fede123.app.n8n.cloud/webhook/holistor-verificar-clave';
 const SESION_LIMITE_MS = 20000;
 
 // Misma regla que claveValida() de Facturas: la clave viaja en un encabezado HTTP.

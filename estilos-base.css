@@ -27,14 +27,14 @@
   --tabla-fuente-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --tabla-superficie-2: #f7f9fb;
   --tabla-linea-suave: #eceff3;
-  --tabla-texto-3: #8a95a1;
+  --tabla-texto-3: #646f7b;
   --tabla-acento: #1d5c8a;
   --tabla-acento-texto: #ffffff;
   --tabla-negativo: #b4262b;
   --tabla-hover: #eef3f8;
-  --tabla-galicia: #cf5a17;
+  --tabla-galicia: #a8460e;
   --tabla-macro: #1b5fa8;
-  --tabla-nacion: #2a7a6f;
+  --tabla-nacion: #246b61;
   --tabla-santander: #c41e2a;
   --tabla-credicoop: #7a4fb0;
 }
@@ -59,7 +59,7 @@
     --balances-sombra: none;
     --tabla-superficie-2: #1b2733;
     --tabla-linea-suave: #223040;
-    --tabla-texto-3: #76828f;
+    --tabla-texto-3: #8f9aa6;
     --tabla-acento: #6fb0e0;
     --tabla-acento-texto: #0b1822;
     --tabla-negativo: #ff7b80;
@@ -92,7 +92,7 @@
   --balances-sombra: none;
   --tabla-superficie-2: #1b2733;
   --tabla-linea-suave: #223040;
-  --tabla-texto-3: #76828f;
+  --tabla-texto-3: #8f9aa6;
   --tabla-acento: #6fb0e0;
   --tabla-acento-texto: #0b1822;
   --tabla-negativo: #ff7b80;

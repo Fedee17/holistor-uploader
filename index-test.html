@@ -323,7 +323,7 @@
     @keyframes avanceVa { 0% { transform:translateX(-100%); } 100% { transform:translateX(300%); } }
     @media (prefers-reduced-motion: reduce) { .avance-rueda, .avance-punto, .avance-barra.indeterminada .avance-relleno { animation:none; } .avance-relleno { transition:none; } }
   </style>
-  <div id="timerBox" class="avance-box" style="display:none;" role="status" aria-live="polite">
+  <div id="timerBox" class="avance-box" style="display:none;" role="status" aria-live="polite" tabindex="-1">
     <div id="avanceContexto" class="avance-contexto" style="display:none;"></div>
     <div class="avance-fila">
       <span class="avance-titulo"><span class="avance-rueda"><i class="ti ti-loader-2"></i></span> <span id="avancePaso"></span> <span id="avanceCuenta" class="avance-cuenta"></span></span>
@@ -337,7 +337,7 @@
   <!-- 26/11/2026: el avance de la corrida se ve solo en el cartel de arriba (#timerBox). Se sacaron el panel
        "Estado del proceso", el recuadro azul de avance y "Ver detalle de las facturas" (al terminar la lista
        quedaba vacía y repetía lo que muestra "Conciliación de comprobantes"). -->
-  <div id="estadoProceso" class="alert" style="display:none;"></div>
+  <div id="estadoProceso" class="alert" style="display:none;" tabindex="-1"></div>
   <!-- ag1-03: "Procesar lo que ya está en Drive" se ve solo cuando una tanda se cortó y los PDF quedaron en Drive. -->
   <div id="procesarDrivePanel" style="display:none; margin-bottom:1rem;">
     <button class="btn-primary" id="btnProcesar" onclick="procesarAhoraConEspera()"><i class="ti ti-player-play"></i> Procesar lo que ya está en Drive</button>
@@ -1140,6 +1140,10 @@ let _claveRechazada = false;
 // 13/11/2026 (A-5): true cuando la tanda terminó porque la página se cansó de esperar (no porque
 // n8n avisara que terminó). En ese caso no se sube la tanda siguiente.
 let _corridaVencida = false;
+// 16/12/2026 (revisión 2): true cuando la corrida terminó porque la persona tocó "Liberar proceso" (confirmado por el servidor).
+let _corridaLiberada = false;
+// true cuando la última orden de procesar volvió con 401/403 (también con una clave vieja que ya se reemplazó).
+let _ordenRechazadaClave = false;
 // 17/11/2026 (bajas): true cuando el escaneo terminó sin PDF de este cliente/período en la carpeta de entrada.
 let _corridaSinFacturas = false;
 function _corridaTerminada(ok) {
@@ -1946,12 +1950,24 @@ async function resetProceso() {
       body: JSON.stringify({ cliente_cuit: cuit, periodo: per })
     }, 30000);
     const data = await jsonSeguro(res);
-    if (data.ok) {
-      showAlert(`Proceso liberado. Ya podés procesar de nuevo.`, 'success');
+    if (res.ok && data.ok === true) {
+      // 16/12/2026 (revisión 2): con la liberación confirmada, la corrida que seguía esta página se da por terminada
+      // (sin resultado): el bloque "Subir facturas" vuelve y se dice qué hacer. Si el servidor no confirma, no se
+      // libera nada de este lado (ni el sondeo ni el candado local).
       stopPolling();
       document.getElementById('estadoProceso').style.display = 'none';
+      document.getElementById('resetPanel').style.display = 'none';
+      { const m = document.getElementById('modalEscaneoFondo'); if (m) cerrarVentana(m); }   // la pregunta de esa corrida ya no corre
+      if (typeof _resolverCorridaActual === 'function') {
+        _corridaLiberada = true;          // quien esperaba la corrida muestra el aviso
+        _corridaTerminada(false);
+      } else {
+        mostrarBotonProcesarDrive(true);
+        showAlert('Proceso liberado. Si quedaron PDF subidos sin procesar, tocá <b>"Procesar lo que ya está en Drive"</b>; si no, ya podés usar "Subir y procesar".', 'info');
+      }
+      actualizarModoProceso();
     } else {
-      showAlert(escapeHtml(data.mensaje || 'No se pudo liberar el proceso.'), 'error');
+      showAlert(escapeHtml(data.mensaje || 'No se pudo liberar el proceso. No se cambió nada: probá de nuevo.'), 'error');
     }
   } catch(e) {
     showAlert('No se pudo conectar con el servidor. Probá de nuevo.', 'error');
@@ -2752,6 +2768,7 @@ function actualizarModoProceso() {
   const enProceso = uploading || !!pollingInterval || !!window.__holistorBucleTandas || _procesandoDrive;
   const ocultar = enProceso && !_esperandoClave;
   const entra = ocultar && !_modoProceso;
+  const sale = !ocultar && _modoProceso;
   _modoProceso = ocultar;
   const card = document.getElementById('cardSubir');
   if (card) card.style.display = ocultar ? 'none' : '';
@@ -2764,9 +2781,25 @@ function actualizarModoProceso() {
   }
   mostrarTimerBox(_timerPedido);
   if (entra) window.scrollTo({ top: 0, behavior: _scrollSuave() });
+  // Foco (revisión 2): al ocultarse el bloque, al avance; al volver, al resultado o a "Subir y procesar".
+  // No se mueve si hay una ventana abierta o si el foco ya está en otro lugar útil.
+  const a = document.activeElement;
+  const focoPerdido = !a || a === document.body || !a.isConnected || (card && card.contains(a) && ocultar);
+  if (_ventanas.length || document.documentElement.classList.contains('sesion-bloqueada')) return;
+  if (entra && focoPerdido) { const tb = document.getElementById('timerBox'); tb.focus({ preventScroll: true }); }
+  else if (sale && (focoPerdido || a.id === 'timerBox')) {
+    const ep = document.getElementById('estadoProceso');
+    const destino = (ep && ep.style.display !== 'none') ? ep : document.getElementById('btnSubir');
+    if (destino && destino.offsetParent !== null) destino.focus({ preventScroll: true });
+    else document.getElementById('selCliente').focus({ preventScroll: true });
+  }
 }
 // Mientras dure el proceso (y en general) un archivo soltado fuera de las zonas no lo abre el navegador.
-['dragover', 'drop'].forEach(evt => document.addEventListener(evt, (e) => { e.preventDefault(); }));
+// Solo archivos: el texto se sigue pudiendo soltar en los campos (por ejemplo, el buscador).
+['dragover', 'drop'].forEach(evt => document.addEventListener(evt, (e) => {
+  const tipos = e.dataTransfer && e.dataTransfer.types;
+  if (tipos && [...tipos].includes('Files')) e.preventDefault();
+}));
 function pintarAvance() {
   const relleno = document.getElementById('avanceRelleno');
   if (!relleno) return;
@@ -4131,16 +4164,27 @@ async function _startUploadTandas() {
     await sleep(calcularEsperaIndexacion(pending.length));
     _corridaVencida = false;
     _corridaSinFacturas = false;
+    _corridaLiberada = false;
     const finDeCorrida = esperarFinDeCorrida();
     _pdfsSubidosTanda = new Set(pending.filter(f => f.status === 'done').map(f => titNorm(_sinPrefijoCuit(f.name))));
     await escanearYProcesar();
     const corridaOk = await finDeCorrida;
+    if (corridaOk === false && _corridaLiberada) {
+      _corridaLiberada = false;
+      const restantesL = tandas.length - (t + 1);
+      logProceso(`Tanda ${t + 1}: se liberó el proceso a pedido de la persona. Se corta acá.`);
+      detenerCountdown();
+      mostrarBotonProcesarDrive(true);
+      showAlert(`Se liberó el proceso. Los PDF ya subidos quedaron en Drive: tocá <b>"Procesar lo que ya está en Drive"</b> (no los vuelvas a subir).` +
+        (restantesL > 0 ? ` Quedan ${restantesL} ${pluralizar(restantesL, 'tanda', 'tandas')} sin subir: después, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'info');
+      return;
+    }
     if (corridaOk === false) {
       // FIX 02/10/2026: si lo que pasó fue que la clave venció, sendFlush()
       // ya mostró el cartel único al respecto. Cortar acá sin mensajes
       // adicionales en vez de mostrar el cartel genérico de "no se pudo
       // iniciar el procesamiento".
-      if (_claveRechazada) {
+      if (_claveRechazada || _ordenRechazadaClave) {
         logProceso(`Tanda ${t + 1}: se cortó porque la clave de acceso venció.`);
         detenerCountdown();
         // 16/12/2026 (revisión): la orden no salió (el servidor no hizo nada). Qué hacer, sin reintentar solo.
@@ -4194,7 +4238,8 @@ async function _startUploadTandas() {
       logProceso(`Tanda ${t + 1} de ${tandas.length}: la orden de procesar no pudo salir. Se corta acá${restantes > 0 ? ` (quedan ${restantes} ${pluralizar(restantes, 'tanda', 'tandas')} sin subir)` : ''}.`);
       { const _rp = document.getElementById('resetPanel'); if (_rp) _rp.style.display = 'block'; }   // 27/11/2026: el cartel pide usarlo
       mostrarBotonProcesarDrive(true);   // ag1-03
-      showAlert(`No se pudo iniciar el procesamiento de la tanda ${t + 1}. Los PDF ya subidos quedaron en Drive sin procesar: no los vuelvas a subir (se duplicarían en Drive). Tocá <b>"Procesar lo que ya está en Drive"</b>; si dice que ya hay un proceso en curso, usá "Liberar proceso" y probá de nuevo. Si sigue sin salir, avisá.`, 'error');
+      // 16/12/2026 (revisión 2): mismo criterio que el botón: si dice que hay una corrida en curso, se espera (no se libera).
+      showAlert(`No se pudo confirmar el inicio del procesamiento de la tanda ${t + 1}. Los PDF ya subidos quedaron en Drive: no los vuelvas a subir (se duplicarían). Tocá <b>"Procesar lo que ya está en Drive"</b>. Si dice que hay una corrida en curso, puede ser la que acaba de arrancar: esperá unos minutos y volvé a tocarlo. Si sigue igual, avisá.`, 'error');
       return;
     }
     await aplicarRubrosElegidos();   // 17/11/2026: antes de la tanda siguiente (que lee el PRN pendiente al arrancar)
@@ -4405,6 +4450,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
   if (!validarPrecondiciones()) { _corridaTerminada(false); return; }
   if (!asegurarToken()) { _corridaTerminada(false); return; }   // se ve la pantalla de ingreso
   escaneoEnCurso = soloEscanear === true;
+  _ordenRechazadaClave = false;
 
   try {
     logProceso('Enviando orden a n8n: holistor-procesar.');
@@ -4451,11 +4497,14 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
   } catch (err) {
     // 16/12/2026 (revisión): con 401/403 el servidor rechazó la orden sin hacer nada: se abre el candado local
     // (si no, "Procesar lo que ya está en Drive" chocaría con "ya hay un procesamiento en curso").
-    if (err && (err.status === 401 || err.status === 403) && window.__holistorLiberarGuardaLocal) window.__holistorLiberarGuardaLocal();
+    if (err && (err.status === 401 || err.status === 403)) {
+      _ordenRechazadaClave = true;
+      if (window.__holistorLiberarGuardaLocal) window.__holistorLiberarGuardaLocal();
+    }
     // FIX 02/10/2026: si la clave venció, fetchConTimeout() ya mostró el
     // cartel único al respecto -- no repetirlo acá con el mensaje genérico
     // de "no se pudo iniciar n8n", que además es menos claro para el usuario.
-    if (_claveRechazada) {
+    if (_claveRechazada || _ordenRechazadaClave) {
       logProceso('No se pudo iniciar el procesamiento: la clave de acceso venció.');
       _corridaTerminada(false);
       return;
@@ -4487,6 +4536,7 @@ async function procesarAhoraConEspera() {
   _contextoN = null;
   _corridaVencida = false;
   _corridaSinFacturas = false;
+  _corridaLiberada = false;
   setAvance({ paso: 'revisa', hechos: 0, total: 0, detalle: 'Esperando que Drive registre los archivos…', tanda: 1, tandas: 1 });
   iniciarCountdown();
   actualizarModoProceso();
@@ -4505,15 +4555,19 @@ async function procesarAhoraConEspera() {
   }
   if (ok) return;
   // No terminó bien: el botón vuelve con lo que hay que hacer (nunca se reintenta solo).
-  if (_ultimoRechazoProceso && _ultimoRechazoProceso.yaActivo) {
+  if (_corridaLiberada) {
+    _corridaLiberada = false;
+    mostrarBotonProcesarDrive(true);
+    showAlert('Se liberó el proceso. Si querés procesar lo que está en Drive, tocá de nuevo <b>"Procesar lo que ya está en Drive"</b>.', 'info');
+  } else if (_ultimoRechazoProceso && _ultimoRechazoProceso.yaActivo) {
     const msj = _ultimoRechazoProceso.mensaje || 'Este cliente y período ya se está procesando en otra sesión.';
     _ultimoRechazoProceso = null;
     if (window.__holistorLiberarGuardaLocal) window.__holistorLiberarGuardaLocal();   // el candado real es el del servidor
     { const _rp = document.getElementById('resetPanel'); if (_rp) _rp.style.display = 'none'; }
     _otraSesionActiva = true;
     mostrarBotonProcesarDrive(true);
-    showAlert(`${escapeHtml(msj)}<br><br>Esperá a que esa corrida termine y volvé a tocar <b>"Procesar lo que ya está en Drive"</b>. <b>No uses "Liberar proceso"</b>: cortaría la corrida de la otra persona.`, 'error', true);
-  } else if (_claveRechazada) {
+    showAlert(`${escapeHtml(msj)}<br><br>Hay una corrida en curso para este cliente y período (de otra persona o la que se acaba de mandar). Esperá unos minutos a que termine y volvé a tocar <b>"Procesar lo que ya está en Drive"</b>. <b>No uses "Liberar proceso"</b> mientras esté corriendo: la cortaría.`, 'error', true);
+  } else if (_claveRechazada || _ordenRechazadaClave) {
     mostrarBotonProcesarDrive(true);
     showAlert('No se pudo dar la orden de procesar porque hubo que volver a ingresar la clave. Cuando entres, tocá de nuevo "Procesar lo que ya está en Drive".', 'error', true);
   } else if (_corridaSinFacturas) {
@@ -4760,7 +4814,10 @@ console.log('[TEST] Holistor uploader inline JS cargado OK');
     }
     if (url.includes('/holistor-reset')) {
       const res = await originalFetch(input, init);
-      state.inFlight=false; state.finalizado=false; state.activeKey=''; state.requestId=''; setProcesarDisabled(false);
+      // 16/12/2026 (revisión 2): fallo seguro: el candado local se abre solo si el servidor confirma la liberación.
+      let confirmado = false;
+      try { const d = await res.clone().json(); confirmado = res.ok && d && d.ok === true; } catch(e) {}
+      if (confirmado) { state.inFlight=false; state.finalizado=false; state.activeKey=''; state.requestId=''; setProcesarDisabled(false); }
       return res;
     }
     return originalFetch(input, init);

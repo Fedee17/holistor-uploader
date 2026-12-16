@@ -10,13 +10,22 @@
   <script src="sesion.js"></script>
 </head>
 <body>
+  <a href="#contenido" class="saltar">Ir al contenido</a>
 
   <header class="balances-header">
     <h1>Recibos de sueldo</h1>
     <nav class="balances-nav">
-      <a href="index.html">Facturas</a>
       <div class="balances-nav-item">
-        <a href="balances.html">Balances Bancarios ▾</a>
+        <a href="index.html">Facturas <span aria-hidden="true">▾</span></a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="index.html">Subir facturas</a>
+            <a href="index.html#clientes-y-proveedores">Clientes y proveedores</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances bancarios <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="balances.html">Cargar resúmenes</a>
@@ -25,11 +34,11 @@
         </div>
       </div>
       <div class="balances-nav-item">
-        <a href="monitor.html">Monitor de topes ▾</a>
+        <a href="monitor.html">Monitor de topes <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="monitor.html">Control de topes</a>
-            <a href="monitor-clientes.html">Clientes</a>
+            <a href="monitor-clientes.html">Clientes del monitor</a>
           </div>
         </div>
       </div>
@@ -38,7 +47,7 @@
     </nav>
   </header>
 
-  <main class="recibos-main">
+  <main class="recibos-main" id="contenido">
     <p class="balances-nota">Arma una hoja A4 apaisada por recibo, con el original y el duplicado. Los archivos no salen de esta computadora.</p>
 
     <section class="recibos-card">

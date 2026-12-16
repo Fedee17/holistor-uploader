@@ -190,11 +190,12 @@
 </style>
 </head>
 <body>
+<a href="#contenido" class="saltar" onclick="document.getElementById('contenido').focus();return false;">Ir al contenido</a>
 <header class="balances-header">
   <h1 id="tituloVista">Holistor — Subir facturas</h1>
     <nav class="balances-nav">
       <div class="balances-nav-item">
-        <a href="#" aria-current="page" onclick="irAVista('facturas');this.blur();return false;">Facturas ▾</a>
+        <a href="#" aria-current="page" onclick="irAVista('facturas');this.blur();return false;">Facturas <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="#" id="menuOpcFacturas" class="on" onclick="irAVista('facturas');this.blur();return false;">Subir facturas</a>
@@ -203,7 +204,7 @@
         </div>
       </div>
       <div class="balances-nav-item">
-        <a href="balances.html">Balances Bancarios ▾</a>
+        <a href="balances.html">Balances bancarios <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="balances.html">Cargar resúmenes</a>
@@ -212,11 +213,11 @@
         </div>
       </div>
       <div class="balances-nav-item">
-        <a href="monitor.html">Monitor de topes ▾</a>
+        <a href="monitor.html">Monitor de topes <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="monitor.html">Control de topes</a>
-            <a href="monitor-clientes.html">Clientes</a>
+            <a href="monitor-clientes.html">Clientes del monitor</a>
           </div>
         </div>
       </div>
@@ -224,7 +225,7 @@
       <a href="#" class="sesion-salir">Salir</a>
     </nav>
 </header>
-<div class="container">
+<div class="container" id="contenido" tabindex="-1">
  <div class="container">
   <div id="vistaFacturas">
   <div id="alert" class="alert"></div>

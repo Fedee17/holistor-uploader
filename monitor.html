@@ -3,20 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Estudio Riorda — Monitor de topes</title>
+  <title>Estudio Riorda — Control de topes</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="estilos-base.css">
   <link rel="stylesheet" href="monitor.css">
   <script src="sesion.js"></script>
 </head>
 <body>
+  <a href="#contenido" class="saltar">Ir al contenido</a>
 
   <header class="balances-header">
-    <h1>Monitor de topes</h1>
+    <h1>Control de topes</h1>
     <nav class="balances-nav">
-      <a href="index.html">Facturas</a>
       <div class="balances-nav-item">
-        <a href="balances.html">Balances Bancarios ▾</a>
+        <a href="index.html">Facturas <span aria-hidden="true">▾</span></a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="index.html">Subir facturas</a>
+            <a href="index.html#clientes-y-proveedores">Clientes y proveedores</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances bancarios <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="balances.html">Cargar resúmenes</a>
@@ -25,11 +34,11 @@
         </div>
       </div>
       <div class="balances-nav-item">
-        <a href="monitor.html" aria-current="page">Monitor de topes ▾</a>
+        <a href="monitor.html" aria-current="true">Monitor de topes <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
-            <a href="monitor.html" class="balances-nav-activa">Control de topes</a>
-            <a href="monitor-clientes.html">Clientes</a>
+            <a href="monitor.html" class="balances-nav-activa" aria-current="page">Control de topes</a>
+            <a href="monitor-clientes.html">Clientes del monitor</a>
           </div>
         </div>
       </div>
@@ -38,7 +47,7 @@
     </nav>
   </header>
 
-  <main class="monitor-main">
+  <main class="monitor-main" id="contenido">
     <p class="balances-nota">Facturación de los últimos 12 meses de cada monotributista contra el tope de su categoría.</p>
 
     <p id="monitor-cargando" class="balances-nota" role="status">Cargando clientes…</p>

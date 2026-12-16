@@ -30,6 +30,8 @@ const balancesEstado = {
   archivos: [],           // File[] elegidos por el usuario, pendientes de procesar
   ultimoProceso: null,    // {cliente, totalPdfs} del último proceso iniciado, para poder volver a consultar su estado
   archivosCorrida: [],    // File[] de la última corrida, para poder reenviar uno protegido sin que lo vuelvan a elegir
+  procesando: false,      // true mientras corre un proceso (o se retoma su estado): traba el Paso 1 y el Paso 2
+  ignorados: { noPdf: 0, repetidos: 0 }, // archivos descartados en el último agregado, para avisarlo en el contador
 };
 
 // Códigos de fallo que devuelve balances-estado cuando un PDF está protegido
@@ -52,7 +54,7 @@ const BALANCES_GRUPOS_FALLOS = [
   { id: 'sinLectura', codigos: ['BANCO_RECHAZADO'], tono: 'error', titulo: 'Banco sin lectura',
     causa: 'Son de un banco que todavía no se puede leer.', ayuda: 'Por ahora se leen Galicia, Nación, Santander, Macro y Credicoop.' },
   { id: 'clave', codigos: [BALANCES_CODIGO_PDF_CON_CLAVE, BALANCES_CODIGO_CLAVE_INCORRECTA], tono: 'error', titulo: 'PDF con contraseña',
-    causa: 'Tienen contraseña.', ayuda: 'Volvé a subirlos e ingresá la contraseña.' },
+    causa: 'Tienen contraseña.', ayuda: 'Si omitiste la contraseña, volvé a subirlo.' },
   { id: 'otros', codigos: [], tono: 'alerta', titulo: 'Otros problemas',
     causa: 'Otros problemas.', ayuda: 'Mirá el detalle de cada archivo abajo.' },
 ];
@@ -71,6 +73,8 @@ const el = {
   bancosHabilitados: document.getElementById('balances-bancos-habilitados'),
   btnAltaCliente: document.getElementById('balances-btn-alta-cliente'),
   btnAltaBanco: document.getElementById('balances-btn-alta-banco'),
+  clientesError: document.getElementById('balances-clientes-error'),
+  btnReintentarClientes: document.getElementById('balances-btn-reintentar-clientes'),
 
   altaCliente: document.getElementById('balances-alta-cliente'),
   altaNombre: document.getElementById('balances-alta-nombre'),
@@ -82,13 +86,13 @@ const el = {
 
   altaBanco: document.getElementById('balances-alta-banco'),
   altaBancoCliente: document.getElementById('balances-alta-banco-cliente'),
-  altaBancoChips: document.getElementById('balances-alta-banco-chips'),
   altaBancoBancos: document.getElementById('balances-alta-banco-bancos'),
   btnConfirmarBanco: document.getElementById('balances-btn-confirmar-banco'),
   btnCancelarBanco: document.getElementById('balances-btn-cancelar-banco'),
 
   altaMensaje: document.getElementById('balances-alta-mensaje'),
 
+  seccionUpload: document.getElementById('balances-seccion-upload'),
   zonaDrop: document.getElementById('balances-zona-drop'),
   inputArchivos: document.getElementById('balances-input-archivos'),
   listaArchivos: document.getElementById('balances-lista-archivos'),
@@ -107,6 +111,7 @@ const el = {
   resultadoResumen: document.getElementById('balances-resultado-resumen'),
   resultadoAvisos: document.getElementById('balances-resultado-avisos'),
   resultadoFallos: document.getElementById('balances-resultado-fallos'),
+  linkTabla: document.getElementById('balances-link-tabla'),
   btnReconsultar: document.getElementById('balances-btn-reconsultar'),
   btnNuevaCarga: document.getElementById('balances-btn-nueva-carga'),
 
@@ -115,6 +120,8 @@ const el = {
   dialogoArchivo: document.getElementById('balances-dialogo-archivo'),
   dialogoInput: document.getElementById('balances-dialogo-clave-input'),
   dialogoMostrar: document.getElementById('balances-dialogo-mostrar'),
+  dialogoParaTodos: document.getElementById('balances-dialogo-para-todos'),
+  dialogoParaTodosInput: document.getElementById('balances-dialogo-para-todos-input'),
   dialogoMensaje: document.getElementById('balances-dialogo-mensaje'),
   dialogoDesbloquear: document.getElementById('balances-dialogo-desbloquear'),
   dialogoOmitir: document.getElementById('balances-dialogo-omitir'),
@@ -127,6 +134,7 @@ const el = {
 async function balancesCargarClientes() {
   el.selectCliente.innerHTML = '<option value="">Cargando clientes…</option>';
   el.cuitCliente.value = ''; // se vuelve a llenar cuando se elige un cliente
+  balancesMostrarErrorClientes(false);
 
   try {
     const resp = await sesionFetch(`${BALANCES_URL_BASE}/balances-clientes`);
@@ -146,9 +154,34 @@ async function balancesCargarClientes() {
         .join('');
 
   } catch (err) {
+    balancesEstado.clientes = [];
     el.selectCliente.innerHTML = '<option value="">No se pudo cargar la lista</option>';
+    balancesMostrarErrorClientes(true);
     console.error('Error cargando clientes:', err);
   }
+}
+
+// Cartel "No se pudieron cargar los clientes. Reintentar". Con la lista sin cargar no se ofrecen
+// las altas: los controles de CUIT y nombre repetidos no tendrían contra qué comparar.
+function balancesMostrarErrorClientes(mostrar) {
+  el.clientesError.hidden = !mostrar;
+  el.btnAltaCliente.disabled = mostrar;
+  el.btnAltaBanco.disabled = mostrar;
+  if (mostrar) balancesAbrirAlta(null);
+}
+
+el.btnReintentarClientes.addEventListener('click', balancesCargarClientes);
+
+// "Procesar" se puede tocar si no hay un proceso en curso, hay PDFs en la lista y hay un cliente elegido
+function balancesPuedeProcesar() {
+  return !balancesEstado.procesando && balancesEstado.archivos.length > 0 && !!el.selectCliente.value;
+}
+
+// Traba (o destraba) el cliente y la zona de archivos mientras hay un proceso en curso
+function balancesBloquearCarga(bloquear) {
+  balancesEstado.procesando = bloquear;
+  el.selectCliente.disabled = bloquear;
+  el.seccionUpload.inert = bloquear;
 }
 
 // Escapa texto para que no rompa el HTML si un nombre de cliente
@@ -185,7 +218,7 @@ el.selectCliente.addEventListener('change', () => {
     ? '<span class="balances-nota">Bancos habilitados</span>' + info.bancos.map(b => balancesChipBanco(b)).join('')
     : '';
 
-  el.btnProcesar.disabled = balancesEstado.archivos.length === 0 || !el.selectCliente.value;
+  el.btnProcesar.disabled = !balancesPuedeProcesar();
 
   // Si está abierto "Agregar banco a un cliente", se redibuja para el cliente nuevo
   if (!el.altaBanco.hidden) balancesRedibujarAltaBanco();
@@ -301,9 +334,6 @@ function balancesRedibujarAltaBanco() {
     el.altaBancoCliente.innerHTML = `${balancesEscapar(cliente)} · ` +
       (cuit ? `CUIT <span class="balances-num">${cuit}</span>` : 'sin CUIT cargado');
   }
-  el.altaBancoChips.innerHTML = tiene.length
-    ? tiene.map(b => balancesChipBanco(b)).join('')
-    : '<span class="balances-nota">Ninguno todavía</span>';
   balancesDibujarCasillas(el.altaBancoBancos, 'balances-alta-banco-banco', tiene);
   el.btnConfirmarBanco.disabled = !cliente || faltan.length === 0;
 
@@ -490,24 +520,28 @@ el.zonaDrop.addEventListener('drop', (ev) => {
 });
 
 function balancesAgregarArchivos(fileList) {
+  const ignorados = { noPdf: 0, repetidos: 0 };
   for (const archivo of fileList) {
-    if (archivo.type !== 'application/pdf') continue; // ignora lo que no sea PDF, sin avisar (son pocos casos, no vale la pena un mensaje)
+    if (archivo.type !== 'application/pdf') { ignorados.noPdf++; continue; } // se avisa en el contador
 
     const yaEstaba = balancesEstado.archivos.some(a => a.name === archivo.name && a.size === archivo.size);
-    if (yaEstaba) continue;
+    if (yaEstaba) { ignorados.repetidos++; continue; }
 
     balancesEstado.archivos.push(archivo);
   }
+  balancesEstado.ignorados = ignorados;
   balancesRenderizarListaArchivos();
 }
 
 function balancesQuitarArchivo(indice) {
   balancesEstado.archivos.splice(indice, 1);
+  balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
   balancesRenderizarListaArchivos();
 }
 
 function balancesQuitarTodos() {
   balancesEstado.archivos = [];
+  balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
   el.inputArchivos.value = ''; // para poder volver a elegir los mismos PDFs
   balancesRenderizarListaArchivos();
 }
@@ -516,8 +550,16 @@ el.btnQuitarTodos.addEventListener('click', balancesQuitarTodos);
 
 function balancesRenderizarListaArchivos() {
   const cantidad = balancesEstado.archivos.length;
-  el.listaCabecera.hidden = cantidad === 0;
-  el.contadorArchivos.innerHTML = `<span class="balances-num">${cantidad}</span> ${cantidad === 1 ? 'PDF cargado' : 'PDFs cargados'}`;
+  const { noPdf, repetidos } = balancesEstado.ignorados;
+  const avisos = [];
+  if (noPdf) avisos.push(`<span class="balances-num">${noPdf}</span> ${noPdf === 1 ? 'ignorado (no es PDF)' : 'ignorados (no son PDF)'}`);
+  if (repetidos) avisos.push(`<span class="balances-num">${repetidos}</span> ${repetidos === 1 ? 'repetido' : 'repetidos'}`);
+  el.listaCabecera.hidden = cantidad === 0 && avisos.length === 0;
+  el.btnQuitarTodos.hidden = cantidad === 0;
+  el.contadorArchivos.innerHTML = [
+    `<span class="balances-num">${cantidad}</span> ${cantidad === 1 ? 'PDF cargado' : 'PDFs cargados'}`,
+    ...avisos,
+  ].join(' · ');
 
   el.listaArchivos.innerHTML = balancesEstado.archivos
     .map((archivo, i) => `
@@ -531,7 +573,7 @@ function balancesRenderizarListaArchivos() {
     boton.addEventListener('click', () => balancesQuitarArchivo(Number(boton.dataset.indice)));
   });
 
-  el.btnProcesar.disabled = balancesEstado.archivos.length === 0 || !el.selectCliente.value;
+  el.btnProcesar.disabled = !balancesPuedeProcesar();
 }
 
 // ------------------------------------------------------------
@@ -590,14 +632,16 @@ el.btnProcesar.addEventListener('click', balancesProcesarTodo);
 
 async function balancesProcesarTodo() {
   const cliente = el.selectCliente.value;
-  if (!cliente || balancesEstado.archivos.length === 0) return;
+  if (!balancesPuedeProcesar()) return; // también frena una segunda corrida mientras hay una en curso
 
   balancesEstado.archivosCorrida = [...balancesEstado.archivos];
+  balancesBloquearCarga(true);
 
   balancesMostrarSeccionEstado(true);
   balancesActualizarProgreso(10, 'Preparando…');
 
   let siguiendoEstado = false; // true cuando ya pasaron reset/upload/procesar y solo queda consultar el estado
+  let rehabilitarProcesar = false; // true si al terminar se puede volver a tocar "Procesar" con los mismos archivos
 
   try {
     // 1. Reset del proceso de este cliente
@@ -648,28 +692,51 @@ async function balancesProcesarTodo() {
     siguiendoEstado = true;
     balancesEstado.ultimoProceso = { cliente, totalPdfs: archivosBase64.length };
     balancesActualizarProgreso(40, 'Leyendo los resúmenes con IA…');
-    await balancesSeguirProceso(cliente, archivosBase64.length);
+    rehabilitarProcesar = await balancesSeguirProceso(cliente, archivosBase64.length);
 
   } catch (err) {
     balancesMostrarError(err);
-    if (!siguiendoEstado) {
-      // Falló antes de que el proceso arrancara: se puede volver a intentar
-      el.btnProcesar.disabled = balancesEstado.archivos.length === 0 || !el.selectCliente.value;
-    }
+    // Falló antes de que el proceso arrancara: se puede volver a intentar
+    if (!siguiendoEstado) rehabilitarProcesar = true;
+  } finally {
+    balancesTerminarProceso(rehabilitarProcesar);
   }
 }
 
+// Destraba la página al terminar (bien o mal). `rehabilitar`: se puede volver a tocar "Procesar".
+function balancesTerminarProceso(rehabilitar) {
+  balancesBloquearCarga(false);
+  if (rehabilitar) el.btnProcesar.disabled = !balancesPuedeProcesar();
+}
+
 // Espera el resultado y lo muestra. Si falla, el error lo maneja quien llama.
+// Devuelve true si el servidor no encontró los PDFs (se puede volver a procesar la misma lista).
 async function balancesSeguirProceso(cliente, totalPdfs) {
   const resultadoFinal = await balancesEsperarResultado(cliente, totalPdfs);
   balancesActualizarProgreso(100, 'Listo.');
   if (balancesEsResultadoSinPdfs(resultadoFinal)) {
     // El servidor no encontró los PDFs subidos: no hay nada procesado ni ningún archivo al que pedirle clave
     balancesMostrarSinPdfs(resultadoFinal);
-    return;
+    return true;
   }
   balancesMostrarResultado(resultadoFinal);
+  balancesLimpiarListaTrasResultado(resultadoFinal);
   await balancesResolverPdfsConClave(cliente, resultadoFinal);
+  return false;
+}
+
+// Después del resultado, en la lista del Paso 2 quedan solo los PDFs que conviene volver a procesar
+// con otro cliente o después de habilitar el banco (otro cliente / banco no habilitado). Los demás
+// ya se guardaron o tienen su propio camino (los protegidos se reenvían desde archivosCorrida).
+function balancesLimpiarListaTrasResultado(data) {
+  const paraReprocesar = new Set(
+    (data.fallos || [])
+      .filter(f => ['CUIT_OTRO_CLIENTE', 'BANCO_NO_HABILITADO'].includes(f.codigo))
+      .map(f => String(f.archivo || '').trim())
+  );
+  balancesEstado.archivos = balancesEstado.archivos.filter(a => paraReprocesar.has(a.name));
+  balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
+  balancesRenderizarListaArchivos();
 }
 
 // Consulta el estado hasta que el servidor confirme que guardó los PDFs de la última subida
@@ -713,17 +780,21 @@ function balancesMostrarSinPdfs(data) {
   `;
   el.resultadoFallos.innerHTML = '';
   el.resultadoAvisos.innerHTML = '';
-  el.btnProcesar.disabled = balancesEstado.archivos.length === 0 || !el.selectCliente.value;
+  el.linkTabla.hidden = true;
+  // "Procesar" se vuelve a habilitar al terminar (balancesTerminarProceso)
 }
 
 // ------------------------------------------------------------
 // PDFs protegidos con contraseña: una ventana por archivo, de a una.
 // La contraseña nunca se guarda: solo viaja en el cuerpo del pedido y se borra apenas se envía.
+// Si tildan "Usar esta contraseña para los demás…", queda solo en una variable de este ciclo
+// (se prueba en los siguientes PDF protegidos) y se borra al terminar.
 // ------------------------------------------------------------
 
 async function balancesResolverPdfsConClave(cliente, data) {
   let actual = data;
   const yaVistos = new Set();
+  const pendientes = [];
 
   for (const fallo of (data.fallos || [])) {
     if (fallo.codigo !== BALANCES_CODIGO_PDF_CON_CLAVE && fallo.codigo !== BALANCES_CODIGO_CLAVE_INCORRECTA) continue;
@@ -734,76 +805,99 @@ async function balancesResolverPdfsConClave(cliente, data) {
 
     const archivo = balancesEstado.archivosCorrida.find(a => a.name === nombre);
     if (!archivo) continue; // no está en memoria (por ejemplo, se recargó la página): queda en "Problemas a revisar"
+    pendientes.push(archivo);
+  }
 
-    const nuevo = await balancesPedirClave(cliente, archivo, actual);
-    if (nuevo) {
-      actual = nuevo;
-      balancesMostrarResultado(actual);
+  let claveCompartida = '';
+  try {
+    for (let i = 0; i < pendientes.length; i++) {
+      const { resultado: nuevo, clave } = await balancesPedirClave(cliente, pendientes[i], actual, {
+        claveCompartida,
+        quedanOtros: pendientes.length - i - 1,
+      });
+      if (clave) claveCompartida = clave;
+      if (nuevo) {
+        actual = nuevo;
+        balancesMostrarResultado(actual);
+      }
     }
+  } finally {
+    claveCompartida = ''; // se borra al terminar el ciclo, pase lo que pase
   }
 }
 
-// Abre la ventana y espera. Devuelve el resultado combinado si se reenvió el archivo, o null si lo omitieron.
-function balancesPedirClave(cliente, archivo, resultadoActual) {
+// Abre la ventana y espera. Devuelve { resultado, clave }: resultado es el combinado si se reenvió el
+// archivo (null si lo omitieron); clave, la contraseña que sirvió si tildaron usarla para los demás ('' si no).
+// Con `claveCompartida` la ventana se abre probándola sola; si no sirve, queda para escribir la de este archivo.
+function balancesPedirClave(cliente, archivo, resultadoActual, opciones = {}) {
+  const { claveCompartida = '', quedanOtros = 0 } = opciones;
   return new Promise(resolve => {
     let resultado = null;
+    let claveParaLosDemas = '';
     let enviando = false;
 
     el.dialogoArchivo.textContent = archivo.name;
     el.dialogoInput.value = '';
     el.dialogoInput.type = 'password';
     el.dialogoMostrar.checked = false;
+    el.dialogoParaTodos.hidden = quedanOtros === 0;
+    el.dialogoParaTodosInput.checked = true;
     el.dialogoMensaje.innerHTML = '';
-    el.dialogoDesbloquear.disabled = false;
-    el.dialogoDesbloquear.textContent = 'Desbloquear';
-    el.dialogoOmitir.disabled = false;
 
     const mostrarMensajeDialogo = texto => {
       el.dialogoMensaje.innerHTML = `<div class="balances-mensaje balances-mensaje-error">${balancesEscapar(texto)}</div>`;
     };
 
-    const alEnviar = async ev => {
-      ev.preventDefault();
-      if (enviando) return;
+    const ponerEnviando = si => {
+      enviando = si;
+      el.dialogoDesbloquear.disabled = si;
+      el.dialogoOmitir.disabled = si;
+      el.dialogoDesbloquear.textContent = si ? 'Desbloqueando…' : 'Desbloquear';
+    };
 
-      let clave = el.dialogoInput.value;
-      el.dialogoInput.value = ''; // se borra del campo apenas se toma
-      if (!clave) {
-        el.dialogoInput.focus();
-        return;
-      }
-
-      enviando = true;
+    // `esCompartida`: es la clave de un PDF anterior, que se prueba sin que la escriban
+    const intentar = async (clave, esCompartida) => {
       el.dialogoMensaje.innerHTML = '';
-      el.dialogoDesbloquear.disabled = true;
-      el.dialogoOmitir.disabled = true;
-      el.dialogoDesbloquear.textContent = 'Desbloqueando…';
+      ponerEnviando(true);
 
       try {
         const respuesta = await balancesReenviarConClave(cliente, archivo, clave);
-        clave = ''; // se borra de la memoria
         const claveMala = (respuesta.fallos || []).some(f =>
           String(f.archivo || '').trim() === archivo.name &&
           (f.codigo === BALANCES_CODIGO_CLAVE_INCORRECTA || f.codigo === BALANCES_CODIGO_PDF_CON_CLAVE));
 
         if (claveMala) {
-          mostrarMensajeDialogo('La contraseña es incorrecta. Probá de nuevo.');
+          mostrarMensajeDialogo(esCompartida
+            ? 'La misma contraseña no sirvió para este archivo. Escribí la suya.'
+            : 'La contraseña es incorrecta. Probá de nuevo.');
         } else {
           resultado = balancesCombinarResultados(resultadoActual, respuesta, archivo.name);
+          if (!esCompartida && quedanOtros > 0 && el.dialogoParaTodosInput.checked) claveParaLosDemas = clave;
+          clave = ''; // se borra de la memoria
           el.dialogoClave.close();
           return;
         }
       } catch (err) {
-        clave = '';
         mostrarMensajeDialogo(`No se pudo desbloquear: ${err.message}`);
         console.error('Error reenviando el PDF protegido:', err.message);
       }
+      clave = ''; // se borra de la memoria
 
-      enviando = false;
-      el.dialogoDesbloquear.disabled = false;
-      el.dialogoOmitir.disabled = false;
-      el.dialogoDesbloquear.textContent = 'Desbloquear';
+      ponerEnviando(false);
       el.dialogoInput.focus();
+    };
+
+    const alEnviar = ev => {
+      ev.preventDefault();
+      if (enviando) return;
+
+      const clave = el.dialogoInput.value;
+      el.dialogoInput.value = ''; // se borra del campo apenas se toma
+      if (!clave) {
+        el.dialogoInput.focus();
+        return;
+      }
+      intentar(clave, false);
     };
 
     const alMostrar = () => { el.dialogoInput.type = el.dialogoMostrar.checked ? 'text' : 'password'; };
@@ -817,7 +911,9 @@ function balancesPedirClave(cliente, archivo, resultadoActual) {
       el.dialogoClave.removeEventListener('close', alCerrar);
       el.dialogoInput.value = '';
       el.dialogoInput.type = 'password';
-      resolve(resultado);
+      const clave = claveParaLosDemas;
+      claveParaLosDemas = '';
+      resolve({ resultado, clave });
     };
 
     el.dialogoForm.addEventListener('submit', alEnviar);
@@ -826,8 +922,13 @@ function balancesPedirClave(cliente, archivo, resultadoActual) {
     el.dialogoClave.addEventListener('cancel', alCancelar);
     el.dialogoClave.addEventListener('close', alCerrar);
 
+    ponerEnviando(false);
     el.dialogoClave.showModal();
-    el.dialogoInput.focus();
+    if (claveCompartida) {
+      intentar(claveCompartida, true);
+    } else {
+      el.dialogoInput.focus();
+    }
   });
 }
 
@@ -905,6 +1006,7 @@ function balancesMostrarError(err) {
   `;
   el.resultadoAvisos.innerHTML = '';
   el.resultadoFallos.innerHTML = '';
+  el.linkTabla.hidden = true;
   el.btnReconsultar.hidden = !err.puedeReconsultar; // se ofrece volver a consultar si falló el seguimiento (tiempo agotado o conexión perdida)
   console.error('Error procesando:', err);
 }
@@ -1000,6 +1102,13 @@ function balancesMostrarSeccionEstado(mostrar) {
   el.seccionEstado.hidden = !mostrar;
   el.seccionResultados.hidden = true;
   el.btnProcesar.disabled = true;
+  if (mostrar) balancesTraerAVista(el.seccionEstado);
+}
+
+// Desplaza la pantalla lo justo para que se vea la tarjeta (sin animación si piden menos movimiento)
+function balancesTraerAVista(elemento) {
+  const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  elemento.scrollIntoView({ block: 'nearest', behavior: suave ? 'smooth' : 'auto' });
 }
 
 // `avance` (opcional): { hecho, total } para el subtítulo "Resumen N de M"; sin eso el subtítulo queda vacío
@@ -1014,6 +1123,7 @@ function balancesActualizarProgreso(porcentaje, texto, avance) {
 function balancesMostrarSeccionResultados(mostrar) {
   el.seccionResultados.hidden = !mostrar;
   el.seccionEstado.hidden = true;
+  if (mostrar) balancesTraerAVista(el.seccionResultados);
 }
 
 function balancesMostrarResultado(data) {
@@ -1072,7 +1182,14 @@ function balancesMostrarResultado(data) {
     </div>
   ` + balancesArmarPorQue(gruposFallos, guardados);
 
-  el.resultadoFallos.innerHTML = balancesArmarDesplegable('Problemas a revisar', fallos, 'error', true, balancesArmarGruposFallos(gruposFallos));
+  // Enlace a la Tabla de datos del mismo cliente, si se guardó algo
+  const cliente = (balancesEstado.ultimoProceso && balancesEstado.ultimoProceso.cliente) || el.selectCliente.value;
+  el.linkTabla.href = `tabla-datos.html?cliente=${encodeURIComponent(cliente)}`;
+  el.linkTabla.hidden = guardados === 0 || !cliente;
+
+  // El número del desplegable cuenta archivos, como "Con problemas" (con solo el fallo de la hoja, 1)
+  el.resultadoFallos.innerHTML = balancesArmarDesplegable('Problemas a revisar', fallos, 'error', false,
+    balancesArmarGruposFallos(gruposFallos), conProblemas || fallos.length);
   el.resultadoAvisos.innerHTML =
     balancesArmarDesplegable('Totales que no coinciden', gruposAvisos.totales, 'alerta') +
     balancesArmarDesplegable('Sin movimientos', renglonesSinMovimientos, 'info') +
@@ -1161,8 +1278,8 @@ function balancesArmarPorQue(grupos, guardados) {
   let pregunta = '';
   if (guardados === 0 && (conFallos('banco') || conFallos('otroCliente')) && soloEsosGrupos) {
     pregunta = conFallos('otroCliente')
-      ? '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de este cliente. <b>¿Elegiste el cliente correcto?</b> Elegí el cliente de arriba y volvé a subirlos.</p>'
-      : '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de un banco de este cliente. <b>¿Elegiste el cliente correcto?</b> Si los bancos son de este cliente, agregalos con «+ Agregar banco a un cliente».</p>';
+      ? '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de este cliente. <b>¿Elegiste el cliente correcto?</b> Cambiá el cliente arriba y tocá Procesar de nuevo.</p>'
+      : '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de un banco de este cliente. <b>¿Elegiste el cliente correcto?</b> Si los bancos son de este cliente, agregalos con «+ Agregar banco a un cliente» y tocá Procesar de nuevo.</p>';
   }
 
   return `
@@ -1190,7 +1307,7 @@ function balancesArmarGruposFallos(grupos) {
       : '';
     return `
       <section class="balances-grupo-fallos balances-grupo-${grupo.tono}">
-        <h4>${balancesEscapar(grupo.titulo)} <span class="balances-grupo-cuenta">${grupo.fallos.length}</span></h4>
+        <h4>${balancesEscapar(grupo.titulo)} <span class="balances-grupo-cuenta">${grupo.archivos || grupo.fallos.length}</span></h4>
         <ul>${renglones}</ul>
         ${boton}
       </section>
@@ -1246,13 +1363,14 @@ function balancesCompactarSinMovimientos(avisos) {
 
 // Desplegable con una etiqueta de color en el título y la cantidad. Cerrado por defecto salvo `abierto`.
 // Sin renglones no se muestra nada. `contenido` (opcional) reemplaza a la lista armada con los renglones.
-function balancesArmarDesplegable(titulo, renglones, tono, abierto, contenido) {
+// `cantidad` (opcional) reemplaza al número de renglones en el título.
+function balancesArmarDesplegable(titulo, renglones, tono, abierto, contenido, cantidad) {
   if (renglones.length === 0) return '';
   return `
     <details class="balances-desplegable"${abierto ? ' open' : ''}>
       <summary>
         <span class="balances-etiqueta balances-etiqueta-${tono}">${titulo}</span>
-        <span class="balances-num">${renglones.length}</span>
+        <span class="balances-num">${cantidad === undefined ? renglones.length : cantidad}</span>
       </summary>
       ${contenido === undefined ? `<ul>${renglones.join('')}</ul>` : contenido}
     </details>
@@ -1266,15 +1384,19 @@ function balancesArmarDesplegable(titulo, renglones, tono, abierto, contenido) {
 
 el.btnReconsultar.addEventListener('click', async () => {
   const proceso = balancesEstado.ultimoProceso;
-  if (!proceso) return;
+  if (!proceso || balancesEstado.procesando) return;
 
+  balancesBloquearCarga(true);
   balancesMostrarSeccionEstado(true);
   balancesActualizarProgreso(40, 'Consultando el estado…');
 
+  let rehabilitarProcesar = false;
   try {
-    await balancesSeguirProceso(proceso.cliente, proceso.totalPdfs);
+    rehabilitarProcesar = await balancesSeguirProceso(proceso.cliente, proceso.totalPdfs);
   } catch (err) {
     balancesMostrarError(err);
+  } finally {
+    balancesTerminarProceso(rehabilitarProcesar);
   }
 });
 
@@ -1284,6 +1406,7 @@ el.btnReconsultar.addEventListener('click', async () => {
 
 el.btnNuevaCarga.addEventListener('click', () => {
   balancesEstado.archivos = [];
+  balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
   balancesRenderizarListaArchivos();
   el.seccionResultados.hidden = true;
   el.seccionEstado.hidden = true;

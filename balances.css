@@ -191,7 +191,7 @@ button:disabled {
 }
 
 button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--tabla-acento) 45%, transparent);
+  outline: 3px solid var(--tabla-acento);
   outline-offset: 2px;
 }
 
@@ -206,8 +206,25 @@ button:focus-visible {
   color: var(--balances-color-primario);
   font-weight: 600;
   font-size: 0.9rem;
-  padding: 0;
+  padding: 0.25rem 0;
   cursor: pointer;
+}
+
+/* "Reintentar" dentro de un cartel de error: toma el color del cartel */
+.balances-mensaje .balances-link-boton {
+  color: inherit;
+  text-decoration: underline;
+}
+
+#balances-clientes-error {
+  margin: 0.75rem 0 0;
+}
+
+/* "Ver en la Tabla de datos" en las acciones del resultado */
+.balances-link-tabla {
+  color: var(--balances-color-primario);
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .balances-link-boton:hover:not(:disabled),
@@ -312,6 +329,19 @@ button:focus-visible {
 .balances-dropzone.balances-dropzone-activa {
   border-color: var(--tabla-acento);
   background: color-mix(in srgb, var(--tabla-acento) 8%, transparent);
+}
+
+.balances-dropzone:focus-visible {
+  outline: 3px solid var(--tabla-acento);
+  outline-offset: 2px;
+}
+
+/* Mientras se procesa, el Paso 2 queda bloqueado (inert) */
+#balances-seccion-upload[inert] .balances-dropzone,
+#balances-seccion-upload[inert] .balances-lista-archivos,
+#balances-seccion-upload[inert] .balances-lista-cabecera {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .balances-dropzone p {
@@ -750,6 +780,10 @@ button:focus-visible {
   margin-bottom: 0.9rem;
   font-size: 0.9rem;
   color: var(--balances-color-texto-secundario);
+}
+
+.balances-dialogo-mostrar[hidden] {
+  display: none;
 }
 
 #balances-dialogo-mensaje:not(:empty) {

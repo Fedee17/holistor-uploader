@@ -60,6 +60,7 @@
 
         <div class="monitor-acciones">
           <button id="monitor-btn-calcular" type="button" class="monitor-boton-primario" disabled>Calcular</button>
+          <span id="monitor-problemas" class="balances-nota monitor-problemas" aria-live="polite"></span>
         </div>
 
         <!-- Progreso de las tandas (solo mientras se calcula) -->
@@ -150,17 +151,11 @@
         <input type="text" id="monitor-dialogo-nombre" required>
       </div>
 
-      <div class="monitor-fila">
-        <div class="monitor-campo">
-          <label for="monitor-dialogo-categoria">Categoría</label>
-          <select id="monitor-dialogo-categoria" required>
-            <option value="">Elegí</option>
-          </select>
-        </div>
-        <div class="monitor-campo">
-          <label for="monitor-dialogo-cuit">CUIT</label>
-          <input type="text" id="monitor-dialogo-cuit" readonly tabindex="-1">
-        </div>
+      <div class="monitor-campo">
+        <label for="monitor-dialogo-categoria">Categoría</label>
+        <select id="monitor-dialogo-categoria" required>
+          <option value="">Elegí</option>
+        </select>
       </div>
 
       <div class="monitor-campo">
@@ -172,8 +167,8 @@
       <p id="monitor-dialogo-mensaje" class="balances-mensaje balances-mensaje-error" role="alert" hidden></p>
 
       <div class="monitor-acciones">
-        <button id="monitor-dialogo-guardar" type="submit" class="monitor-boton-primario">Guardar</button>
         <button id="monitor-dialogo-saltear" type="button">Saltear este archivo</button>
+        <button id="monitor-dialogo-guardar" type="submit" class="monitor-boton-primario">Guardar</button>
       </div>
     </form>
   </dialog>

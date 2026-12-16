@@ -9,133 +9,150 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css"></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="estilos-base.css">
 <script src="sesion.js"></script>
 <style>
+  /* 16/12/2026: Facturas usa los colores, la fuente y la barra de estilos-base.css (igual que las otras páginas,
+     con modo oscuro). Ningún color suelto: todo sale de --balances-*, --tabla-* o de estos --fac-*. */
+  :root {
+    --fac-lila: #3730a3;
+    --fac-lila-fondo: color-mix(in srgb, var(--fac-lila) 9%, var(--balances-color-superficie));
+    --fac-azul-fondo: color-mix(in srgb, var(--balances-color-primario) 10%, var(--balances-color-superficie));
+    --fac-borde-exito: color-mix(in srgb, var(--balances-color-exito) 35%, var(--balances-color-superficie));
+    --fac-borde-error: color-mix(in srgb, var(--balances-color-error) 35%, var(--balances-color-superficie));
+    --fac-borde-alerta: color-mix(in srgb, var(--balances-color-alerta) 35%, var(--balances-color-superficie));
+    --fac-borde-azul: color-mix(in srgb, var(--balances-color-primario) 35%, var(--balances-color-superficie));
+    --fac-borde-lila: color-mix(in srgb, var(--fac-lila) 30%, var(--balances-color-superficie));
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fac-lila: #b4b8ff; --fac-lila-fondo: color-mix(in srgb, var(--fac-lila) 14%, var(--balances-color-superficie)); } }
+  :root[data-theme="dark"] { --fac-lila: #b4b8ff; --fac-lila-fondo: color-mix(in srgb, var(--fac-lila) 14%, var(--balances-color-superficie)); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; padding: 2rem 1rem; }
-  .container { max-width: 680px; margin: 0 auto; }
-  h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px; }
-  .card { background: #fff; border: 0.5px solid #e0e0d8; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+  body { min-height: 100vh; padding: 0 0 2rem; }
+  .container { max-width: 680px; margin: 0 auto; padding: 1.5rem 1rem 0; }
+  .container .container { padding: 0; }
+  .container h1 { font-size: 20px; font-weight: 600; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px; }
+  .card { background: var(--balances-color-superficie); border: 1px solid var(--balances-color-borde); border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
   .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; font-size: 15px; font-weight: 500; }
-  .card-header i { font-size: 18px; color: #888; }
+  .card-header i { font-size: 18px; color: var(--balances-color-texto-secundario); }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1rem; }
-  .stat { background: #f5f5f0; border-radius: 8px; padding: 12px; }
-  .stat-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .stat { background: var(--tabla-superficie-2); border-radius: 8px; padding: 12px; }
+  .stat-label { font-size: 12px; color: var(--balances-color-texto-secundario); margin-bottom: 4px; }
   .stat-value { font-size: 22px; font-weight: 500; }
-  .field-label { font-size: 13px; font-weight: 500; color: #444; display: block; margin-bottom: 6px; }
+  .field-label { font-size: 13px; font-weight: 500; color: var(--balances-color-texto); display: block; margin-bottom: 6px; }
   .form-row { margin-bottom: 1rem; }
-  .divider { border: none; border-top: 0.5px solid #e8e8e0; margin: 1rem 0; }
-  .field-select, .select-standard { border: 0.5px solid #ccc; border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; color: #1a1a1a; background: #fff; width: 100%; }
+  .divider { border: none; border-top: 0.5px solid var(--balances-color-borde); margin: 1rem 0; }
+  .field-select, .select-standard { border: 0.5px solid var(--balances-color-borde); border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; color: var(--balances-color-texto); background: var(--balances-color-superficie); width: 100%; }
   .field-select:disabled { opacity: 0.5; cursor: not-allowed; }
-  .field-hint, .text-muted { font-size: 12px; color: #888; margin-top: 4px; }
-  .field-error { font-size: 12px; color: #c5221f; margin-top: 4px; }
-  .drop-zone { border: 1.5px dashed #ccc; border-radius: 12px; padding: 2.5rem; text-align: center; cursor: pointer; transition: background 0.15s; }
-  .drop-zone:hover, .drop-zone.dragover { background: #f5f5f0; }
-  .drop-zone i { font-size: 32px; color: #aaa; display: block; margin-bottom: 8px; }
-  .drop-zone p { color: #888; font-size: 14px; margin-top: 4px; }
-  .drop-zone strong { color: #1a1a1a; }
+  .field-hint, .text-muted { font-size: 12px; color: var(--balances-color-texto-secundario); margin-top: 4px; }
+  .field-error { font-size: 12px; color: var(--balances-color-error); margin-top: 4px; }
+  .drop-zone { border: 1.5px dashed var(--balances-color-borde); border-radius: 12px; padding: 2.5rem; text-align: center; cursor: pointer; transition: background 0.15s; }
+  .drop-zone:hover, .drop-zone.dragover { background: var(--tabla-superficie-2); }
+  .drop-zone i { font-size: 32px; color: var(--tabla-texto-3); display: block; margin-bottom: 8px; }
+  .drop-zone p { color: var(--balances-color-texto-secundario); font-size: 14px; margin-top: 4px; }
+  .drop-zone strong { color: var(--balances-color-texto); }
   input[type=file] { display: none; }
-  .excel-zone { border: 1.5px dashed #b0c9b0; border-radius: 10px; padding: 0.85rem 1rem; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.15s; background: #f9fdf9; }
-  .excel-zone:hover { background: #f0faf0; border-color: #188038; }
-  .excel-zone.dragover { background: #f0faf0; border-color: #188038; }
-  .excel-zone.loaded { border-style: solid; border-color: #188038; background: #f0faf3; cursor: default; }
-  .excel-zone.highlight { border-color: #e37400; background: #fff8e0; animation: pulseWarn 0.9s ease-in-out 3; }
-  .ez-icon { font-size: 20px; color: #4a9a4a; flex-shrink: 0; }
+  .excel-zone { border: 1.5px dashed var(--fac-borde-exito); border-radius: 10px; padding: 0.85rem 1rem; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.15s; background: var(--tabla-superficie-2); }
+  .excel-zone:hover { background: var(--balances-color-exito-fondo); border-color: var(--balances-color-exito); }
+  .excel-zone.dragover { background: var(--balances-color-exito-fondo); border-color: var(--balances-color-exito); }
+  .excel-zone.loaded { border-style: solid; border-color: var(--balances-color-exito); background: var(--balances-color-exito-fondo); cursor: default; }
+  .excel-zone.highlight { border-color: var(--balances-color-alerta); background: var(--balances-color-alerta-fondo); animation: pulseWarn 0.9s ease-in-out 3; }
+  .ez-icon { font-size: 20px; color: var(--balances-color-exito); flex-shrink: 0; }
   .ez-text { flex: 1; min-width: 0; }
-  .ez-title { font-size: 13px; font-weight: 500; color: #2e7d32; }
-  .excel-zone:not(.loaded) .ez-title { color: #444; }
-  .ez-sub { font-size: 11px; color: #888; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .excel-zone.loaded .ez-sub { color: #4a9a4a; }
-  .ez-action { font-size: 12px; color: #1a73e8; white-space: nowrap; flex-shrink: 0; }
-  .ez-remove { background: none; border: none; cursor: pointer; color: #bbb; font-size: 16px; flex-shrink: 0; padding: 2px; line-height: 1; }
-  .ez-remove:hover { color: #c5221f; }
-  @keyframes pulseWarn { 0%,100% { border-color: #e37400; } 50% { border-color: #fcc; } }
-  .registry-warn { background: #fff8e0; border: 0.5px solid #fcd34d; border-radius: 8px; padding: 10px 14px; margin-top: 8px; display: none; font-size: 13px; color: #92400e; }
+  .ez-title { font-size: 13px; font-weight: 500; color: var(--balances-color-exito); }
+  .excel-zone:not(.loaded) .ez-title { color: var(--balances-color-texto); }
+  .ez-sub { font-size: 11px; color: var(--balances-color-texto-secundario); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .excel-zone.loaded .ez-sub { color: var(--balances-color-exito); }
+  .ez-action { font-size: 12px; color: var(--balances-color-primario); white-space: nowrap; flex-shrink: 0; }
+  .ez-remove { background: none; border: none; cursor: pointer; color: var(--tabla-texto-3); font-size: 16px; flex-shrink: 0; padding: 2px; line-height: 1; }
+  .ez-remove:hover { color: var(--balances-color-error); }
+  @keyframes pulseWarn { 0%,100% { border-color: var(--balances-color-alerta); } 50% { border-color: var(--fac-borde-error); } }
+  .registry-warn { background: var(--balances-color-alerta-fondo); border: 0.5px solid var(--fac-borde-alerta); border-radius: 8px; padding: 10px 14px; margin-top: 8px; display: none; font-size: 13px; color: var(--balances-color-alerta); }
   .registry-warn-head { display: flex; align-items: center; gap: 6px; font-weight: 500; margin-bottom: 6px; }
   .registry-warn-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .rw-btn-a { background: #1a1a1a; color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font-size: 12px; cursor: pointer; }
+  .rw-btn-a { background: var(--balances-color-primario); color: var(--balances-color-superficie); border: none; border-radius: 6px; padding: 6px 14px; font-size: 12px; cursor: pointer; }
   .queue { margin-top: 1rem; display: none; }
-  .queue-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500; margin-bottom: 8px; }
+  .queue-label { font-size: 12px; color: var(--balances-color-texto-secundario); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500; margin-bottom: 8px; }
   .file-list { max-height: 260px; overflow-y: auto; }
-  .file-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #fff; border: 0.5px solid #e8e8e0; border-radius: 8px; margin-bottom: 6px; }
+  .file-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--balances-color-superficie); border: 0.5px solid var(--balances-color-borde); border-radius: 8px; margin-bottom: 6px; }
   .file-name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-size { font-size: 12px; color: #888; white-space: nowrap; }
+  .file-size { font-size: 12px; color: var(--balances-color-texto-secundario); white-space: nowrap; }
   .badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
-  .b-pending { background: #f0f0ea; color: #666; }
-  .b-uploading { background: #e8f0fe; color: #1a73e8; }
-  .b-done { background: #e6f4ea; color: #188038; }
-  .b-error { background: #fce8e6; color: #c5221f; }
-  .b-duplicate { background: #fff3e0; color: #e37400; }
-  .b-en_cola { background: #f3e8ff; color: #6b21a8; }
-  .b-procesando { background: #e3f2fd; color: #1565c0; animation: pulse-badge 1.5s ease-in-out infinite; }
-  .b-al_prn { background: #e6f4ea; color: #137333; font-weight: 600; }
-  .b-fallida { background: #fce8e6; color: #a50e0e; }
-  .b-no_en_arca { background: #fff8e0; color: #92400e; }
-  .b-ya_procesada { background: #e6f4ea; color: #188038; }
-  .b-duplicada { background: #fff3e0; color: #e37400; }
+  .b-pending { background: var(--tabla-superficie-2); color: var(--balances-color-texto-secundario); }
+  .b-uploading { background: var(--fac-azul-fondo); color: var(--balances-color-primario); }
+  .b-done { background: var(--balances-color-exito-fondo); color: var(--balances-color-exito); }
+  .b-error { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
+  .b-duplicate { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); }
+  .b-en_cola { background: var(--fac-lila-fondo); color: var(--fac-lila); }
+  .b-procesando { background: var(--fac-azul-fondo); color: var(--balances-color-primario); animation: pulse-badge 1.5s ease-in-out infinite; }
+  .b-al_prn { background: var(--balances-color-exito-fondo); color: var(--balances-color-exito); font-weight: 600; }
+  .b-fallida { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
+  .b-no_en_arca { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); }
+  .b-ya_procesada { background: var(--balances-color-exito-fondo); color: var(--balances-color-exito); }
+  .b-duplicada { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); }
   @keyframes pulse-badge { 0%,100%{opacity:1} 50%{opacity:.6} }
-  .btn-remove { background: none; border: none; cursor: pointer; color: #aaa; font-size: 16px; padding: 2px; line-height: 1; }
-  .btn-remove:hover { color: #c5221f; }
+  .btn-remove { background: none; border: none; cursor: pointer; color: var(--tabla-texto-3); font-size: 16px; padding: 2px; line-height: 1; }
+  .btn-remove:hover { color: var(--balances-color-error); }
   .btn-row { display: flex; gap: 10px; margin-top: 1rem; flex-wrap: wrap; }
-  .btn-primary { background: #1a1a1a; color: #fff; border: none; border-radius: 8px; padding: 9px 20px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .btn-primary { background: var(--balances-color-primario); color: var(--balances-color-superficie); border: none; border-radius: 8px; padding: 9px 20px; font-size: 14px; font-weight: 500; cursor: pointer; }
   .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn-secondary { background: none; border: 0.5px solid #ccc; border-radius: 8px; padding: 9px 20px; font-size: 14px; cursor: pointer; color: #1a1a1a; }
+  .btn-secondary { background: none; border: 0.5px solid var(--balances-color-borde); border-radius: 8px; padding: 9px 20px; font-size: 14px; cursor: pointer; color: var(--balances-color-texto); }
   .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn-reset { background: none; border: 0.5px solid #ccc; border-radius: 6px; padding: 5px 12px; font-size: 12px; color: #888; cursor: pointer; }
-  .btn-reset:hover { border-color: #999; color: #666; }
-  .progress-wrap { height: 3px; background: #e0e0d8; border-radius: 2px; margin-top: 8px; overflow: hidden; display: none; }
-  .progress-bar { height: 100%; background: #1a73e8; border-radius: 2px; transition: width 0.2s; }
+  .btn-reset { background: none; border: 0.5px solid var(--balances-color-borde); border-radius: 6px; padding: 5px 12px; font-size: 12px; color: var(--balances-color-texto-secundario); cursor: pointer; }
+  .btn-reset:hover { border-color: var(--balances-color-borde); color: var(--balances-color-texto-secundario); }
+  .progress-wrap { height: 3px; background: var(--balances-color-borde); border-radius: 2px; margin-top: 8px; overflow: hidden; display: none; }
+  .progress-bar { height: 100%; background: var(--balances-color-primario); border-radius: 2px; transition: width 0.2s; }
   .alert { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 1rem; display: none; align-items: flex-start; gap: 8px; }
   .alert i { font-size: 16px; margin-top: 1px; flex-shrink: 0; }
-  .a-success { background: #e6f4ea; color: #188038; border: 0.5px solid #a8d5b5; }
-  .a-error { background: #fce8e6; color: #c5221f; border: 0.5px solid #f5b8b5; }
-  .a-info { background: #e8f0fe; color: #1a73e8; border: 0.5px solid #aac4f5; }
+  .a-success { background: var(--balances-color-exito-fondo); color: var(--balances-color-exito); border: 0.5px solid var(--fac-borde-exito); }
+  .a-error { background: var(--balances-color-error-fondo); color: var(--balances-color-error); border: 0.5px solid var(--fac-borde-error); }
+  .a-info { background: var(--fac-azul-fondo); color: var(--balances-color-primario); border: 0.5px solid var(--fac-borde-azul); }
   #estadoProceso.a-info { font-size: 14px; padding: 14px 16px; }
-  .a-warn { background: #fff8e0; color: #92400e; border: 0.5px solid #fcd34d; }
-  .history-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 0.5px solid #e8e8e0; font-size: 13px; }
+  .a-warn { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); border: 0.5px solid var(--fac-borde-alerta); }
+  .history-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 0.5px solid var(--balances-color-borde); font-size: 13px; }
   .history-item:last-child { border-bottom: none; }
   .history-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .history-time { font-size: 12px; color: #888; white-space: nowrap; }
-  .empty { text-align: center; padding: 2rem; color: #aaa; font-size: 13px; }
+  .history-time { font-size: 12px; color: var(--balances-color-texto-secundario); white-space: nowrap; }
+  .empty { text-align: center; padding: 2rem; color: var(--tabla-texto-3); font-size: 13px; }
   .empty i { font-size: 28px; display: block; margin-bottom: 8px; }
-  .concil-section { border: 0.5px solid #e8e8e0; border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+  .concil-section { border: 0.5px solid var(--balances-color-borde); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
   .concil-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; user-select: none; }
-  .concil-head:hover { background: #f9f9f7; }
+  .concil-head:hover { background: var(--tabla-hover); }
   .concil-icon { font-size: 16px; flex-shrink: 0; }
   .concil-title { flex: 1; font-size: 13px; font-weight: 500; }
   .concil-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
-  .cb-ok { background: #e6f4ea; color: #188038; }
-  .cb-warn { background: #fff3e0; color: #e37400; }
-  .cb-err { background: #fce8e6; color: #c5221f; }
-  .ci-ok { color: #188038; }
-  .ci-warn { color: #e37400; }
-  .ci-err { color: #c5221f; }
-  .concil-toggle { font-size: 14px; color: #aaa; transition: transform 0.2s; }
+  .cb-ok { background: var(--balances-color-exito-fondo); color: var(--balances-color-exito); }
+  .cb-warn { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); }
+  .cb-err { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
+  .ci-ok { color: var(--balances-color-exito); }
+  .ci-warn { color: var(--balances-color-alerta); }
+  .ci-err { color: var(--balances-color-error); }
+  .concil-toggle { font-size: 14px; color: var(--tabla-texto-3); transition: transform 0.2s; }
   .concil-head.open .concil-toggle { transform: rotate(180deg); }
-  .concil-body { display: none; border-top: 0.5px solid #e8e8e0; max-height: 220px; overflow-y: auto; }
+  .concil-body { display: none; border-top: 0.5px solid var(--balances-color-borde); max-height: 220px; overflow-y: auto; }
   .concil-body.open { display: block; }
-  .concil-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-bottom: 0.5px solid #f0f0ea; font-size: 12px; }
+  .concil-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-bottom: 0.5px solid var(--tabla-linea-suave); font-size: 12px; }
   .concil-row:last-child { border-bottom: none; }
-  .concil-key { font-family: monospace; font-size: 11px; color: #666; flex-shrink: 0; }
-  .concil-denom { flex: 1; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .concil-total { color: #888; white-space: nowrap; font-size: 11px; }
+  .concil-key { font-family: var(--tabla-fuente-mono); font-size: 11px; color: var(--balances-color-texto-secundario); flex-shrink: 0; }
+  .concil-denom { flex: 1; color: var(--balances-color-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .concil-total { color: var(--balances-color-texto-secundario); white-space: nowrap; font-size: 11px; }
   @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 
-  .b-otro_cliente { background: #eef2ff; color: #3730a3; }
-  .b-cargar_manual { background: #fff8e0; color: #92400e; font-weight:600; }
-  .b-gemini_json_invalido { background: #fce8e6; color: #a50e0e; }
-  .manual-note { font-size:12px; color:#92400e; margin-top:3px; line-height:1.35; }
-  .other-note { font-size:12px; color:#3730a3; margin-top:3px; line-height:1.35; }
+  .b-otro_cliente { background: var(--fac-lila-fondo); color: var(--fac-lila); }
+  .b-cargar_manual { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
+  .b-gemini_json_invalido { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
+  .manual-note { font-size:12px; color:var(--balances-color-alerta); margin-top:3px; line-height:1.35; }
+  .other-note { font-size:12px; color:var(--fac-lila); margin-top:3px; line-height:1.35; }
   .concil-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding: 2px 0; }
 
   /* Cartel "Tenés un PRN listo" (PRN generado que todavía no se descargó) */
-  .prn-listo { display: none; gap: 12px; align-items: flex-start; background: #e6f4ea; border: 0.5px solid #a8d5b5; border-radius: 10px; padding: 12px 14px; margin-top: 12px; color: #14532d; }
-  .prn-listo > i { font-size: 22px; color: #188038; flex-shrink: 0; margin-top: 1px; }
+  .prn-listo { display: none; gap: 12px; align-items: flex-start; background: var(--balances-color-exito-fondo); border: 0.5px solid var(--fac-borde-exito); border-radius: 10px; padding: 12px 14px; margin-top: 12px; color: var(--balances-color-exito); }
+  .prn-listo > i { font-size: 22px; color: var(--balances-color-exito); flex-shrink: 0; margin-top: 1px; }
   .prn-listo-body { flex: 1; min-width: 0; }
   .prn-listo-title { font-size: 14px; font-weight: 600; }
-  .prn-listo-line { font-size: 12px; color: #3f6b4f; margin-top: 3px; line-height: 1.4; word-break: break-word; }
-  .prn-listo-nota { font-size: 12px; color: #92400e; margin-top: 6px; }
+  .prn-listo-line { font-size: 12px; color: var(--balances-color-exito); margin-top: 3px; line-height: 1.4; word-break: break-word; }
+  .prn-listo-nota { font-size: 12px; color: var(--balances-color-alerta); margin-top: 6px; }
   .prn-listo-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   /* 27/11/2026: cartel a todo el ancho, botones a la derecha (vale para los dos carteles de PRN) */
   .prn-listo { gap: 14px; align-items: center; flex-wrap: wrap; padding: 16px 18px; }
@@ -144,53 +161,71 @@
   .prn-listo-title { font-size: 15px; }
   .prn-listo-btns { margin-top: 0; }
   .prn-listo .btn-p { padding: 9px 18px; font-size: 14px; }
-  .btn-p { background: #188038; color: #fff; border: none; border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer; }
-  .btn-s { background: #fff; color: #1a1a1a; border: 0.5px solid #ccc; border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
-  .btn-l { background: none; border: none; color: #3f6b4f; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 7px 4px; }
+  .btn-p { background: var(--balances-color-exito); color: var(--balances-color-superficie); border: none; border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .btn-s { background: var(--balances-color-superficie); color: var(--balances-color-texto); border: 0.5px solid var(--balances-color-borde); border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn-l { background: none; border: none; color: var(--balances-color-exito); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 7px 4px; }
 
 
   /* 18/11/2026: menú "Facturas" y pantalla "Clientes y proveedores" */
-  .menu-fact { position: absolute; right: 0; top: 22px; background: #fff; border: 0.5px solid #e0e0d8; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 200px; padding: 6px; z-index: 9500; }
-  .menu-fact a { display: block; padding: 8px 10px; border-radius: 6px; color: #1a1a1a; text-decoration: none; font-weight: 400; }
-  .menu-fact a:hover, .menu-fact a.on { background: #f4f4ef; }
-  .menu-fact a.on { font-weight: 600; }
+  .balances-nav-dropdown-caja a.on { color: var(--balances-color-primario); font-weight: 600; }
   .mae-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-  .mae-tab { padding: 7px 14px; border-radius: 8px; font-size: 13px; border: 0.5px solid #ccc; background: #fff; cursor: pointer; color: #1a1a1a; }
-  .mae-tab.on { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
-  .mae-filtro { margin-left: auto; padding: 7px 12px; border-radius: 8px; font-size: 13px; border: 0.5px solid #ccc; background: #fff; cursor: pointer; color: #1a1a1a; }
-  .mae-filtro.on { background: #fdf1dc; border-color: #f0c674; color: #8a5a00; }
-  .mae-buscar { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 0.5px solid #ccc; border-radius: 8px; font-size: 13px; margin-bottom: 6px; }
-  .mae-cuenta { color: #888; font-size: 12px; margin: 2px 4px 6px; }
-  .mae-lista { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; border-top: 0.5px solid #eee; }
-  .mae-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 0.5px solid #eee; font-size: 14px; cursor: pointer; }
-  .mae-fila:hover, .mae-fila:focus { background: #fafaf7; outline: none; }
-  .mae-fila.recien { background: #e6f4ea; transition: background 1.5s; }
+  .mae-tab { padding: 7px 14px; border-radius: 8px; font-size: 13px; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); cursor: pointer; color: var(--balances-color-texto); }
+  .mae-tab.on { background: var(--balances-color-primario); color: var(--balances-color-superficie); border-color: var(--balances-color-primario); }
+  .mae-filtro { margin-left: auto; padding: 7px 12px; border-radius: 8px; font-size: 13px; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); cursor: pointer; color: var(--balances-color-texto); }
+  .mae-filtro.on { background: var(--balances-color-alerta-fondo); border-color: var(--fac-borde-alerta); color: var(--balances-color-alerta); }
+  .mae-buscar { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 0.5px solid var(--balances-color-borde); border-radius: 8px; font-size: 13px; margin-bottom: 6px; background: var(--balances-color-superficie); color: var(--balances-color-texto); }
+  .mae-cuenta { color: var(--balances-color-texto-secundario); font-size: 12px; margin: 2px 4px 6px; }
+  .mae-lista { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; border-top: 0.5px solid var(--balances-color-borde); }
+  .mae-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 0.5px solid var(--balances-color-borde); font-size: 14px; cursor: pointer; }
+  .mae-fila:hover, .mae-fila:focus { background: var(--tabla-hover); outline: none; }
+  .mae-fila.recien { background: var(--balances-color-exito-fondo); transition: background 1.5s; }
   .mae-izq { min-width: 0; overflow-wrap: anywhere; }
-  .mae-gris { color: #888; font-size: 12px; }
+  .mae-gris { color: var(--balances-color-texto-secundario); font-size: 12px; }
   .mae-der { flex-shrink: 1; max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
-  .mae-chip { flex-shrink: 0; font-size: 12px; padding: 3px 9px; border-radius: 20px; background: #f0f0ea; white-space: nowrap; }
-  .mae-chip.siempre { background: #fdf1dc; color: #8a5a00; }
-  .mae-falta { color: #b36b00; }
+  .mae-chip { flex-shrink: 0; font-size: 12px; padding: 3px 9px; border-radius: 20px; background: var(--tabla-superficie-2); white-space: nowrap; }
+  .mae-chip.siempre { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); }
+  .mae-falta { color: var(--balances-color-alerta); }
   .mae-aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9999; padding: 10px 16px; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.2); display: none; }
   @media (max-width: 520px) { .mae-chip { white-space: normal; text-align: right; max-width: 45%; } .mae-filtro { margin-left: 0; } }
 </style>
 </head>
 <body>
+<header class="balances-header">
+  <h1>Facturas</h1>
+    <nav class="balances-nav">
+      <div class="balances-nav-item">
+        <a href="#" aria-current="page" onclick="irAVista('facturas');this.blur();return false;">Facturas ▾</a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="#" id="menuOpcFacturas" class="on" onclick="irAVista('facturas');this.blur();return false;">Subir facturas</a>
+            <a href="#clientes-y-proveedores" id="menuOpcMaestros" onclick="irAVista('maestros');this.blur();return false;">Clientes y proveedores</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances Bancarios ▾</a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="balances.html">Cargar resúmenes</a>
+            <a href="tabla-datos.html">Tabla de datos</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="monitor.html">Monitor de topes ▾</a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="monitor.html">Control de topes</a>
+            <a href="monitor-clientes.html">Clientes</a>
+          </div>
+        </div>
+      </div>
+      <a href="recibos.html">Recibos de sueldo</a>
+      <a href="#" class="sesion-salir">Salir</a>
+    </nav>
+</header>
 <div class="container">
  <div class="container">
-  <div id="navPrincipal" style="display:flex;justify-content:flex-end;gap:16px;margin-bottom:10px;font-size:13px;">
-    <span style="position:relative;">
-      <a href="#" id="btnMenuFacturas" onclick="toggleMenuFacturas(event)" aria-haspopup="true" aria-expanded="false" style="color:#1a1a1a;font-weight:600;text-decoration:none;">Facturas <i class="ti ti-chevron-down" style="font-size:12px;"></i></a>
-      <div id="menuFacturasLista" class="menu-fact" style="display:none;">
-        <a href="#" id="menuOpcFacturas" class="on" onclick="irAVista('facturas');return false;">Subir facturas</a>
-        <a href="#clientes-y-proveedores" id="menuOpcMaestros" onclick="irAVista('maestros');return false;">Clientes y proveedores</a>
-      </div>
-    </span>
-    <a href="balances.html" style="color:#888;text-decoration:none;">Balances Bancarios</a>
-    <a href="monitor.html" style="color:#888;text-decoration:none;">Monitor de topes</a>
-    <a href="recibos.html" style="color:#888;text-decoration:none;">Recibos de sueldo</a>
-    <a href="#" class="sesion-salir" style="color:#888;text-decoration:none;">Salir</a>
-  </div>
   <div id="vistaFacturas">
   <h1 style="margin-bottom:1.5rem;"><i class="ti ti-file-invoice"></i> Holistor — Subir facturas</h1>
   <div id="alert" class="alert"></div>
@@ -224,7 +259,7 @@
     <div id="prnListo" class="prn-listo" role="status"></div>
     <hr class="divider">
     <div class="form-row" style="margin-bottom:0.75rem;">
-      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:#c5221f;font-size:14px;"></i> Facturas PDF</label>
+      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:var(--balances-color-error);font-size:14px;"></i> Facturas PDF</label>
       <div class="drop-zone" id="dropZone">
         <i class="ti ti-file-upload"></i>
         <p><strong>Arrastrá los PDFs acá</strong> o hacé clic para seleccionarlos</p>
@@ -233,7 +268,7 @@
       <input type="file" id="fileInput" accept=".pdf" multiple />
     </div>
     <div>
-      <label class="field-label"><i class="ti ti-table" style="color:#188038;font-size:14px;"></i> Registro ARCA — Mis Comprobantes Recibidos (.xlsx o .csv)</label>
+      <label class="field-label"><i class="ti ti-table" style="color:var(--balances-color-exito);font-size:14px;"></i> Registro ARCA — Mis Comprobantes Recibidos (.xlsx o .csv)</label>
       <div class="excel-zone" id="excelZone">
         <i class="ti ti-file-spreadsheet ez-icon"></i>
         <div class="ez-text">
@@ -254,14 +289,14 @@
     </div>
     <div class="queue" id="queue">
       <div class="queue-label" id="queueLabel">0 archivos</div>
-      <div id="loteInfo" style="display:none; font-size:13px; color:#1a73e8; background:#e8f0fe; border-radius:8px; padding:8px 12px; margin-bottom:8px;">
+      <div id="loteInfo" style="display:none; font-size:13px; color:var(--balances-color-primario); background:var(--fac-azul-fondo); border-radius:8px; padding:8px 12px; margin-bottom:8px;">
         <i class="ti ti-stack-2" style="font-size:14px;"></i> <span id="loteInfoText"></span>
       </div>
       <div class="file-list" id="fileList"></div>
-      <div id="loteResultado" style="display:none; font-size:13px; color:#188038; background:#e6f4ea; border-radius:8px; padding:8px 12px; margin-bottom:8px;">
+      <div id="loteResultado" style="display:none; font-size:13px; color:var(--balances-color-exito); background:var(--balances-color-exito-fondo); border-radius:8px; padding:8px 12px; margin-bottom:8px;">
         <i class="ti ti-circle-check" style="font-size:14px;"></i> <span id="loteResultadoText"></span>
       </div>
-      <div id="avisoSubida" role="alert" style="display:none; font-size:13px; line-height:1.5; color:#a50e0e; background:#fce8e6; border:0.5px solid #f4c7c3; border-radius:8px; padding:10px 12px; margin-bottom:8px;"></div>
+      <div id="avisoSubida" role="alert" style="display:none; font-size:13px; line-height:1.5; color:var(--balances-color-error); background:var(--balances-color-error-fondo); border:0.5px solid var(--fac-borde-error); border-radius:8px; padding:10px 12px; margin-bottom:8px;"></div>
       <div class="btn-row">
         <button class="btn-primary" id="btnSubir" onclick="handleSubir()"><i class="ti ti-upload"></i> Subir y procesar</button>
         <button class="btn-secondary" id="btnProcesar" onclick="procesarAhoraConEspera()" style="display:none;"><i class="ti ti-player-play"></i> Procesar ahora</button>        <button class="btn-secondary" onclick="clearPending()">Limpiar pendientes</button>
@@ -270,21 +305,21 @@
   </div>
   <!-- 25/11/2026: cartel de avance sin tiempo (paso, conteo, tanda). Reemplaza al reloj. -->
   <style>
-    #timerBox.avance-box { background:#eef2ff; border:0.5px solid #c7d2fe; border-radius:8px; padding:10px 14px; margin-bottom:1rem; color:#3730a3; font-size:14px; }
+    #timerBox.avance-box { background:var(--fac-lila-fondo); border:0.5px solid var(--fac-borde-lila); border-radius:8px; padding:10px 14px; margin-bottom:1rem; color:var(--fac-lila); font-size:14px; }
     .avance-fila { display:flex; align-items:center; justify-content:space-between; gap:12px; }
     .avance-titulo { display:flex; align-items:center; gap:8px; font-weight:600; }
     .avance-cuenta { font-weight:400; font-variant-numeric:tabular-nums; }
-    .avance-tanda { font-size:12px; background:#fff; border:0.5px solid #c7d2fe; border-radius:6px; padding:2px 8px; white-space:nowrap; }
+    .avance-tanda { font-size:12px; background:var(--balances-color-superficie); border:0.5px solid var(--fac-borde-lila); border-radius:6px; padding:2px 8px; white-space:nowrap; }
     .avance-rueda { display:inline-block; animation:avanceGira 1.2s linear infinite; }
-    .avance-barra { position:relative; height:6px; background:#fff; border-radius:3px; overflow:hidden; margin:8px 0 6px; }
-    .avance-relleno { height:100%; width:0; background:#4f46e5; border-radius:3px; transition:width .4s ease; }
+    .avance-barra { position:relative; height:6px; background:var(--balances-color-superficie); border-radius:3px; overflow:hidden; margin:8px 0 6px; }
+    .avance-relleno { height:100%; width:0; background:var(--fac-lila); border-radius:3px; transition:width .4s ease; }
     .avance-barra.indeterminada .avance-relleno { width:35% !important; animation:avanceVa 1.4s ease-in-out infinite; }
-    .avance-detalle { display:flex; align-items:center; gap:6px; min-height:16px; font-size:12px; color:#4338ca; }
-    .avance-punto { width:7px; height:7px; border-radius:50%; background:#4f46e5; animation:avanceLate 1.4s ease-in-out infinite; }
+    .avance-detalle { display:flex; align-items:center; gap:6px; min-height:16px; font-size:12px; color:var(--fac-lila); }
+    .avance-punto { width:7px; height:7px; border-radius:50%; background:var(--fac-lila); animation:avanceLate 1.4s ease-in-out infinite; }
     .avance-etapas { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-    .avance-etapa { font-size:11px; padding:2px 8px; border-radius:6px; background:#fff; color:#6b7280; border:0.5px solid #e5e7eb; }
-    .avance-etapa.actual { color:#3730a3; border-color:#c7d2fe; background:#e0e7ff; }
-    .avance-etapa.hecha { color:#166534; border-color:#bbf7d0; background:#dcfce7; }
+    .avance-etapa { font-size:11px; padding:2px 8px; border-radius:6px; background:var(--balances-color-superficie); color:var(--balances-color-texto-secundario); border:0.5px solid var(--balances-color-borde); }
+    .avance-etapa.actual { color:var(--fac-lila); border-color:var(--fac-borde-lila); background:var(--fac-lila-fondo); }
+    .avance-etapa.hecha { color:var(--balances-color-exito); border-color:var(--fac-borde-exito); background:var(--balances-color-exito-fondo); }
     @keyframes avanceGira { to { transform:rotate(360deg); } }
     @keyframes avanceLate { 0%,100% { opacity:1; } 50% { opacity:.3; } }
     @keyframes avanceVa { 0% { transform:translateX(-100%); } 100% { transform:translateX(300%); } }
@@ -306,32 +341,32 @@
   <div id="resetPanel" style="display:none; margin-bottom:1rem; text-align:right;">
     <button class="btn-reset" onclick="resetProceso()"><i class="ti ti-refresh" style="font-size:12px;"></i> Liberar proceso</button>
   </div>
-  <div class="card" id="cardFallidos" style="display:none; border-color:#f5b8b5;">
-    <div class="card-header" style="color:#c5221f;"><i class="ti ti-alert-circle"></i> Facturas con error</div>
+  <div class="card" id="cardFallidos" style="display:none; border-color:var(--fac-borde-error);">
+    <div class="card-header" style="color:var(--balances-color-error);"><i class="ti ti-alert-circle"></i> Facturas con error</div>
     <div id="listFallidos"></div>
     <div class="btn-row" style="margin-top:1rem;">
-      <button class="btn-primary" style="background:#c5221f;" onclick="reintentar()"><i class="ti ti-refresh"></i> Reintentar fallidas</button>
+      <button class="btn-primary" style="background:var(--balances-color-error);" onclick="reintentar()"><i class="ti ti-refresh"></i> Reintentar fallidas</button>
     </div>
   </div>
 
-  <div class="card" id="cardManual" style="display:none; border-color:#fcd34d; background:#fffdf5;">
-    <div class="card-header" style="color:#92400e;"><i class="ti ti-hand-click"></i> Facturas que requieren carga manual</div>
+  <div class="card" id="cardManual" style="display:none; border-color:var(--fac-borde-alerta); background:var(--balances-color-alerta-fondo);">
+    <div class="card-header" style="color:var(--balances-color-alerta);"><i class="ti ti-hand-click"></i> Facturas que requieren carga manual</div>
     <div id="listManual"></div>
   </div>
-  <div class="card" id="cardOtroCliente" style="display:none; border-color:#c7d2fe; background:#fbfcff;">
-    <div class="card-header" style="color:#3730a3;"><i class="ti ti-user-exclamation"></i> Facturas omitidas por posible otro cliente</div>
+  <div class="card" id="cardOtroCliente" style="display:none; border-color:var(--fac-borde-lila); background:var(--fac-lila-fondo);">
+    <div class="card-header" style="color:var(--fac-lila);"><i class="ti ti-user-exclamation"></i> Facturas omitidas por posible otro cliente</div>
     <div id="listOtroCliente"></div>
   </div>
-  <div class="card" id="cardDiscrepancias" style="display:none; border-color:#c7d2fe; background:#fbfcff;">
-    <div class="card-header" style="color:#3730a3;"><i class="ti ti-git-compare"></i> Discrepancias con PROVEEDORES</div>
+  <div class="card" id="cardDiscrepancias" style="display:none; border-color:var(--fac-borde-lila); background:var(--fac-lila-fondo);">
+    <div class="card-header" style="color:var(--fac-lila);"><i class="ti ti-git-compare"></i> Discrepancias con PROVEEDORES</div>
     <div id="listDiscrepancias"></div>
   </div>
-  <div class="card" id="cardBajaConfianza" style="display:none; border-color:#fcd34d; background:#fffdf5;">
-    <div class="card-header" style="color:#92400e;"><i class="ti ti-zoom-question"></i> Facturas con baja confianza de lectura</div>
+  <div class="card" id="cardBajaConfianza" style="display:none; border-color:var(--fac-borde-alerta); background:var(--balances-color-alerta-fondo);">
+    <div class="card-header" style="color:var(--balances-color-alerta);"><i class="ti ti-zoom-question"></i> Facturas con baja confianza de lectura</div>
     <div id="listBajaConfianza" style="max-height:220px; overflow-y:auto;"></div>
   </div>
   <div class="card" id="cardConciliacion" style="display:none;">
-    <div class="card-header"><i class="ti ti-report-analytics" style="color:#1a73e8;"></i> Conciliación de comprobantes</div>
+    <div class="card-header"><i class="ti ti-report-analytics" style="color:var(--balances-color-primario);"></i> Conciliación de comprobantes</div>
     <div id="concilContent"></div>
   </div>
   <div id="estadoProceso" class="alert" style="display:none;"></div>
@@ -636,7 +671,7 @@ function renderPanelRubros() {
     chip.addEventListener('click', abrirVentanaRubros);
     document.body.appendChild(chip);
   }
-  chip.innerHTML = `<i class="ti ti-alert-triangle" style="color:#b36b00;"></i> ${sinElegir.length} sin rubro`;
+  chip.innerHTML = `<i class="ti ti-alert-triangle" style="color:var(--balances-color-alerta);"></i> ${sinElegir.length} sin rubro`;
   if (sinElegir.some(k => !_rubroAvisadas.has(k)) && !document.getElementById('modalRubrosFondo')) abrirVentanaRubros();
 }
 function abrirVentanaRubros() {
@@ -666,13 +701,13 @@ function abrirVentanaRubros() {
     const desc = [x.descripcion, x.sin_linea ? 'carga manual' : ''].filter(Boolean).map(v => escapeHtml(String(v))).join(' · ');
     fondo.innerHTML = `<div class="card" style="max-width:460px;width:100%;padding:0;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.3);">
       <div style="padding:1.25rem 1.25rem .25rem;display:flex;justify-content:space-between;align-items:baseline;">
-        <b style="font-size:14px;">Factura sin rubro</b>${lista.length > 1 ? `<span style="font-size:12px;color:#777;">${i + 1} de ${lista.length}</span>` : ''}
+        <b style="font-size:14px;">Factura sin rubro</b>${lista.length > 1 ? `<span style="font-size:12px;color:var(--balances-color-texto-secundario);">${i + 1} de ${lista.length}</span>` : ''}
       </div>
       <div style="padding:.75rem 1.25rem 0;">
         <div style="font-size:15px;font-weight:600;">${escapeHtml(x.proveedor || '')}</div>
         <div style="font-size:14px;margin:2px 0 8px;">$ ${escapeHtml(x.total || '')}</div>
-        ${desc ? `<div style="font-size:12px;color:#777;margin-bottom:14px;">${desc}</div>` : ''}
-        <select id="selRubroVentana" style="width:100%;padding:8px 10px;border:1px solid #d8d8d0;border-radius:8px;background:#fff;font-size:14px;"><option value="">Elegir rubro</option>${opciones}</select>
+        ${desc ? `<div style="font-size:12px;color:var(--balances-color-texto-secundario);margin-bottom:14px;">${desc}</div>` : ''}
+        <select id="selRubroVentana" style="width:100%;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;background:var(--balances-color-superficie);font-size:14px;"><option value="">Elegir rubro</option>${opciones}</select>
       </div>
       <div style="padding:1.25rem;display:flex;gap:8px;">
         <button id="btnRubrosDespues" class="btn-secondary" style="flex:1;">Después</button>
@@ -1160,7 +1195,7 @@ function mostrarAlertaPopup(msg) {
   modal.style.cssText = 'max-width:420px;width:100%;padding:0;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.3);';
   modal.innerHTML = `
     <div style="padding:1.25rem 1.25rem .5rem;font-size:14px;line-height:1.5;display:flex;gap:10px;align-items:flex-start;">
-      <i class="ti ti-alert-circle" style="color:#c5221f;font-size:20px;flex-shrink:0;margin-top:1px;"></i>
+      <i class="ti ti-alert-circle" style="color:var(--balances-color-error);font-size:20px;flex-shrink:0;margin-top:1px;"></i>
       <span>${msg}</span>
     </div>
     <div style="padding:1rem 1.25rem;display:flex;justify-content:flex-end;">
@@ -1203,16 +1238,16 @@ function mostrarAlertaPopupMultiple(items) {
   function render() {
     const it = items[idx] || {};
     const contador = items.length > 1
-      ? `<div style="font-size:12px;color:#888;margin-bottom:4px;">${idx + 1} de ${items.length}</div>`
+      ? `<div style="font-size:12px;color:var(--balances-color-texto-secundario);margin-bottom:4px;">${idx + 1} de ${items.length}</div>`
       : '';
     const esUltimo = idx === items.length - 1;
     modal.innerHTML = `
       <div style="padding:1.25rem 1.25rem .5rem;font-size:14px;line-height:1.5;display:flex;gap:10px;align-items:flex-start;">
-        <i class="ti ti-alert-circle" style="color:#c5221f;font-size:20px;flex-shrink:0;margin-top:1px;"></i>
+        <i class="ti ti-alert-circle" style="color:var(--balances-color-error);font-size:20px;flex-shrink:0;margin-top:1px;"></i>
         <div style="min-width:0;">
           ${contador}
           <div style="font-weight:600;word-break:break-word;">${escapeHtml(it.nombre || '')}</div>
-          <div style="color:#555;margin-top:2px;">${escapeHtml(it.motivo || '')}</div>
+          <div style="color:var(--balances-color-texto-secundario);margin-top:2px;">${escapeHtml(it.motivo || '')}</div>
         </div>
       </div>
       <div style="padding:1rem 1.25rem;display:flex;gap:8px;justify-content:flex-end;">
@@ -1457,7 +1492,7 @@ function abrirEditarCliente(id) {
   if (!c) return;
   _ventanaMaestro(c.nombre, c.cuit,
     `<label class="field-label" for="txtActividad" style="margin-top:14px;display:block;">Actividad</label>
-     <textarea id="txtActividad" rows="3" maxlength="500" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d8d8d0;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;">${escapeHtml(c.actividad || '')}</textarea>
+     <textarea id="txtActividad" rows="3" maxlength="500" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;">${escapeHtml(c.actividad || '')}</textarea>
      <div id="cuentaActividad" class="mae-gris" style="text-align:right;"></div>`,
     {
       datos: () => ({ tipo: 'cliente', id: c.id, actividad: document.getElementById('txtActividad').value }),
@@ -1488,7 +1523,7 @@ function abrirEditarProveedor(id) {
   const opciones = RUBROS_OPCIONES.map(([c, t]) => `<option value="${c}">${c} — ${escapeHtml(t)}</option>`).join('');
   _ventanaMaestro(p.denominacion, p.cuit,
     `<label class="field-label" for="selRubroMaestro" style="margin-top:14px;display:block;">Rubro</label>
-     <select id="selRubroMaestro" style="width:100%;padding:8px 10px;border:1px solid #d8d8d0;border-radius:8px;background:#fff;font-size:14px;"><option value="">Sin rubro</option>${opciones}</select>
+     <select id="selRubroMaestro" style="width:100%;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;background:var(--balances-color-superficie);font-size:14px;"><option value="">Sin rubro</option>${opciones}</select>
      <label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14px;cursor:pointer;"><input type="checkbox" id="chkRubroSiempre" style="width:16px;height:16px;"> Usar siempre este rubro</label>`,
     {
       datos: () => {
@@ -2989,7 +3024,7 @@ function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEn
     html += buildConcilSection('circle-check', 'Conciliadas — clave y total OK', (verif.conciliadas || []).map(x => ({ clave:x.clave, total:x.total })), 'ok');
     html += buildRevisarSection(verif.total_a_revisar || []);
     const _faltaCount = (verif.falta_procesar || []).length;
-    const _faltaLabel = 'Falta procesar — en ARCA, no en el PRN' + (_faltaCount > 0 ? ' <span style="font-size:11px;font-weight:400;color:#666;">(PDFs no subidos en esta corrida o con error)</span>' : '');
+    const _faltaLabel = 'Falta procesar — en ARCA, no en el PRN' + (_faltaCount > 0 ? ' <span style="font-size:11px;font-weight:400;color:var(--balances-color-texto-secundario);">(PDFs no subidos en esta corrida o con error)</span>' : '');
     html += buildConcilSection('circle-x', _faltaLabel, (verif.falta_procesar || []).map(x => ({ clave:x.clave, denominacion:x.denominacion, total:x.total_registro })), 'err');
     if (_mostrarFuera) {
       if (_conExcel) {
@@ -2997,9 +3032,9 @@ function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEn
         const _txtAviso = _srvVacio
           ? 'El servidor no encontró el registro de ARCA de este cliente y período, así que este PRN salió <b>sin validarse contra ARCA</b>. Volvé a cargar el Excel y procesá de nuevo antes de importar.'
           : 'Con el Excel de ARCA cargado esto no debería pasar: estas facturas entraron al PRN sin figurar en el registro. Revisalas antes de importar el PRN.';
-        html += `<div class="concil-aviso" style="margin:8px 0;padding:10px 12px;border:1px solid #f0b4ae;background:#fdecea;color:#8a1c14;border-radius:8px;font-size:13px;">⚠ ${_txtAviso}</div>`;
+        html += `<div class="concil-aviso" style="margin:8px 0;padding:10px 12px;border:1px solid var(--fac-borde-error);background:var(--balances-color-error-fondo);color:var(--balances-color-error);border-radius:8px;font-size:13px;">⚠ ${_txtAviso}</div>`;
       }
-      html += buildConcilSection('arrow-up-right', 'En el PRN, pero no figuran en ARCA' + (_conExcel ? '' : ' <span style="font-size:11px;font-weight:400;color:#666;">(' + ((Number.isFinite(_enRegSrv) && _enRegSrv === 0) ? 'no hay registro de ARCA para este cliente y período: no se pudo validar' : 'no se cargó el Excel en esta sesión: se comparó contra el registro guardado antes') + ')</span>'), _fueraLista.map(x => ({ clave:x.clave, denominacion:x.denominacion, total:x.total_extraido })), 'warn');
+      html += buildConcilSection('arrow-up-right', 'En el PRN, pero no figuran en ARCA' + (_conExcel ? '' : ' <span style="font-size:11px;font-weight:400;color:var(--balances-color-texto-secundario);">(' + ((Number.isFinite(_enRegSrv) && _enRegSrv === 0) ? 'no hay registro de ARCA para este cliente y período: no se pudo validar' : 'no se cargó el Excel en esta sesión: se comparó contra el registro guardado antes') + ')</span>'), _fueraLista.map(x => ({ clave:x.clave, denominacion:x.denominacion, total:x.total_extraido })), 'warn');
     }
   } else if (concil) {
     html += buildConcilSection('circle-check', 'Procesadas y en registro', concil.procesadas_registradas || [], 'ok');
@@ -3020,13 +3055,13 @@ function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEn
 
 function buildConcilSection(icon, title, items, style) {
   const rows = items.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.clave||'')}</span><span class="concil-denom">${escapeHtml(it.denominacion||it.denominacion_emisor||'')}</span><span class="concil-total">${escapeHtml(it.total||'')}</span></div>`).join('');
-  const extra = items.length > 150 ? `<div style="text-align:center;padding:8px;font-size:11px;color:#999;">…y ${items.length-150} más</div>` : '';
+  const extra = items.length > 150 ? `<div style="text-align:center;padding:8px;font-size:11px;color:var(--tabla-texto-3);">…y ${items.length-150} más</div>` : '';
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-${icon} concil-icon ci-${style}"></i><span class="concil-title">${title}</span><span class="concil-badge cb-${style}">${items.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${items.length ? rows+extra : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
 function buildRevisarSection(items) {
-  const rows = items.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.clave||'')}</span><span class="concil-denom">${escapeHtml(it.denominacion||'')}</span><span class="concil-total" style="color:#e37400;">reg ${escapeHtml(it.total_registro||'—')} · prn ${escapeHtml(it.total_extraido||'—')}</span></div>`).join('');
-  const extra = items.length > 150 ? `<div style="text-align:center;padding:8px;font-size:11px;color:#999;">…y ${items.length-150} más</div>` : '';
+  const rows = items.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.clave||'')}</span><span class="concil-denom">${escapeHtml(it.denominacion||'')}</span><span class="concil-total" style="color:var(--balances-color-alerta);">reg ${escapeHtml(it.total_registro||'—')} · prn ${escapeHtml(it.total_extraido||'—')}</span></div>`).join('');
+  const extra = items.length > 150 ? `<div style="text-align:center;padding:8px;font-size:11px;color:var(--tabla-texto-3);">…y ${items.length-150} más</div>` : '';
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-alert-octagon concil-icon ci-warn"></i><span class="concil-title">Total a revisar — clave OK, importe difiere</span><span class="concil-badge cb-warn">${items.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${items.length ? rows+extra : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
@@ -3159,7 +3194,7 @@ function renderListaDetalle(containerId, items, badgeClass, badgeText, noteClass
     const acc = it.accion_requerida || '';
     const nota = acc || mot || defaultNote || '';
     return `<div class="history-item" style="align-items:flex-start;">
-      <i class="ti ti-file-type-pdf" style="font-size:15px;color:#c5221f;flex-shrink:0;margin-top:2px;"></i>
+      <i class="ti ti-file-type-pdf" style="font-size:15px;color:var(--balances-color-error);flex-shrink:0;margin-top:2px;"></i>
       <span class="history-name" style="white-space:normal;line-height:1.35;">${escapeHtml(nom)}${nota ? `<div class="${noteClass}">${escapeHtml(nota)}</div>` : ''}</span>
       ${_urlDrive ? ` <a href="${escapeHtml(_urlDrive)}" target="_blank" rel="noopener" style="font-size:12px;">Ver en Drive</a>` : ''}
       <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
@@ -3199,7 +3234,7 @@ function mostrarDiscrepancias(items) {
     const tipoLbl = labels[it.tipo] || it.tipo || '';
     const forzado = it.tipo === 'rubro_forzado';
     return `<div class="history-item" style="align-items:flex-start;">
-      <i class="ti ti-alert-triangle" style="font-size:15px;color:#3730a3;flex-shrink:0;margin-top:2px;"></i>
+      <i class="ti ti-alert-triangle" style="font-size:15px;color:var(--fac-lila);flex-shrink:0;margin-top:2px;"></i>
       <span class="history-name" style="white-space:normal;line-height:1.35;">
         ${escapeHtml(it.pdf || '')} — CUIT ${escapeHtml(it.cuit || '')}
         <div class="other-note">${tipoLbl}: PROVEEDORES dice <strong>${escapeHtml(it.proveedores || '')}</strong>, Gemini leyó <strong>${escapeHtml(it.gemini || '')}</strong>${forzado ? ' (se usó PROVEEDORES, forzado)' : ' (se usó lo que dijo Gemini)'}</div>
@@ -3207,7 +3242,7 @@ function mostrarDiscrepancias(items) {
     </div>`;
   }).join('');
   document.getElementById('listDiscrepancias').innerHTML =
-    `<div style="cursor:pointer;font-size:13px;font-weight:600;color:#3730a3;" onclick="toggleDiscrepanciasLista()">`
+    `<div style="cursor:pointer;font-size:13px;font-weight:600;color:var(--fac-lila);" onclick="toggleDiscrepanciasLista()">`
     + `${items.length} discrepancia${items.length !== 1 ? 's' : ''} — tocá para ver/ocultar <i class="ti ti-chevron-down" id="discrepanciasChevron" style="font-size:12px;"></i></div>`
     + `<div id="discrepanciasLista" style="display:none; margin-top:6px; max-height:280px; overflow-y:auto;">${filas}</div>`;
 }
@@ -3228,7 +3263,7 @@ function mostrarBajaConfianza(items) {
   card.style.display = 'block';
   document.getElementById('listBajaConfianza').innerHTML = items.map(it => {
     return `<div class="history-item" style="align-items:flex-start;">
-      <i class="ti ti-zoom-question" style="font-size:15px;color:#92400e;flex-shrink:0;margin-top:2px;"></i>
+      <i class="ti ti-zoom-question" style="font-size:15px;color:var(--balances-color-alerta);flex-shrink:0;margin-top:2px;"></i>
       <span class="history-name" style="white-space:normal;line-height:1.35;">
         ${escapeHtml(it.pdf || '')}
         <div class="other-note">${escapeHtml(it.motivo || 'Sin motivo especificado.')}</div>
@@ -3268,9 +3303,9 @@ function mostrarAvisoSubida(texto) {
 function buildFileListHTML() {
   return files.map((f,i) => `
     <div class="file-item">
-      <i class="ti ti-file-type-pdf" style="font-size:16px;color:#c5221f;flex-shrink:0;"></i>
+      <i class="ti ti-file-type-pdf" style="font-size:16px;color:var(--balances-color-error);flex-shrink:0;"></i>
       ${(f.status === 'error' && f.error)
-        ? `<div style="flex:1;min-width:0;"><span class="file-name" style="display:block;">${escapeHtml(f.name)}</span><span style="display:block;font-size:12px;color:#a50e0e;line-height:1.4;">${escapeHtml(f.error)}</span></div>`
+        ? `<div style="flex:1;min-width:0;"><span class="file-name" style="display:block;">${escapeHtml(f.name)}</span><span style="display:block;font-size:12px;color:var(--balances-color-error);line-height:1.4;">${escapeHtml(f.error)}</span></div>`
         : `<span class="file-name">${escapeHtml(f.name)}</span>`}
       <span class="file-size">${(f.size/1024).toFixed(0)} KB</span>
       ${f._yaProcesadaAviso ? `<span class="badge b-ya_procesada" title="Ya parece estar procesada antes -- el sistema te va a preguntar al procesar">ya procesada</span>` : ''}
@@ -3307,7 +3342,7 @@ function renderHistory() {
   }
   el.innerHTML = historialSubidas.map(h => `
     <div class="history-item">
-      <i class="ti ti-file-type-pdf" style="font-size:15px;color:#c5221f;flex-shrink:0;"></i>
+      <i class="ti ti-file-type-pdf" style="font-size:15px;color:var(--balances-color-error);flex-shrink:0;"></i>
       <span class="history-name">${escapeHtml(h.name)}</span>
       <span class="history-time">${h.time}</span>
       <span class="badge ${h.ok?'b-done':'b-error'}">${h.ok?'subido':'error'}</span>
@@ -3955,13 +3990,13 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
       <span class="concil-total">mismo archivo</span>
     </div>`).join('');
   const bloqueYa = nYa > 0 ? `
-      <div style="font-size:12px;font-weight:600;color:#333;margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Fecha</span></div>
+      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Fecha</span></div>
       ${filasYa}` : '';
   const bloqueDup = nDup > 0 ? `
-      <div style="font-size:12px;font-weight:600;color:#333;margin:10px 0 2px;">Subidas dos veces (${nDup}) · se descartan solas</div>
+      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:10px 0 2px;">Subidas dos veces (${nDup}) · se descartan solas</div>
       ${filasDup}` : '';
   const filaResto = resto > 0
-    ? `<div style="padding:8px 14px;font-size:12px;color:#888;">y ${resto} más</div>`
+    ? `<div style="padding:8px 14px;font-size:12px;color:var(--balances-color-texto-secundario);">y ${resto} más</div>`
     : '';
 
   const fondo = document.createElement('div');
@@ -3975,9 +4010,9 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
   modal.innerHTML = `
     <div style="padding:1.25rem 1.25rem .5rem;font-size:14px;line-height:1.5;">
       <div style="font-weight:600;margin-bottom:2px;">${escapeHtml(titulo)}</div>
-      ${intro ? `<div style="color:#555;">${escapeHtml(intro)}</div>` : ''}
+      ${intro ? `<div style="color:var(--balances-color-texto-secundario);">${escapeHtml(intro)}</div>` : ''}
     </div>
-    <div style="padding:.5rem 1.25rem;overflow-y:auto;flex:1;border-top:0.5px solid #f0f0ea;border-bottom:0.5px solid #f0f0ea;">
+    <div style="padding:.5rem 1.25rem;overflow-y:auto;flex:1;border-top:0.5px solid var(--tabla-linea-suave);border-bottom:0.5px solid var(--tabla-linea-suave);">
       ${bloqueYa}${bloqueDup}${filaResto}
     </div>
     <div style="padding:1rem 1.25rem;display:flex;gap:8px;">

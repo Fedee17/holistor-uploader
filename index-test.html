@@ -233,7 +233,7 @@
 <div class="container">
  <div class="container">
   <div id="vistaFacturas">
-  <div id="alert" class="alert" role="status" aria-live="polite"></div>
+  <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1"></div>
   <div class="card" id="cardSubir">
     <div class="card-header"><i class="ti ti-file-invoice"></i> Subir facturas</div>
     <div class="form-row">
@@ -1144,6 +1144,7 @@ let _corridaVencida = false;
 let _corridaLiberada = false;
 // true cuando la última orden de procesar volvió con 401/403 (también con una clave vieja que ya se reemplazó).
 let _ordenRechazadaClave = false;
+let _ordenEnVuelo = false;   // la orden de procesar salió y todavía no volvió
 // 17/11/2026 (bajas): true cuando el escaneo terminó sin PDF de este cliente/período en la carpeta de entrada.
 let _corridaSinFacturas = false;
 function _corridaTerminada(ok) {
@@ -1339,6 +1340,7 @@ function _scrollSuave() { return _movimientoReducido() ? 'auto' : 'smooth'; }   
 // ──────────────────────────────────────────────────────────────────────────────
 function showAlert(msg, type, sinPopup) {
   const el = document.getElementById('alert');
+  delete el.dataset.resetFallido;
   const icons = { success:'circle-check', error:'alert-circle', info:'info-circle', warn:'alert-triangle' };
   // ag6-05: el cartel se anuncia; un error que además abre su ventana no se anuncia dos veces.
   el.setAttribute('aria-live', (type === 'error' && !sinPopup) ? 'off' : 'polite');
@@ -1961,16 +1963,22 @@ async function resetProceso() {
       if (typeof _resolverCorridaActual === 'function') {
         _corridaLiberada = true;          // quien esperaba la corrida muestra el aviso
         _corridaTerminada(false);
+      } else if (uploading || window.__holistorBucleTandas || _procesandoDrive || pollingInterval || _ordenEnVuelo) {
+        showAlert('Proceso liberado.', 'info');   // hay algo en marcha en esta página: sin botón ni instrucciones
       } else {
         mostrarBotonProcesarDrive(true);
         showAlert('Proceso liberado. Si quedaron PDF subidos sin procesar, tocá <b>"Procesar lo que ya está en Drive"</b>; si no, ya podés usar "Subir y procesar".', 'info');
       }
       actualizarModoProceso();
+      // Si el foco quedó en "Liberar proceso" (ahora oculto), va al cartel.
+      { const a = document.activeElement; if (!a || a === document.body || a.offsetParent === null) { const al = document.getElementById('alert'); if (al && al.style.display !== 'none') al.focus({ preventScroll: true }); } }
     } else {
       showAlert(escapeHtml(data.mensaje || 'No se pudo liberar el proceso. No se cambió nada: probá de nuevo.'), 'error');
+      document.getElementById('alert').dataset.resetFallido = '1';   // se saca si después la corrida termina bien
     }
   } catch(e) {
     showAlert('No se pudo conectar con el servidor. Probá de nuevo.', 'error');
+    document.getElementById('alert').dataset.resetFallido = '1';
   }
 }
 
@@ -2784,12 +2792,13 @@ function actualizarModoProceso() {
   // Foco (revisión 2): al ocultarse el bloque, al avance; al volver, al resultado o a "Subir y procesar".
   // No se mueve si hay una ventana abierta o si el foco ya está en otro lugar útil.
   const a = document.activeElement;
-  const focoPerdido = !a || a === document.body || !a.isConnected || (card && card.contains(a) && ocultar);
+  const focoPerdido = !a || a === document.body || !a.isConnected || a.offsetParent === null || (card && card.contains(a) && ocultar);
   if (_ventanas.length || document.documentElement.classList.contains('sesion-bloqueada')) return;
   if (entra && focoPerdido) { const tb = document.getElementById('timerBox'); tb.focus({ preventScroll: true }); }
   else if (sale && (focoPerdido || a.id === 'timerBox')) {
     const ep = document.getElementById('estadoProceso');
-    const destino = (ep && ep.style.display !== 'none') ? ep : document.getElementById('btnSubir');
+    const al = document.getElementById('alert');
+    const destino = (ep && ep.style.display !== 'none') ? ep : ((al && al.style.display !== 'none') ? al : document.getElementById('btnSubir'));
     if (destino && destino.offsetParent !== null) destino.focus({ preventScroll: true });
     else document.getElementById('selCliente').focus({ preventScroll: true });
   }
@@ -2830,6 +2839,7 @@ function detenerCountdown() {
 
 function iniciarPolling() {
   stopPolling();
+  mostrarBotonProcesarDrive(false);   // revisión 3: hay una corrida en marcha
   _resultadoYaMostrado = false;
   mostrarEstadoProceso('procesando');
     if (escaneoEnCurso) {
@@ -3138,6 +3148,9 @@ function iniciarPolling() {
         }
         files = files.filter(f => !['done','en_cola','al_prn'].includes(f.status));
         renderQueue();
+        // Revisión 3: terminó bien: sin el botón de Drive y sin el error viejo de un "Liberar" que no se confirmó.
+        mostrarBotonProcesarDrive(false);
+        { const al = document.getElementById('alert'); if (al.dataset.resetFallido) { al.style.display = 'none'; delete al.dataset.resetFallido; } }
         irAlResultado();   // ag1-04
         _corridaTerminada();
       } else if (data.archivos_estado || data.progreso) {
@@ -4176,7 +4189,7 @@ async function _startUploadTandas() {
       detenerCountdown();
       mostrarBotonProcesarDrive(true);
       showAlert(`Se liberó el proceso. Los PDF ya subidos quedaron en Drive: tocá <b>"Procesar lo que ya está en Drive"</b> (no los vuelvas a subir).` +
-        (restantesL > 0 ? ` Quedan ${restantesL} ${pluralizar(restantesL, 'tanda', 'tandas')} sin subir: después, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'info');
+        (restantesL > 0 ? ` ${quedanTandas(restantesL)} sin subir: después, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'info');
       return;
     }
     if (corridaOk === false) {
@@ -4191,8 +4204,8 @@ async function _startUploadTandas() {
         const restantesC = tandas.length - (t + 1);
         { const _rp = document.getElementById('resetPanel'); if (_rp) _rp.style.display = 'none'; }
         mostrarBotonProcesarDrive(true);
-        showAlert(`No se pudo dar la orden de procesar porque hubo que volver a ingresar la clave. Los PDF ya subidos quedaron en Drive: cuando entres, tocá <b>"Procesar lo que ya está en Drive"</b> (no los vuelvas a subir).` +
-          (restantesC > 0 ? ` Quedan ${restantesC} ${pluralizar(restantesC, 'tanda', 'tandas')} sin subir: cuando termine, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'error', true);
+        showAlert(`No se pudo dar la orden de procesar porque hubo que volver a ingresar la clave. Los PDF ya subidos quedaron en Drive: ${_esperandoClave ? 'cuando entres, tocá' : 'tocá'} <b>"Procesar lo que ya está en Drive"</b> (no los vuelvas a subir).` +
+          (restantesC > 0 ? ` ${quedanTandas(restantesC)} sin subir: cuando termine, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'error', true);
         return;
       }
       if (_ultimoRechazoProceso && _ultimoRechazoProceso.yaActivo) {
@@ -4209,7 +4222,7 @@ async function _startUploadTandas() {
         detenerCountdown();
         const restantesO = tandas.length - (t + 1);
         showAlert(`${escapeHtml(msjServidor)}<br><br>Los PDF que subiste quedaron en Drive: <b>no los vuelvas a subir</b> y <b>no uses "Liberar proceso"</b> (cortaría la corrida de la otra persona). Cuando esa corrida termine, tocá <b>"Procesar lo que ya está en Drive"</b>: lo que ya esté hecho se reconoce como repetido y lo nuevo se procesa.` +
-          (restantesO > 0 ? ` Quedan ${restantesO} ${pluralizar(restantesO, 'tanda', 'tandas')} sin subir: después, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'error');
+          (restantesO > 0 ? ` ${quedanTandas(restantesO)} sin subir: después, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'error');
         return;
       }
       // 13/11/2026 (A-5): la página dejó de esperar esta tanda por tiempo. No es que la orden no
@@ -4219,7 +4232,7 @@ async function _startUploadTandas() {
         const restantesV = tandas.length - (t + 1);
         logProceso(`Tanda ${t + 1} de ${tandas.length}: se dejó de esperar por tiempo. Se corta acá${restantesV > 0 ? ` (quedan ${restantesV} ${pluralizar(restantesV, 'tanda', 'tandas')} sin subir)` : ''}.`);
         mostrarBotonProcesarDrive(true);   // ag1-03
-        if (restantesV > 0) showAlert(`La tanda ${t + 1} tardó más de lo esperado y la página dejó de esperarla; el servidor puede seguir procesándola. Por eso no se subieron las ${restantesV} ${pluralizar(restantesV, 'tanda', 'tandas')} siguientes. Los PDF ya subidos quedaron en Drive: <b>no los vuelvas a subir</b>. Esperá unos minutos y tocá <b>"Procesar lo que ya está en Drive"</b>: lo que ya esté hecho se reconoce como repetido y lo nuevo se procesa.`, 'warn');
+        if (restantesV > 0) showAlert(`La tanda ${t + 1} tardó más de lo esperado y la página dejó de esperarla; el servidor puede seguir procesándola. Por eso no se ${restantesV === 1 ? 'subió la tanda siguiente' : `subieron las ${restantesV} tandas siguientes`}. Los PDF ya subidos quedaron en Drive: <b>no los vuelvas a subir</b>. Esperá unos minutos y tocá <b>"Procesar lo que ya está en Drive"</b>: lo que ya esté hecho se reconoce como repetido y lo nuevo se procesa.`, 'warn');
         return;
       }
       // 17/11/2026 (bajas): el escaneo no encontró PDF de este cliente/período (la orden sí salió). Se corta
@@ -4229,7 +4242,7 @@ async function _startUploadTandas() {
         const restantesS = tandas.length - (t + 1);
         logProceso(`Tanda ${t + 1} de ${tandas.length}: el escaneo no encontró PDF para procesar. Se corta acá${restantesS > 0 ? ` (quedan ${restantesS} ${pluralizar(restantesS, 'tanda', 'tandas')} sin subir)` : ''}.`);
         mostrarBotonProcesarDrive(true);   // ag1-03
-        if (restantesS > 0) showAlert(`En la tanda ${t + 1} el servidor no encontró los PDF subidos (Drive puede tardar en mostrarlos). No se subieron las ${restantesS} ${pluralizar(restantesS, 'tanda', 'tandas')} siguientes. Esperá un minuto y tocá <b>"Procesar lo que ya está en Drive"</b>: lo ya hecho se reconoce como repetido.`, 'warn');
+        if (restantesS > 0) showAlert(`En la tanda ${t + 1} el servidor no encontró los PDF subidos (Drive puede tardar en mostrarlos). No se ${restantesS === 1 ? 'subió la tanda siguiente' : `subieron las ${restantesS} tandas siguientes`}. Esperá un minuto y tocá <b>"Procesar lo que ya está en Drive"</b>: lo ya hecho se reconoce como repetido.`, 'warn');
         return;
       }
       // FIX 18/09/2026: la orden de procesar no salió. Los PDF de esta tanda ya
@@ -4281,6 +4294,9 @@ function finalizarPantallaEscaneo(mensaje) {
   }
   setUploadControlsDisabled(false);
 }
+
+// "Queda 1 tanda" / "Quedan N tandas"
+function quedanTandas(n) { return n === 1 ? 'Queda 1 tanda' : `Quedan ${n} tandas`; }
 
 // ag1-03: "Procesar lo que ya está en Drive" aparece solo cuando una tanda se cortó con los PDF ya subidos.
 function mostrarBotonProcesarDrive(mostrar) {
@@ -4451,6 +4467,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
   if (!asegurarToken()) { _corridaTerminada(false); return; }   // se ve la pantalla de ingreso
   escaneoEnCurso = soloEscanear === true;
   _ordenRechazadaClave = false;
+  _ordenEnVuelo = true;
 
   try {
     logProceso('Enviando orden a n8n: holistor-procesar.');
@@ -4474,6 +4491,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
         ...(forzar === true && Array.isArray(forzarPdfs) ? { forzar_pdfs: forzarPdfs } : {})
       })
     }, FETCH_TIMEOUT_MS);
+    _ordenEnVuelo = false;
     const data = await jsonSeguro(res);
 
     if (!res.ok || data.ok === false) {
@@ -4495,6 +4513,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
     }
     iniciarPolling();
   } catch (err) {
+    _ordenEnVuelo = false;
     // 16/12/2026 (revisión): con 401/403 el servidor rechazó la orden sin hacer nada: se abre el candado local
     // (si no, "Procesar lo que ya está en Drive" chocaría con "ya hay un procesamiento en curso").
     if (err && (err.status === 401 || err.status === 403)) {
@@ -4569,7 +4588,7 @@ async function procesarAhoraConEspera() {
     showAlert(`${escapeHtml(msj)}<br><br>Hay una corrida en curso para este cliente y período (de otra persona o la que se acaba de mandar). Esperá unos minutos a que termine y volvé a tocar <b>"Procesar lo que ya está en Drive"</b>. <b>No uses "Liberar proceso"</b> mientras esté corriendo: la cortaría.`, 'error', true);
   } else if (_claveRechazada || _ordenRechazadaClave) {
     mostrarBotonProcesarDrive(true);
-    showAlert('No se pudo dar la orden de procesar porque hubo que volver a ingresar la clave. Cuando entres, tocá de nuevo "Procesar lo que ya está en Drive".', 'error', true);
+    showAlert(`No se pudo dar la orden de procesar porque hubo que volver a ingresar la clave. ${_esperandoClave ? 'Cuando entres, tocá' : 'Tocá'} de nuevo "Procesar lo que ya está en Drive".`, 'error', true);
   } else if (_corridaSinFacturas) {
     _corridaSinFacturas = false;   // el aviso "no hay facturas para procesar" ya se mostró
   } else {

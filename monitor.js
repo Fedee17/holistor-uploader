@@ -330,9 +330,11 @@ function monitorActualizarBoton(clasificados = monitorClasificar()) {
 
 // El chip de un cliente dado de baja lleva a Clientes en otra pestaña (así no se pierden los archivos elegidos).
 // Al volver a esta pestaña, si hay alguno, se piden los datos otra vez para que el chip se actualice solo.
+let monitorRecargandoBajas = false; // traba: una sola recarga a la vez, aunque se cambie de pestaña varias veces seguidas
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || monitorOcupado || !monitorDatos) return;
+  if (document.visibilityState !== 'visible' || monitorOcupado || !monitorDatos || monitorRecargandoBajas) return;
   if (!monitorClasificar().some(c => c.baja)) return;
+  monitorRecargandoBajas = true;
   try {
     const { resp, data } = await monitorFetchConLimite(monitorUrl('datos'), { method: 'GET' }, MONITOR_LIMITE_DATOS_MS, true);
     if (resp.ok && data && Array.isArray(data.clientes) && Array.isArray(data.topes) && !monitorOcupado) {
@@ -341,6 +343,8 @@ document.addEventListener('visibilitychange', async () => {
     }
   } catch (err) {
     // Si falla, el chip queda como estaba: se actualiza al recargar.
+  } finally {
+    monitorRecargandoBajas = false;
   }
 });
 
@@ -965,7 +969,7 @@ function monitorDibujarAvisoPopup() {
   const avisos = monitorAvisos.filter(a => a.cuit === monitorAvisoPopupCuit);
   const e = monitorEscapar;
   monitorEl.avisoPopupLista.innerHTML = avisos.map((a, i) =>
-    `<li><span>${e(a.texto)}</span><button type="button" class="monitor-aviso-popup-quitar" data-indice="${i}" title="Cerrar aviso" aria-label="Cerrar este aviso"${monitorAvisoEnviando ? ' aria-disabled="true"' : ''}>✕</button></li>`).join('');
+    `<li><span>${e(a.texto)}</span><button type="button" class="monitor-aviso-popup-quitar" data-indice="${i}" title="Se cierra para todo el estudio" aria-label="Cerrar este aviso para todo el estudio"${monitorAvisoEnviando ? ' aria-disabled="true"' : ''}>Cerrar aviso</button></li>`).join('');
   return avisos.length;
 }
 

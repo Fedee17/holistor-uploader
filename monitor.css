@@ -947,16 +947,19 @@
   clear: both;
 }
 
+/* "Cerrar aviso" (para todo el estudio): botón chico con texto, distinto de la ✕ que cierra la ventana */
 .monitor-main .monitor-aviso-popup .monitor-aviso-popup-quitar {
   float: right;
-  margin-left: 0.4rem;
-  padding: 0 0.4rem;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  font-size: 0.8rem;
-  line-height: 1.6;
-  color: var(--balances-color-texto-secundario);
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 6px;
+  background: var(--balances-color-superficie);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--balances-color-alerta);
 }
 
 .monitor-main .monitor-aviso-popup .monitor-aviso-popup-quitar:hover:not(:disabled) {

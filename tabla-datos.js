@@ -28,7 +28,7 @@ const tablaEstado = {
 function tablaEscapar(texto) {
   const d = document.createElement('div');
   d.textContent = texto;
-  return d.innerHTML;
+  return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); // también va dentro de atributos value="…"
 }
 
 // ------------------------------------------------------------

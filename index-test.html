@@ -234,7 +234,7 @@
  <div class="container">
   <div id="vistaFacturas">
   <div id="alert" class="alert" role="status" aria-live="polite"></div>
-  <div class="card">
+  <div class="card" id="cardSubir">
     <div class="card-header"><i class="ti ti-file-invoice"></i> Subir facturas</div>
     <div class="form-row">
       <label class="field-label" for="selCliente">Cliente</label>
@@ -304,6 +304,7 @@
   <style>
     #timerBox.avance-box { background:var(--fac-lila-fondo); border:0.5px solid var(--fac-borde-lila); border-radius:8px; padding:10px 14px; margin-bottom:1rem; color:var(--fac-lila); font-size:14px; }
     .avance-fila { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .avance-contexto { font-size:13px; font-weight:600; color:var(--balances-color-texto); margin-bottom:8px; overflow-wrap:anywhere; }
     .avance-titulo { display:flex; align-items:center; gap:8px; font-weight:600; }
     .avance-cuenta { font-weight:400; font-variant-numeric:tabular-nums; }
     .avance-tanda { font-size:12px; background:var(--balances-color-superficie); border:0.5px solid var(--fac-borde-lila); border-radius:6px; padding:2px 8px; white-space:nowrap; }
@@ -323,6 +324,7 @@
     @media (prefers-reduced-motion: reduce) { .avance-rueda, .avance-punto, .avance-barra.indeterminada .avance-relleno { animation:none; } .avance-relleno { transition:none; } }
   </style>
   <div id="timerBox" class="avance-box" style="display:none;" role="status" aria-live="polite">
+    <div id="avanceContexto" class="avance-contexto" style="display:none;"></div>
     <div class="avance-fila">
       <span class="avance-titulo"><span class="avance-rueda"><i class="ti ti-loader-2"></i></span> <span id="avancePaso"></span> <span id="avanceCuenta" class="avance-cuenta"></span></span>
       <span id="avanceTanda" class="avance-tanda" style="display:none;"></span>
@@ -509,9 +511,20 @@ function pedirClaveDeNuevo(mensaje) {
   esperarNuevoIngreso();
   sesionMostrar(mensaje || 'La clave cambió o venció. Ingresala de nuevo.');
 }
+// Mientras se pide la clave, el bloque "Subir facturas" vuelve a verse (actualizarModoProceso); al entrar,
+// los pedidos que esperaban siguen solos (por ejemplo, el seguimiento de la corrida) y el foco vuelve a la ventana abierta.
+let _esperandoClave = false;
 function esperarNuevoIngreso() {
+  _esperandoClave = true;
+  actualizarModoProceso();
   window.sesionLista = new Promise(resolver => {
-    sesionAlEntrar = (clave) => { _claveRechazada = false; resolver(clave); };
+    sesionAlEntrar = (clave) => {
+      _claveRechazada = false;
+      _esperandoClave = false;
+      resolver(clave);
+      actualizarModoProceso();
+      const v = _ventanaArriba(); if (v) _focoEnVentana(v);
+    };
   });
 }
 // "Salir": sesion.js borra la clave y muestra el ingreso; acá los pedidos quedan esperando el reingreso.
@@ -519,7 +532,7 @@ function esperarNuevoIngreso() {
 document.addEventListener('click', ev => {
   if (!(ev.target.closest && ev.target.closest('.sesion-salir'))) return;
   const enCurso = uploading || !!pollingInterval || !!window.__holistorBucleTandas;
-  if (enCurso && !confirm('Hay una corrida en marcha. Si salís, la página deja de seguirla. ¿Salir igual?')) {
+  if (enCurso && !confirm('Hay una corrida en marcha. Si salís, el seguimiento queda en pausa hasta que vuelvas a entrar. ¿Salir igual?')) {
     ev.preventDefault(); ev.stopPropagation();
   }
 }, true);
@@ -532,7 +545,7 @@ function asegurarToken() {
   return false;
 }
 
-async function fetchConTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+async function fetchConTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS, _reintentoClave) {
   await window.sesionLista;   // ag2-02: si se está pidiendo la clave, el pedido espera el ingreso
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -542,6 +555,18 @@ async function fetchConTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) 
   try {
     const res = await fetch(url, { ...options, headers, signal: ctrl.signal });
     if (res.status === 401 || res.status === 403) {
+      // 16/12/2026 (revisión): el pedido salió con una clave que ya no es la vigente (otro pedido ya la hizo pedir,
+      // o ya se reingresó): no se borra la clave nueva; se repite una vez, esperando el ingreso si hace falta.
+      // El 401 quiere decir que el servidor no hizo nada, así que repetirlo es seguro. La orden de procesar no se
+      // repite sola (pasa por el candado local): se da por no salida y la página dice qué hacer.
+      if (!_reintentoClave && token !== obtenerToken()) {
+        if (!/\/holistor-procesar/.test(url)) {
+          clearTimeout(timer);
+          return fetchConTimeout(url, options, timeoutMs, true);
+        }
+        if (_esperandoClave) _claveRechazada = true;   // se vuelve a false al entrar
+        return res;
+      }
       // FIX 02/10/2026: _claveRechazada corta los reintentos (subida, tandas, sondeo) mientras la clave no sirve.
       // 16/12/2026 (ag2-01): en vez de un cartel con "Recargá la página", la pantalla de ingreso.
       _claveRechazada = true;
@@ -1189,27 +1214,54 @@ const ezCache = cacheElementos(['ezTitle', 'ezSub', 'ezAction']);
 // y al cerrar el foco vuelve a donde estaba. Con dos ventanas abiertas manda la de arriba.
 // Solo se sacan los "inert" que puso esta función (la pantalla de ingreso de sesion.js maneja los suyos).
 // ──────────────────────────────────────────────────────────────────────────────
-let _ventanas = [];                 // pila de ventanas abiertas: { fondo, volverFoco, alEscape }
+let _ventanas = [];                 // ventanas abiertas: { fondo, inicial, alEscape, orden }
 const _inertesVentana = new Set();  // elementos que se volvieron inertes por una ventana
+let _ordenVentanas = 0;
+let _focoAntesDeVentanas = null;    // dónde estaba el foco antes de abrir la primera ventana
+// 16/12/2026 (revisión): "arriba" es la que se VE arriba (mayor z-index; si empatan, la última abierta).
+// Solo esa queda activa: foco, Tab, Enter y Escape. Una ventana que se abre debajo de otra no toma el foco.
+function _ventanaArriba() {
+  let arriba = null, zA = -Infinity;
+  for (const v of _ventanas) {
+    const z = parseInt(v.fondo.style.zIndex, 10) || 0;
+    if (z > zA || (z === zA && v.orden > arriba.orden)) { arriba = v; zA = z; }
+  }
+  return arriba;
+}
+function _focoEnVentana(v) {
+  if (!v) return;
+  const a = document.activeElement;
+  if (a && v.fondo.contains(a) && a !== v.fondo) return;
+  const destino = (v.inicial && v.inicial.isConnected && v.fondo.contains(v.inicial)) ? v.inicial : (_enfocablesVentana(v.fondo)[0] || v.fondo);
+  try { destino.focus({ preventScroll: true }); } catch (e) {}
+}
+function _enfocablesVentana(fondo) {
+  return [...fondo.querySelectorAll('button, select, textarea, input, a[href], [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && el.offsetParent !== null);
+}
 function _aplicarInertVentanas() {
-  _ventanas = _ventanas.filter(v => {
-    if (v.fondo.isConnected) return true;
-    // La sacaron de la página sin cerrarVentana (p. ej. se rearmó la lista): el foco vuelve igual.
-    const a = document.activeElement;
-    if ((!a || a === document.body || !a.isConnected) && v.volverFoco && v.volverFoco.isConnected) { try { v.volverFoco.focus({ preventScroll: true }); } catch (e) {} }
-    return false;
-  });
-  const arriba = _ventanas.length ? _ventanas[_ventanas.length - 1].fondo : null;
+  _ventanas = _ventanas.filter(v => v.fondo.isConnected);   // las que se sacaron de la página sin cerrarVentana
+  const v = _ventanaArriba();
+  const arriba = v ? v.fondo : null;
   for (const el of [..._inertesVentana]) {
     if (!el.isConnected || el === arriba || !arriba) { el.inert = false; _inertesVentana.delete(el); }
   }
-  if (!arriba) return;
+  if (!arriba) {
+    if (_focoAntesDeVentanas) {
+      const a = document.activeElement;
+      if ((!a || a === document.body || !a.isConnected) && _focoAntesDeVentanas.isConnected && !_focoAntesDeVentanas.inert) { try { _focoAntesDeVentanas.focus({ preventScroll: true }); } catch (e) {} }
+      _focoAntesDeVentanas = null;
+    }
+    return;
+  }
   for (const hijo of document.body.children) {
     if (hijo === arriba || hijo.id === 'sesion-ingreso' || hijo.tagName === 'SCRIPT') continue;
     if (!hijo.inert) { hijo.inert = true; _inertesVentana.add(hijo); }
   }
+  // El foco siempre en la ventana de arriba (al abrir otra encima o al cerrar la que la tapaba).
+  if (!document.documentElement.classList.contains('sesion-bloqueada')) _focoEnVentana(v);
 }
-new MutationObserver(() => { if (_ventanas.length || _inertesVentana.size) _aplicarInertVentanas(); })
+new MutationObserver(() => { if (_ventanas.length || _inertesVentana.size || _focoAntesDeVentanas) _aplicarInertVentanas(); })
   .observe(document.documentElement, { childList: true, subtree: true });
 // opciones: { titulo: id del título, describe: id del texto, inicial: elemento a enfocar, alEscape: función }
 function prepararVentana(fondo, opciones) {
@@ -1218,28 +1270,39 @@ function prepararVentana(fondo, opciones) {
   fondo.setAttribute('aria-modal', 'true');
   if (o.titulo) fondo.setAttribute('aria-labelledby', o.titulo);
   if (o.describe) fondo.setAttribute('aria-describedby', o.describe);
+  if (!_ventanas.length && !_focoAntesDeVentanas) _focoAntesDeVentanas = document.activeElement;
   const previa = _ventanas.find(v => v.fondo === fondo);
-  const v = previa || { fondo, volverFoco: document.activeElement, alEscape: null };
+  const v = previa || { fondo, orden: ++_ordenVentanas };
   v.alEscape = o.alEscape || null;
+  v.inicial = o.inicial || null;
   if (!previa) _ventanas.push(v);
   _aplicarInertVentanas();
-  if (o.inicial) { try { o.inicial.focus({ preventScroll: true }); } catch (e) {} }
+  // El foco va a la ventana solo si es la de arriba; si quedó tapada, lo toma cuando se cierre la otra.
+  if (_ventanaArriba() === v && o.inicial && !document.documentElement.classList.contains('sesion-bloqueada')) { try { o.inicial.focus({ preventScroll: true }); } catch (e) {} }
   return v;
 }
 function cerrarVentana(fondo) {
-  const v = _ventanas.find(x => x.fondo === fondo);
   fondo.remove();
-  _ventanas = _ventanas.filter(x => x !== v);
+  _ventanas = _ventanas.filter(x => x.fondo !== fondo);
   _aplicarInertVentanas();
-  if (v && v.volverFoco && v.volverFoco.isConnected && !v.volverFoco.inert) { try { v.volverFoco.focus({ preventScroll: true }); } catch (e) {} }
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !_ventanas.length) return;
-  if (document.documentElement.classList.contains('sesion-bloqueada')) return;
-  const v = _ventanas[_ventanas.length - 1];
-  e.preventDefault();
-  if (typeof v.alEscape === 'function') v.alEscape();
-});
+  if (!_ventanas.length || document.documentElement.classList.contains('sesion-bloqueada')) return;
+  const v = _ventanaArriba();
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (typeof v.alEscape === 'function') v.alEscape();
+    return;
+  }
+  // Tab no sale de la ventana de arriba: del último vuelve al primero (y al revés con Mayúscula).
+  if (e.key === 'Tab') {
+    const lista = _enfocablesVentana(v.fondo);
+    if (!lista.length) { e.preventDefault(); return; }
+    const a = document.activeElement, i = lista.indexOf(a);
+    if (e.shiftKey && (i <= 0)) { e.preventDefault(); lista[lista.length - 1].focus(); }
+    else if (!e.shiftKey && (i === -1 || i === lista.length - 1)) { e.preventDefault(); lista[0].focus(); }
+  }
+}, true);
 // Fondo oscuro común de las ventanas.
 function crearFondoVentana(id, zIndex) {
   const fondo = document.createElement('div');
@@ -2661,6 +2724,7 @@ function stopPolling() {
   if (pollingInterval) { clearInterval(pollingInterval); pollingInterval = null; }
   if (pollingTimeoutMax) { clearTimeout(pollingTimeoutMax); pollingTimeoutMax = null; }
   detenerCountdown();
+  actualizarModoProceso();
 }
 
 // 25/11/2026: el cartel muestra el avance (paso, conteo y tanda), sin tiempo. El tiempo máximo de espera
@@ -2669,10 +2733,40 @@ function stopPolling() {
 const _AVANCE_ETAPAS = [['sube', 'Subida'], ['revisa', 'Revisión'], ['lee', 'Lectura'], ['prn', 'PRN']];
 const _AVANCE_TEXTOS = { sube: 'Subiendo PDF', revisa: 'Revisando cuáles ya se procesaron', lee: 'Leyendo facturas', prn: 'Armando el PRN' };
 const _avance = { paso: 'sube', hechos: 0, total: 0, detalle: '', tanda: 1, tandas: 1 };
+let _timerPedido = false;   // lo que pidió el flujo (iniciarCountdown / detenerCountdown)
 function mostrarTimerBox(mostrar) {
+  _timerPedido = !!mostrar;
   const box = document.getElementById('timerBox');
-  if (box) box.style.display = mostrar ? 'block' : 'none';
+  // Con el bloque "Subir facturas" oculto, el avance queda siempre a la vista (aunque entre pasos no haya sondeo).
+  if (box) box.style.display = (mostrar || _modoProceso) ? 'block' : 'none';
 }
+
+// 16/12/2026 (pedido del usuario): mientras se procesa, el bloque "Subir facturas" se oculta entero y queda solo el
+// avance, con "<Cliente> · <Mes Año> · N facturas" arriba. Vuelve siempre al terminar, fallar, cortarse o al pedir
+// la clave (lo decide el estado, no cada camino): proceso = subida, sondeo, bucle de tandas o "Procesar lo de Drive".
+let _modoProceso = false;
+let _procesandoDrive = false;
+let _contextoN = null;
+let _otraSesionActiva = false;   // la última orden la rechazó el servidor porque otra persona procesa este cliente/período
+function actualizarModoProceso() {
+  const enProceso = uploading || !!pollingInterval || !!window.__holistorBucleTandas || _procesandoDrive;
+  const ocultar = enProceso && !_esperandoClave;
+  const entra = ocultar && !_modoProceso;
+  _modoProceso = ocultar;
+  const card = document.getElementById('cardSubir');
+  if (card) card.style.display = ocultar ? 'none' : '';
+  const ctx = document.getElementById('avanceContexto');
+  if (ctx) {
+    const partes = [(clienteSeleccionado && clienteSeleccionado.nombre) || '', periodoLegible(periodoStr())];
+    if (_contextoN) partes.push(`${_contextoN} ${pluralizar(_contextoN, 'factura')}`);
+    ctx.textContent = partes.filter(Boolean).join(' · ');
+    ctx.style.display = ocultar ? 'block' : 'none';
+  }
+  mostrarTimerBox(_timerPedido);
+  if (entra) window.scrollTo({ top: 0, behavior: _scrollSuave() });
+}
+// Mientras dure el proceso (y en general) un archivo soltado fuera de las zonas no lo abre el navegador.
+['dragover', 'drop'].forEach(evt => document.addEventListener(evt, (e) => { e.preventDefault(); }));
 function pintarAvance() {
   const relleno = document.getElementById('avanceRelleno');
   if (!relleno) return;
@@ -2746,6 +2840,11 @@ function iniciarPolling() {
   logProceso(`Tiempo máximo estimado restante: ${Math.round(_timeoutProcesoMs/60000)} min.`);
 
     function _timeoutProcesoVencido() {
+    // 16/12/2026 (revisión): mientras se pide la clave no se puede consultar: el plazo se corre 30 s y se vuelve a mirar.
+    if (pollingInterval && (_esperandoClave || document.documentElement.classList.contains('sesion-bloqueada'))) {
+      pollingTimeoutMax = setTimeout(_timeoutProcesoVencido, 30000);
+      return;
+    }
     if (pollingInterval) {
       stopPolling();
       showAlert('Procesamiento tardando demasiado. Recargá si el PRN está en Drive.', 'warn');
@@ -2808,20 +2907,12 @@ function iniciarPolling() {
       const per = periodo ? `${periodo.anio}-${String(periodo.mes).padStart(2,'0')}` : '';
       const res = await fetchConTimeout(`${WEBHOOK.estado()}?cliente_cuit=${encodeURIComponent(cuit)}&periodo=${encodeURIComponent(per)}`, {}, 30000);
       if (_genSondeo !== _sondeoGen || !pollingInterval) return;   // 17/11/2026 (hallazgo 28)
-      // FIX 02/10/2026: si la clave de acceso dejó de ser válida a mitad de la
-      // espera (caso real de septiembre de 2026 — el proceso en realidad
-      // había terminado bien, pero la página se quedó sin poder preguntar y
-      // mostró "Demorado" como si algo se hubiera roto). fetchConTimeout() ya
-      // avisa con un cartel claro ("recargá la página e ingresá la clave de
-      // nuevo"); acá solo hace falta dejar de insistir cada 5 s (todos los
-      // intentos van a fallar igual) y no dejar la pantalla en un estado
-      // ambiguo de "no se pudo confirmar".
+      // 16/12/2026 (revisión): si la clave venció a mitad de la espera, fetchConTimeout() ya mostró la pantalla de
+      // ingreso. El sondeo NO se corta: la próxima consulta espera el reingreso y sigue con la MISMA corrida (solo
+      // lee el estado; no sube ni procesa nada). El candado y la tanda siguiente esperan el resultado confirmado,
+      // como siempre. El tiempo máximo no vence mientras se ve el ingreso (ver _timeoutProcesoVencido).
       if (res.status === 401 || res.status === 403) {
-        stopPolling();
-        logProceso('Sondeo interrumpido: hay que volver a ingresar la clave de acceso.');
-        mostrarEstadoProceso('listo', [], null);
-        _corridaTerminada(false);   // 17/11/2026 (hallazgo 29): sin confirmar el fin, no se sube la tanda siguiente
-        if (window.__holistorLiberarGuardaLocal) window.__holistorLiberarGuardaLocal();
+        logProceso('Sondeo en pausa: hay que volver a ingresar la clave de acceso; sigue solo al entrar.');
         return;
       }
       if (!res.ok) return;
@@ -3028,6 +3119,7 @@ function iniciarPolling() {
     } catch(e) { console.warn('Polling error:', e); }
     finally { _sondeoEnVuelo = false; }   // 17/11/2026 (hallazgo 28)
   }, POLLING_INTERVAL_MS);
+  actualizarModoProceso();
 }
 
 function aplicarEstadosArchivos(estados) {
@@ -3048,6 +3140,7 @@ function aplicarEstadosArchivos(estados) {
 }
 
 function actualizarProgresoProceso(procesadas, total, pendientesRubro) {
+  if (_procesandoDrive && !_contextoN && Number(total) > 0) { _contextoN = Number(total); actualizarModoProceso(); }
   const el = document.getElementById('_epMsg');
   const p = Number(procesadas) || 0;
   const t = Number(total) || 0;
@@ -3528,7 +3621,7 @@ function buildFileListHTML() {
       <span class="file-size">${(f.size/1024).toFixed(0)} KB</span>
       ${f._yaProcesadaAviso ? `<span class="badge b-ya_procesada" title="Parece que ya se procesó antes: al procesar se pregunta qué hacer">ya procesada</span>` : ''}
       <span class="badge b-${f.status}">${ESTADO_LABELS[f.status]||f.status}</span>
-      ${['pending','duplicate','error'].includes(f.status)?`<button type="button" class="btn-remove" aria-label="Quitar ${escapeHtml(f.name)}" title="Quitar" onclick="removeFile(${i})"><i class="ti ti-x" aria-hidden="true"></i></button>`:''}
+      ${['pending','duplicate','error','verificando'].includes(f.status)?`<button type="button" class="btn-remove" aria-label="Quitar ${escapeHtml(f.name)}" title="Quitar" onclick="removeFile(${i})"><i class="ti ti-x" aria-hidden="true"></i></button>`:''}
     </div>`).join('');
 }
 
@@ -3848,6 +3941,8 @@ async function startUpload() {
   } finally {
     window.__holistorBucleTandas = false;
     if (!pollingInterval) setUploadControlsDisabled(false);
+    if (!pollingInterval) detenerCountdown();
+    actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre
     mostrarColaSiQuedan();   // ag1-08
   }
 }
@@ -3874,6 +3969,7 @@ async function _startUploadTandas() {
   // evita arrancar a subir PDFs que van a fallar todos por el mismo motivo.
   if (_claveRechazada) {
     logProceso('Subida cancelada: la clave de acceso venció.');
+    showAlert('No se subió nada porque hubo que volver a ingresar la clave. Cuando entres, tocá de nuevo "Subir y procesar".', 'error', true);
     return;
   }
   if (candado && candado.bloqueado === true) {
@@ -3895,6 +3991,9 @@ async function _startUploadTandas() {
 
   _resumenTandas = crearResumenTandasVacio();
   _mapaDriveAcum = {};
+  _contextoN = pendingTotal.length;   // línea fija arriba del avance
+  _otraSesionActiva = false;
+  actualizarModoProceso();
   // 17/11/2026 (hallazgo 11): cliente y período fijados al empezar; si cambian entre tandas, se corta.
   const _cuitBucle = clienteSeleccionado.cuit, _perBucle = periodoStr();
   for (let t = 0; t < tandas.length; t++) {
@@ -3929,7 +4028,7 @@ async function _startUploadTandas() {
     // TODAS las subidas antes de procesar. Si la clave vence, no arranca ninguna subida más; las que ya
     // estaban en viaje terminan solas (fallan por la misma clave).
     const SUBIDAS_A_LA_VEZ = 3;
-    let _proxSubida = 0, _cortarSubida = false;
+    let _proxSubida = 0, _cortarSubida = false, _corteClave = false;
     const _subirItem = async (item) => {
       try {
         item.status = 'uploading';
@@ -3950,7 +4049,9 @@ async function _startUploadTandas() {
         // todos van a fallar por lo mismo.
         if (_claveRechazada) {
           if (!_cortarSubida) logProceso(`Subida interrumpida: la clave de acceso venció (quedaron sin subir ${item.name} y los siguientes).`);
+          item.error = 'no se subió: hubo que volver a ingresar la clave';
           _cortarSubida = true;
+          _corteClave = true;
           renderQueue();
           renderHistory();
           return;
@@ -3978,8 +4079,10 @@ async function _startUploadTandas() {
 
     // FIX 02/10/2026: la clave venció a mitad de esta tanda -- no seguir con
     // el resto del flujo (ni con las tandas siguientes, si las hay).
-    if (_claveRechazada) {
-      detenerCountdown();
+    // 16/12/2026 (revisión): _corteClave también cuando el reingreso ya pasó mientras terminaban las otras subidas.
+    if (_claveRechazada || _corteClave) {
+      resetProcesoUX();   // no se procesó nada: sin "Liberar proceso" ni cartel de avance
+      showAlert('Se cortó la subida porque hubo que volver a ingresar la clave. No se procesó nada. Cuando entres, tocá de nuevo "Subir y procesar": se sube solo lo que faltó y se procesa todo junto.', 'error', true);
       return;
     }
 
@@ -4040,14 +4143,29 @@ async function _startUploadTandas() {
       if (_claveRechazada) {
         logProceso(`Tanda ${t + 1}: se cortó porque la clave de acceso venció.`);
         detenerCountdown();
+        // 16/12/2026 (revisión): la orden no salió (el servidor no hizo nada). Qué hacer, sin reintentar solo.
+        const restantesC = tandas.length - (t + 1);
+        { const _rp = document.getElementById('resetPanel'); if (_rp) _rp.style.display = 'none'; }
+        mostrarBotonProcesarDrive(true);
+        showAlert(`No se pudo dar la orden de procesar porque hubo que volver a ingresar la clave. Los PDF ya subidos quedaron en Drive: cuando entres, tocá <b>"Procesar lo que ya está en Drive"</b> (no los vuelvas a subir).` +
+          (restantesC > 0 ? ` Quedan ${restantesC} ${pluralizar(restantesC, 'tanda', 'tandas')} sin subir: cuando termine, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'error', true);
         return;
       }
       if (_ultimoRechazoProceso && _ultimoRechazoProceso.yaActivo) {
         const msjServidor = _ultimoRechazoProceso.mensaje || 'Este cliente/período ya se está procesando en otra sesión.';
         _ultimoRechazoProceso = null;
         logProceso(`Tanda ${t + 1}: el servidor rechazó la orden porque este cliente/período ya lo está procesando otra persona.`);
+        // 16/12/2026 (revisión): la corrida activa es de otra persona. El candado local de esta página quedó
+        // cerrado por el rechazo; se abre (el servidor sigue siendo el candado real) para que el botón no choque
+        // con el aviso "usá Liberar proceso". El botón consulta antes si la otra corrida terminó.
+        if (window.__holistorLiberarGuardaLocal) window.__holistorLiberarGuardaLocal();
+        { const _rp = document.getElementById('resetPanel'); if (_rp) _rp.style.display = 'none'; }
+        _otraSesionActiva = true;
         mostrarBotonProcesarDrive(true);   // ag1-03
-        showAlert(`${escapeHtml(msjServidor)}<br><br>Los PDF que subiste quedaron en Drive: <b>no los vuelvas a subir</b> y <b>no uses "Liberar proceso"</b> (cortaría la corrida de la otra persona). Cuando esa corrida termine, tocá <b>"Procesar lo que ya está en Drive"</b>: lo que ya esté hecho se reconoce como repetido y lo nuevo se procesa.`, 'error');
+        detenerCountdown();
+        const restantesO = tandas.length - (t + 1);
+        showAlert(`${escapeHtml(msjServidor)}<br><br>Los PDF que subiste quedaron en Drive: <b>no los vuelvas a subir</b> y <b>no uses "Liberar proceso"</b> (cortaría la corrida de la otra persona). Cuando esa corrida termine, tocá <b>"Procesar lo que ya está en Drive"</b>: lo que ya esté hecho se reconoce como repetido y lo nuevo se procesa.` +
+          (restantesO > 0 ? ` Quedan ${restantesO} ${pluralizar(restantesO, 'tanda', 'tandas')} sin subir: después, tocá "Subir y procesar" con los PDF que siguen en la lista.` : ''), 'error');
         return;
       }
       // 13/11/2026 (A-5): la página dejó de esperar esta tanda por tiempo. No es que la orden no
@@ -4283,8 +4401,9 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
 
 async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
   actualizarPeriodo(true); // releer el desplegable antes de mandar nada a n8n, por la misma razón que en el Excel
-  if (!validarPrecondiciones()) return;
-  if (!asegurarToken()) return;   // se ve la pantalla de ingreso
+  // 16/12/2026 (revisión): si no sale la orden, la corrida se da por no iniciada (nunca queda esperando).
+  if (!validarPrecondiciones()) { _corridaTerminada(false); return; }
+  if (!asegurarToken()) { _corridaTerminada(false); return; }   // se ve la pantalla de ingreso
   escaneoEnCurso = soloEscanear === true;
 
   try {
@@ -4315,7 +4434,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
       // Guardar si el rechazo fue "ya hay un proceso en curso" para que startUpload
       // muestre el mensaje correcto en vez del cartel genérico de "n8n no respondió".
       _ultimoRechazoProceso = (data && data.proceso_ya_activo === true) ? { yaActivo: true, mensaje: data.mensaje || '' } : null;
-      throw new Error(data.mensaje || `HTTP ${res.status}`);
+      const e = new Error(data.mensaje || `HTTP ${res.status}`); e.status = res.status; throw e;
     }
     _ultimoRechazoProceso = null;
 
@@ -4330,6 +4449,9 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
     }
     iniciarPolling();
   } catch (err) {
+    // 16/12/2026 (revisión): con 401/403 el servidor rechazó la orden sin hacer nada: se abre el candado local
+    // (si no, "Procesar lo que ya está en Drive" chocaría con "ya hay un procesamiento en curso").
+    if (err && (err.status === 401 || err.status === 403) && window.__holistorLiberarGuardaLocal) window.__holistorLiberarGuardaLocal();
     // FIX 02/10/2026: si la clave venció, fetchConTimeout() ya mostró el
     // cartel único al respecto -- no repetirlo acá con el mensaje genérico
     // de "no se pudo iniciar n8n", que además es menos claro para el usuario.
@@ -4340,19 +4462,66 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
     }
     const detalle = textoError(err);   // ag1-11
     logProceso(`Error iniciando procesamiento: ${err && err.message}`);
-    showAlert(`No se pudo iniciar el procesamiento: ${escapeHtml(detalle)}`, 'error');
+    // "Otra persona está procesando": lo explica quien llamó (bucle de tandas o "Procesar lo que ya está en Drive").
+    if (!(_ultimoRechazoProceso && _ultimoRechazoProceso.yaActivo)) showAlert(`No se pudo iniciar el procesamiento: ${escapeHtml(detalle)}`, 'error');
     _corridaTerminada(false);
   }
 }
 
 async function procesarAhoraConEspera() {
+  if (_procesandoDrive || window.__holistorBucleTandas || pollingInterval || uploading) return;
   _avance.tandas = 1;   // 25/11/2026: el cartel no muestra tandas sin el bucle de tandas
   if (!exigirRegistro()) return;
+  // 16/12/2026 (revisión): si la última orden la rechazó el servidor porque otra persona procesa este cliente y
+  // período, primero se pregunta (solo lectura) si esa corrida terminó. Nunca se sugiere "Liberar proceso".
+  if (_otraSesionActiva) {
+    const c = await consultarCandado();
+    if (c && c.bloqueado === true) {
+      showAlert('Hay otra corrida en curso para este cliente y período: esperá a que termine y volvé a tocar "Procesar lo que ya está en Drive".', 'error', true);
+      return;
+    }
+  }
+  _otraSesionActiva = false;
   mostrarBotonProcesarDrive(false);
-  showAlert('Esperando que Drive registre los archivos…', 'info');
-  await sleep(DRIVE_INDEX_DELAY_MS);
-  _pdfsSubidosTanda = null;   // 30/11/2026: sin subida, no se sabe cuáles son "de ahora": queda como antes
-  await escanearYProcesar();
+  _procesandoDrive = true;
+  _contextoN = null;
+  _corridaVencida = false;
+  _corridaSinFacturas = false;
+  setAvance({ paso: 'revisa', hechos: 0, total: 0, detalle: 'Esperando que Drive registre los archivos…', tanda: 1, tandas: 1 });
+  iniciarCountdown();
+  actualizarModoProceso();
+  let ok = false;
+  try {
+    showAlert('Esperando que Drive registre los archivos…', 'info');
+    await sleep(DRIVE_INDEX_DELAY_MS);
+    _pdfsSubidosTanda = null;   // 30/11/2026: sin subida, no se sabe cuáles son "de ahora": queda como antes
+    const fin = esperarFinDeCorrida();
+    await escanearYProcesar();
+    ok = await fin;
+  } finally {
+    _procesandoDrive = false;
+    if (!pollingInterval) detenerCountdown();
+    actualizarModoProceso();   // el bloque vuelve siempre
+  }
+  if (ok) return;
+  // No terminó bien: el botón vuelve con lo que hay que hacer (nunca se reintenta solo).
+  if (_ultimoRechazoProceso && _ultimoRechazoProceso.yaActivo) {
+    const msj = _ultimoRechazoProceso.mensaje || 'Este cliente y período ya se está procesando en otra sesión.';
+    _ultimoRechazoProceso = null;
+    if (window.__holistorLiberarGuardaLocal) window.__holistorLiberarGuardaLocal();   // el candado real es el del servidor
+    { const _rp = document.getElementById('resetPanel'); if (_rp) _rp.style.display = 'none'; }
+    _otraSesionActiva = true;
+    mostrarBotonProcesarDrive(true);
+    showAlert(`${escapeHtml(msj)}<br><br>Esperá a que esa corrida termine y volvé a tocar <b>"Procesar lo que ya está en Drive"</b>. <b>No uses "Liberar proceso"</b>: cortaría la corrida de la otra persona.`, 'error', true);
+  } else if (_claveRechazada) {
+    mostrarBotonProcesarDrive(true);
+    showAlert('No se pudo dar la orden de procesar porque hubo que volver a ingresar la clave. Cuando entres, tocá de nuevo "Procesar lo que ya está en Drive".', 'error', true);
+  } else if (_corridaSinFacturas) {
+    _corridaSinFacturas = false;   // el aviso "no hay facturas para procesar" ya se mostró
+  } else {
+    _corridaVencida = false;
+    mostrarBotonProcesarDrive(true);   // tiempo vencido u orden que no salió: el aviso ya se mostró
+  }
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

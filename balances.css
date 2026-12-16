@@ -435,6 +435,13 @@ button:focus-visible {
   transition: width 0.3s ease;
 }
 
+/* "Cliente · N resúmenes": qué se está procesando (los pasos 1 y 2 quedan ocultos) */
+.balances-estado-que {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .balances-estado-tag {
   margin: 0;
   font-size: 0.75rem;

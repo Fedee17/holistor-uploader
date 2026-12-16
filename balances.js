@@ -92,6 +92,7 @@ const el = {
 
   altaMensaje: document.getElementById('balances-alta-mensaje'),
 
+  seccionCliente: document.getElementById('balances-seccion-cliente'),
   seccionUpload: document.getElementById('balances-seccion-upload'),
   zonaDrop: document.getElementById('balances-zona-drop'),
   inputArchivos: document.getElementById('balances-input-archivos'),
@@ -103,6 +104,7 @@ const el = {
 
   seccionEstado: document.getElementById('balances-seccion-estado'),
   estadoSubtitulo: document.getElementById('balances-estado-subtitulo'),
+  estadoQue: document.getElementById('balances-estado-que'),
   barraProgreso: document.getElementById('balances-barra-progreso-relleno'),
   estadoTexto: document.getElementById('balances-estado-texto'),
 
@@ -179,13 +181,16 @@ function balancesPuedeProcesar() {
 
 const BALANCES_TEXTO_ZONA = el.zonaDrop.querySelector('p').textContent;
 
-// Traba (o destraba) el cliente y el Paso 2 mientras hay un proceso en curso.
+// Traba (o destraba) el cliente y el Paso 2 mientras hay un proceso en curso, y los oculta:
+// durante el proceso solo queda a la vista el avance. Al destrabar vuelven a verse siempre.
 // No se usa `inert`: con la zona inerte el navegador no avisa del archivo soltado y lo abriría
 // en la pestaña, perdiendo el proceso. La zona sigue recibiendo el arrastre y lo descarta.
 function balancesBloquearCarga(bloquear) {
   balancesEstado.procesando = bloquear;
   el.selectCliente.disabled = bloquear;
   el.seccionUpload.classList.toggle('balances-procesando', bloquear);
+  el.seccionCliente.hidden = bloquear;
+  el.seccionUpload.hidden = bloquear;
   el.zonaDrop.setAttribute('aria-disabled', String(bloquear));
   el.zonaDrop.tabIndex = bloquear ? -1 : 0;
   el.zonaDrop.querySelector('p').textContent = bloquear ? 'Esperá a que termine el proceso' : BALANCES_TEXTO_ZONA;
@@ -663,15 +668,17 @@ async function balancesProcesarTodo() {
   if (!balancesPuedeProcesar()) return; // también frena una segunda corrida mientras hay una en curso
 
   balancesEstado.archivosCorrida = [...balancesEstado.archivos];
-  balancesBloquearCarga(true);
-
-  balancesMostrarSeccionEstado(true);
-  balancesActualizarProgreso(10, 'Preparando…');
 
   let siguiendoEstado = false; // true cuando ya pasaron reset/upload/procesar y solo queda consultar el estado
   let rehabilitarProcesar = false; // true si al terminar se puede volver a tocar "Procesar" con los mismos archivos
 
   try {
+    // Desde acá, pase lo que pase, el finally vuelve a mostrar los pasos 1 y 2
+    balancesBloquearCarga(true);
+    balancesMostrarQueSeProcesa(cliente, balancesEstado.archivosCorrida.length);
+    balancesMostrarSeccionEstado(true);
+    balancesActualizarProgreso(10, 'Preparando…');
+
     // 1. Reset del proceso de este cliente
     const { resp: respReset } = await balancesFetchConLimite(`${BALANCES_URL_BASE}/balances-reset`, {
       method: 'POST',
@@ -735,6 +742,13 @@ async function balancesProcesarTodo() {
 function balancesTerminarProceso(rehabilitar) {
   balancesBloquearCarga(false);
   if (rehabilitar) el.btnProcesar.disabled = !balancesPuedeProcesar();
+  // Los pasos volvieron a aparecer arriba y empujaron el resultado: se lo vuelve a traer a la vista
+  if (!el.seccionResultados.hidden) balancesTraerAVista(el.seccionResultados);
+}
+
+// Línea fija arriba del avance: "Cliente · N resúmenes"
+function balancesMostrarQueSeProcesa(cliente, cantidad) {
+  el.estadoQue.textContent = `${cliente} · ${cantidad} ${cantidad === 1 ? 'resumen' : 'resúmenes'}`;
 }
 
 // Espera el resultado y lo muestra. Si falla, el error lo maneja quien llama.
@@ -1422,12 +1436,12 @@ el.btnReconsultar.addEventListener('click', async () => {
   const proceso = balancesEstado.ultimoProceso;
   if (!proceso || balancesEstado.procesando) return;
 
-  balancesBloquearCarga(true);
-  balancesMostrarSeccionEstado(true);
-  balancesActualizarProgreso(40, 'Consultando el estado…');
-
   let rehabilitarProcesar = false;
   try {
+    balancesBloquearCarga(true);
+    balancesMostrarQueSeProcesa(proceso.cliente, proceso.totalPdfs);
+    balancesMostrarSeccionEstado(true);
+    balancesActualizarProgreso(40, 'Consultando el estado…');
     rehabilitarProcesar = await balancesSeguirProceso(proceso.cliente, proceso.totalPdfs);
   } catch (err) {
     balancesMostrarError(err);

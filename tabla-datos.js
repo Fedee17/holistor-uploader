@@ -37,6 +37,8 @@ function tablaEscapar(texto) {
 
 async function tablaCargarClientes() {
   el.selectCliente.innerHTML = '<option value="" disabled selected hidden>Cargando clientes…</option>';
+  el.estadoTexto.textContent = 'Elegí un cliente para ver sus datos.';
+  el.estadoTexto.className = 'balances-nota';
 
   try {
     const resp = await sesionFetch(`${TABLA_URL_BASE}/balances-clientes`);
@@ -52,8 +54,18 @@ async function tablaCargarClientes() {
     el.selectCliente.innerHTML = '<option value="" disabled selected hidden>Elegí un cliente</option>' +
       clientes.map(c => `<option value="${tablaEscapar(c.cliente)}">${tablaEscapar(c.cliente)}</option>`).join('');
 
+    // Si se llega desde "Cargar resúmenes" (tabla-datos.html?cliente=…), se abre ese cliente
+    const pedido = new URLSearchParams(location.search).get('cliente');
+    if (pedido && clientes.some(c => c.cliente === pedido)) {
+      el.selectCliente.value = pedido;
+      tablaCargarDashboard(pedido);
+    }
+
   } catch (err) {
     el.selectCliente.innerHTML = '<option value="" disabled selected hidden>No se pudo cargar la lista</option>';
+    el.estadoTexto.className = 'balances-mensaje balances-mensaje-error';
+    el.estadoTexto.innerHTML = 'No se pudieron cargar los clientes. <button type="button" class="tabla-reintentar">Reintentar</button>';
+    el.estadoTexto.querySelector('.tabla-reintentar').addEventListener('click', tablaCargarClientes);
     console.error('Error cargando clientes:', err);
   }
 }
@@ -83,13 +95,14 @@ async function tablaCargarDashboard(cliente) {
     if (numeroPedido !== tablaEstado.pedido) return; // ya eligieron otro cliente
 
     if (!data.filas || data.filas.length === 0) {
-      el.estadoTexto.textContent = `${cliente} todavía no tiene resúmenes procesados.`;
+      el.estadoTexto.innerHTML = `${tablaEscapar(cliente)} todavía no tiene resúmenes procesados. <a href="balances.html">Cargar resúmenes</a>`;
       return;
     }
 
-    tablaRenderizar(data);
+    // Primero se muestra la sección, así el detalle ya abierto puede ubicarse en los últimos meses
     el.seccionEstado.hidden = true;
     el.seccionTabla.hidden = false;
+    tablaRenderizar(data);
 
   } catch (err) {
     if (numeroPedido !== tablaEstado.pedido) return;
@@ -182,7 +195,7 @@ function tablaRenderizar(data) {
   el.tituloCliente.textContent = data.cliente;
   tablaEstado.periodos = data.periodos;
   tablaEstado.cuentas = tablaArmarCuentas(data);
-  tablaEstado.seleccion = null;
+  tablaEstado.seleccion = tablaEstado.cuentas.length === 1 ? 0 : null; // con una sola cuenta, ya abierta
 
   const hayUsd = tablaEstado.cuentas.some(c => c.moneda === 'USD');
   const primero = data.periodos[0].label;
@@ -224,6 +237,7 @@ function tablaHtmlGrafico(cuenta, periodos, indiceResaltado) {
     `<rect class="tabla-zona" data-i="${i}" x="${i * anchoBarra}" y="0" width="${anchoBarra}" height="${alto}" fill="transparent"/>`).join('');
 
   return `<svg class="tabla-grafico" viewBox="0 0 ${ancho} ${alto}" preserveAspectRatio="none" role="img" aria-label="Neto por período">` +
+    '<title>Pasá el mouse por las barras para ver el saldo de cada mes</title>' +
     `<line x1="0" x2="${ancho}" y1="${alto / 2}" y2="${alto / 2}" stroke="var(--balances-color-borde)" stroke-width="1"/>${barras}${zonas}</svg>`;
 }
 
@@ -257,7 +271,7 @@ function tablaHtmlTarjeta(cuenta, i) {
         ${saldo.numero}
       </span>
       ${tablaHtmlGrafico(cuenta, periodos, resaltada)}
-      <span class="tabla-fila-flex tabla-meta"><span>${cuenta.filas.length} conceptos</span><span class="tabla-accion">Ver detalle</span></span>
+      <span class="tabla-fila-flex tabla-meta"><span>${cuenta.filas.length} ${cuenta.filas.length === 1 ? 'concepto' : 'conceptos'}</span><span class="tabla-accion">Ver detalle</span></span>
     </button>
   `;
 }
@@ -288,6 +302,7 @@ function tablaActivarTarjeta(boton) {
     const indice = Number(boton.dataset.i);
     tablaEstado.seleccion = tablaEstado.seleccion === indice ? null : indice;
     tablaMostrarDetalle();
+    if (tablaEstado.seleccion !== null) el.detalle.scrollIntoView({ block: 'nearest' }); // en el celular queda abajo de las tarjetas
   });
 }
 
@@ -317,6 +332,9 @@ function tablaMostrarDetalle() {
       ${tablaHtmlTabla(cuenta)}
     </div>
   `;
+  // Se abre mostrando los últimos meses y el Total ("Concepto" queda fijo a la izquierda)
+  const scroll = el.detalle.querySelector('.tabla-scroll');
+  scroll.scrollLeft = scroll.scrollWidth;
 }
 
 function tablaHtmlTabla(cuenta) {

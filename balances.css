@@ -336,10 +336,15 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-/* Mientras se procesa, el Paso 2 queda bloqueado (inert) */
-#balances-seccion-upload[inert] .balances-dropzone,
-#balances-seccion-upload[inert] .balances-lista-archivos,
-#balances-seccion-upload[inert] .balances-lista-cabecera {
+.balances-procesando .balances-dropzone:hover {
+  border-color: var(--balances-color-borde);
+  background: var(--tabla-superficie-2);
+}
+
+/* Mientras se procesa, el Paso 2 queda bloqueado */
+.balances-procesando .balances-dropzone,
+.balances-procesando .balances-lista-archivos,
+.balances-procesando .balances-lista-cabecera {
   opacity: 0.55;
   cursor: default;
 }

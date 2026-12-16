@@ -177,12 +177,34 @@ function balancesPuedeProcesar() {
   return !balancesEstado.procesando && balancesEstado.archivos.length > 0 && !!el.selectCliente.value;
 }
 
-// Traba (o destraba) el cliente y la zona de archivos mientras hay un proceso en curso
+const BALANCES_TEXTO_ZONA = el.zonaDrop.querySelector('p').textContent;
+
+// Traba (o destraba) el cliente y el Paso 2 mientras hay un proceso en curso.
+// No se usa `inert`: con la zona inerte el navegador no avisa del archivo soltado y lo abriría
+// en la pestaña, perdiendo el proceso. La zona sigue recibiendo el arrastre y lo descarta.
 function balancesBloquearCarga(bloquear) {
   balancesEstado.procesando = bloquear;
   el.selectCliente.disabled = bloquear;
-  el.seccionUpload.inert = bloquear;
+  el.seccionUpload.classList.toggle('balances-procesando', bloquear);
+  el.zonaDrop.setAttribute('aria-disabled', String(bloquear));
+  el.zonaDrop.tabIndex = bloquear ? -1 : 0;
+  el.zonaDrop.querySelector('p').textContent = bloquear ? 'Esperá a que termine el proceso' : BALANCES_TEXTO_ZONA;
+  balancesBloquearBotonesLista();
 }
+
+// ✕ y "Quitar todos" deshabilitados mientras se procesa (también si la lista se vuelve a dibujar)
+function balancesBloquearBotonesLista() {
+  el.btnQuitarTodos.disabled = balancesEstado.procesando;
+  el.listaArchivos.querySelectorAll('.balances-archivo-quitar').forEach(b => { b.disabled = balancesEstado.procesando; });
+}
+
+// Mientras se procesa, un archivo soltado en cualquier lugar de la página se descarta
+// (si no, Chrome lo abre en la pestaña y se pierde el proceso)
+['dragover', 'drop'].forEach(tipo => window.addEventListener(tipo, ev => {
+  if (!balancesEstado.procesando) return;
+  ev.preventDefault();
+  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'none';
+}));
 
 // Escapa texto para que no rompa el HTML si un nombre de cliente
 // tuviera caracteres especiales (< > & " ' etc.), también dentro de atributos
@@ -490,9 +512,12 @@ function balancesMostrarMensajeAlta(texto, tipo) {
 // Carga de archivos (drag & drop + selector)
 // ------------------------------------------------------------
 
-el.zonaDrop.addEventListener('click', () => el.inputArchivos.click());
+el.zonaDrop.addEventListener('click', () => {
+  if (!balancesEstado.procesando) el.inputArchivos.click();
+});
 
 el.zonaDrop.addEventListener('keydown', (ev) => {
+  if (balancesEstado.procesando) return;
   if (ev.key === 'Enter' || ev.key === ' ') {
     ev.preventDefault();
     el.inputArchivos.click();
@@ -506,6 +531,7 @@ el.inputArchivos.addEventListener('change', () => {
 
 el.zonaDrop.addEventListener('dragover', (ev) => {
   ev.preventDefault();
+  if (balancesEstado.procesando) return; // lo descarta el manejador de window
   el.zonaDrop.classList.add('balances-dropzone-activa');
 });
 
@@ -516,6 +542,7 @@ el.zonaDrop.addEventListener('dragleave', () => {
 el.zonaDrop.addEventListener('drop', (ev) => {
   ev.preventDefault();
   el.zonaDrop.classList.remove('balances-dropzone-activa');
+  if (balancesEstado.procesando) return;
   balancesAgregarArchivos(ev.dataTransfer.files);
 });
 
@@ -572,6 +599,7 @@ function balancesRenderizarListaArchivos() {
   el.listaArchivos.querySelectorAll('.balances-archivo-quitar').forEach(boton => {
     boton.addEventListener('click', () => balancesQuitarArchivo(Number(boton.dataset.indice)));
   });
+  balancesBloquearBotonesLista();
 
   el.btnProcesar.disabled = !balancesPuedeProcesar();
 }
@@ -728,13 +756,15 @@ async function balancesSeguirProceso(cliente, totalPdfs) {
 // Después del resultado, en la lista del Paso 2 quedan solo los PDFs que conviene volver a procesar
 // con otro cliente o después de habilitar el banco (otro cliente / banco no habilitado). Los demás
 // ya se guardaron o tienen su propio camino (los protegidos se reenvían desde archivosCorrida).
+// Los PDF agregados después de la corrida (por ejemplo, antes de "Volver a consultar") no se tocan.
 function balancesLimpiarListaTrasResultado(data) {
   const paraReprocesar = new Set(
     (data.fallos || [])
       .filter(f => ['CUIT_OTRO_CLIENTE', 'BANCO_NO_HABILITADO'].includes(f.codigo))
-      .map(f => String(f.archivo || '').trim())
+      .map(f => balancesNombreComparable(f.archivo))
   );
-  balancesEstado.archivos = balancesEstado.archivos.filter(a => paraReprocesar.has(a.name));
+  balancesEstado.archivos = balancesEstado.archivos.filter(a =>
+    !balancesEstado.archivosCorrida.includes(a) || paraReprocesar.has(balancesNombreComparable(a.name)));
   balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
   balancesRenderizarListaArchivos();
 }
@@ -760,6 +790,12 @@ async function balancesEsperarSubidaGuardada(cliente, cantidad) {
     }
     await new Promise(resolve => setTimeout(resolve, BALANCES_ESPERA_SUBIDA_CONSULTA_MS));
   }
+}
+
+// Nombre de archivo para comparar sin que importen espacios de los bordes, mayúsculas ni la forma
+// de escribir los acentos (un archivo de Mac puede traer "Nación" con el acento como carácter aparte)
+function balancesNombreComparable(nombre) {
+  return String(nombre || '').trim().normalize('NFC').toLowerCase();
 }
 
 // true si "procesar" corrió sin encontrar ningún PDF subido

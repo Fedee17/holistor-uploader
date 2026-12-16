@@ -194,7 +194,7 @@
 <body>
 <div class="test-banner"><i class="ti ti-flask" style="vertical-align:-2px;"></i> Ambiente de PRUEBA — no es la página real que usan los clientes — datos y Drive separados de producción</div>
 <header class="balances-header">
-  <h1>Facturas</h1>
+  <h1 id="tituloVista">[TEST] Holistor — Subir facturas</h1>
     <nav class="balances-nav">
       <div class="balances-nav-item">
         <a href="#" aria-current="page" onclick="irAVista('facturas');this.blur();return false;">Facturas ▾</a>
@@ -230,7 +230,6 @@
 <div class="container">
  <div class="container">
   <div id="vistaFacturas">
-  <h1 style="margin-bottom:1.5rem;"><i class="ti ti-flask"></i> [TEST] Holistor — Subir facturas</h1>
   <div id="alert" class="alert"></div>
   <div class="stats">
     <div class="stat"><div class="stat-label">En cola</div><div class="stat-value" id="statCola">0</div></div>
@@ -379,7 +378,6 @@
   </div>
   </div>
   <div id="vistaMaestros" style="display:none;">
-    <h1 style="margin-bottom:1.5rem;"><i class="ti ti-flask"></i> [TEST] Clientes y proveedores</h1>
     <div class="card">
       <div class="mae-tabs">
         <button type="button" id="tabMaeClientes" class="mae-tab on" onclick="elegirPestanaMaestros('clientes')">Clientes</button>
@@ -1323,6 +1321,7 @@ function mostrarVista(vista) {
   document.getElementById('menuOpcFacturas').classList.toggle('on', !enMaestros);
   document.getElementById('menuOpcMaestros').classList.toggle('on', enMaestros);
   document.title = enMaestros ? '[TEST] Holistor — Clientes y proveedores' : _tituloFacturas;
+  { const tv = document.getElementById('tituloVista'); if (tv) tv.textContent = enMaestros ? '[TEST] Clientes y proveedores' : '[TEST] Holistor — Subir facturas'; }
   if (!enMaestros) { const f = document.getElementById('modalMaestroFondo'); if (f && !f.dataset.guardando) f.remove(); }
   if (enMaestros && !yaEstaba) { window.scrollTo(0, 0); cargarMaestros(); }   // siempre trae la lista al día
 }

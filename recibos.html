@@ -51,9 +51,9 @@
     <p class="balances-nota">Arma una hoja A4 apaisada por recibo, con el original y el duplicado. Los archivos no salen de esta computadora.</p>
 
     <section class="recibos-card">
-      <h2>Cargar recibos de sueldo</h2>
+      <h2>Cargar <b>Recibos de sueldo</b></h2>
 
-      <div id="recibos-zona-drop" class="recibos-dropzone" tabindex="0">
+      <div id="recibos-zona-drop" class="recibos-dropzone">
         <p>Arrastrá los PDF de los recibos.</p>
         <button id="recibos-btn-elegir" type="button" class="recibos-boton-chico">Elegir archivos</button>
         <input type="file" id="recibos-input-archivos" accept=".pdf,application/pdf" multiple hidden>
@@ -61,10 +61,13 @@
 
       <ul id="recibos-chips" class="recibos-chips" aria-label="Archivos elegidos"></ul>
       <p id="recibos-contador" class="balances-nota recibos-contador" aria-live="polite" hidden></p>
+      <p id="recibos-repetidos" class="balances-nota recibos-contador" aria-live="polite" hidden></p>
       <p id="recibos-mensaje" class="balances-mensaje balances-mensaje-error recibos-mensaje" role="alert" hidden></p>
 
       <div class="recibos-acciones">
         <button id="recibos-btn-imprimir" type="button" class="recibos-boton-primario" disabled>Duplicar y apaisar</button>
+        <a id="recibos-descargar" class="recibos-descargar" download="recibos-duplicados.pdf" hidden>Descargar PDF</a>
+        <span id="recibos-problemas" class="balances-nota recibos-problemas" aria-live="polite"></span>
       </div>
       <div id="recibos-progreso" class="recibos-progreso" role="status" aria-live="polite" hidden>
         <div class="recibos-progreso-texto"><span id="recibos-progreso-paso"></span><span id="recibos-progreso-listos"></span></div>

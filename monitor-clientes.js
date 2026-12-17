@@ -28,7 +28,6 @@ const monitorClientesEl = {
   titulo: document.getElementById('monitor-clientes-dialogo-titulo'),
   nombre: document.getElementById('monitor-clientes-nombre'),
   cuit: document.getElementById('monitor-clientes-cuit'),
-  cuitNota: document.getElementById('monitor-clientes-cuit-nota'),
   categoria: document.getElementById('monitor-clientes-categoria'),
   inicio: document.getElementById('monitor-clientes-inicio'),
   mensaje: document.getElementById('monitor-clientes-dialogo-mensaje'),
@@ -91,6 +90,18 @@ function monitorClientesCuit(cuit) {
   return s.length === 11 ? `${s.slice(0, 2)}-${s.slice(2, 10)}-${s.slice(10)}` : String(cuit || '');
 }
 
+// 11 números con dígito verificador correcto. Copia de balancesCuitValido (balances.js): misma regla que n8n.
+function monitorClientesCuitValido(texto) {
+  const n = String(texto || '').replace(/\D/g, '');
+  if (n.length !== 11) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((acc, p, i) => acc + p * Number(n[i]), 0);
+  let dv = 11 - (suma % 11);
+  if (dv === 11) dv = 0;
+  if (dv === 10) dv = 9;
+  return dv === Number(n[10]);
+}
+
 // "2026-11" o "2026-11-30" → "11/2026"
 function monitorClientesMes(fecha) {
   const m = /^(\d{4})-(\d{2})/.exec(String(fecha || ''));
@@ -141,7 +152,7 @@ async function monitorClientesCargar() {
     monitorClientesActivos = [];
     monitorClientesBajas = [];
     monitorClientesEl.contenido.hidden = true;
-    monitorClientesEl.errorCarga.textContent = 'No se pudieron cargar los clientes. Recargá la página.';
+    monitorClientesEl.errorCarga.innerHTML = 'No se pudieron cargar los clientes. <button type="button" class="monitor-reintentar">Reintentar</button>';
     monitorClientesEl.errorCarga.hidden = false;
     return false;
   }
@@ -150,6 +161,16 @@ async function monitorClientesCargar() {
   monitorClientesDibujar();
   return true;
 }
+
+// "Reintentar" del cartel de error: vuelve a pedir los datos (el listener se pone una sola vez).
+monitorClientesEl.errorCarga.addEventListener('click', async e => {
+  if (!e.target.closest('.monitor-reintentar')) return;
+  monitorClientesEl.errorCarga.hidden = true;
+  monitorClientesEl.cargando.hidden = false;
+  const ok = await monitorClientesCargar();
+  if (ok) monitorClientesEl.agregar.focus();
+  else monitorClientesEl.errorCarga.querySelector('.monitor-reintentar')?.focus();
+});
 
 function monitorClientesDibujar() {
   const total = monitorClientesActivos.length;
@@ -183,12 +204,13 @@ function monitorClientesDibujar() {
     </li>`).join('');
 }
 
-function monitorClientesMostrarOk(texto) {
+// fijo: el mensaje no se va solo (hay algo para hacer, como recalcular).
+function monitorClientesMostrarOk(texto, fijo = false) {
   clearTimeout(monitorClientesOkTimer);
   monitorClientesEl.error.hidden = true;
   monitorClientesEl.ok.textContent = texto;
   monitorClientesEl.ok.hidden = false;
-  monitorClientesOkTimer = setTimeout(() => { monitorClientesEl.ok.hidden = true; }, MONITOR_CLIENTES_OK_MS);
+  if (!fijo) monitorClientesOkTimer = setTimeout(() => { monitorClientesEl.ok.hidden = true; }, MONITOR_CLIENTES_OK_MS);
 }
 
 function monitorClientesMostrarError(texto) {
@@ -199,10 +221,10 @@ function monitorClientesMostrarError(texto) {
 }
 
 // Después de guardar: volver a pedir los datos y dejar el foco en un lugar que siga existiendo.
-async function monitorClientesRecargar(textoOk, cuitFoco) {
+async function monitorClientesRecargar(textoOk, cuitFoco, fijo = false) {
   const ok = await monitorClientesCargar();
   if (!ok) return;
-  monitorClientesMostrarOk(textoOk);
+  monitorClientesMostrarOk(textoOk, fijo);
   const boton = cuitFoco
     ? [...monitorClientesEl.cuerpo.querySelectorAll('.monitor-clientes-editar')].find(b => b.dataset.cuit === String(cuitFoco))
     : null;
@@ -247,7 +269,7 @@ function monitorClientesAbrir(cliente, origen) {
   monitorClientesEl.cuit.value = editar ? monitorClientesCuit(cliente.cuit) : '';
   monitorClientesEl.cuit.readOnly = editar;
   monitorClientesEl.cuit.tabIndex = editar ? -1 : 0;
-  monitorClientesEl.cuitNota.hidden = !editar;
+  monitorClientesEl.cuit.title = editar ? 'El CUIT no se cambia.' : '';
   monitorClientesEl.categoria.value = editar ? cliente.categoria || '' : '';
   monitorClientesEl.inicio.value = editar && cliente.fecha_inicio ? String(cliente.fecha_inicio).slice(0, 7) : '';
   monitorClientesEl.baja.hidden = !editar;
@@ -309,6 +331,8 @@ monitorClientesEl.form.addEventListener('submit', async e => {
 
   if (!cliente) { monitorClientesDialogoMensaje('Falta el nombre del cliente.'); monitorClientesEl.nombre.focus(); return; }
   if (!/^\d{11}$/.test(cuit)) { monitorClientesDialogoMensaje('El CUIT tiene que tener 11 números.'); monitorClientesEl.cuit.focus(); return; }
+  // Solo en el alta: al editar, el CUIT no se cambia (y puede haber alguno viejo cargado sin esta regla).
+  if (!editar && !monitorClientesCuitValido(cuit)) { monitorClientesDialogoMensaje('El dígito verificador no coincide. Revisá el número.'); monitorClientesEl.cuit.focus(); return; }
   if (!categoria) { monitorClientesDialogoMensaje('Elegí la categoría.'); monitorClientesEl.categoria.focus(); return; }
   if (!editar) {
     if (monitorClientesActivos.some(c => String(c.cuit) === cuit)) {
@@ -335,11 +359,17 @@ monitorClientesEl.form.addEventListener('submit', async e => {
   monitorClientesBloquear(false);
   if (!r.ok) { monitorClientesDialogoMensaje(r.mensaje); return; }
 
+  // Al editar, solo si cambió algo que entra en la cuenta hace falta recalcular: ese mensaje queda fijo.
+  const recalcular = editar && (
+    categoria !== (monitorClientesEditando.categoria || '')
+    || monitorClientesEl.inicio.value !== String(monitorClientesEditando.fecha_inicio || '').slice(0, 7)
+  );
   monitorClientesOrigen = null;
   monitorClientesCerrar();
   await monitorClientesRecargar(
-    editar ? 'Cliente actualizado. Si cambiaste la categoría o la fecha de inicio, volvé a subir su Excel en Control de topes para recalcular.' : 'Cliente agregado.',
+    !editar ? 'Cliente agregado.' : recalcular ? 'Cliente actualizado: recalculá su Excel en Control de topes.' : 'Cliente actualizado.',
     cuit,
+    recalcular,
   );
 });
 

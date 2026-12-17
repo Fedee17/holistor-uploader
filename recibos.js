@@ -15,6 +15,9 @@ const recibosEl = {
   contador: document.getElementById('recibos-contador'),
   mensaje: document.getElementById('recibos-mensaje'),
   btnImprimir: document.getElementById('recibos-btn-imprimir'),
+  descargar: document.getElementById('recibos-descargar'),
+  problemas: document.getElementById('recibos-problemas'),
+  repetidos: document.getElementById('recibos-repetidos'),
   progreso: document.getElementById('recibos-progreso'),
   progresoPaso: document.getElementById('recibos-progreso-paso'),
   progresoListos: document.getElementById('recibos-progreso-listos'),
@@ -69,12 +72,7 @@ recibosEl.zonaDrop.addEventListener('click', () => {
   if (!recibosBloqueado()) recibosEl.inputArchivos.click();
 });
 
-// Con teclado: foco en la zona y Enter (o espacio), como en balances.js.
-recibosEl.zonaDrop.addEventListener('keydown', e => {
-  if (e.target !== recibosEl.zonaDrop || (e.key !== 'Enter' && e.key !== ' ')) return;
-  e.preventDefault();
-  if (!recibosBloqueado()) recibosEl.inputArchivos.click();
-});
+// Con teclado se usa el botón "Elegir archivos": la zona no es otra parada de Tab que haga lo mismo.
 
 recibosEl.inputArchivos.addEventListener('change', () => {
   recibosAgregarArchivos(recibosEl.inputArchivos.files);
@@ -102,14 +100,20 @@ function recibosBloqueado() {
 function recibosAgregarArchivos(lista) {
   if (recibosBloqueado()) return;
   const nuevos = [];
+  let repetidos = 0;
   for (const archivo of Array.from(lista)) {
     const repetido = [...recibosArchivos, ...nuevos].some(r => r.archivo.name === archivo.name && r.archivo.size === archivo.size);
-    if (!repetido) nuevos.push({ archivo, revisando: true });
+    if (repetido) repetidos++;
+    else nuevos.push({ archivo, revisando: true });
   }
+  if (nuevos.length) {
+    recibosArchivos = [...recibosArchivos, ...nuevos]
+      .sort((a, b) => a.archivo.name.localeCompare(b.archivo.name, 'es', { numeric: true }));
+    recibosListaCambio();
+  }
+  // Nota neutra (no es un error): el archivo repetido no se suma dos veces.
+  recibosMostrarRepetidos(repetidos);
   if (!nuevos.length) return;
-  recibosArchivos = [...recibosArchivos, ...nuevos]
-    .sort((a, b) => a.archivo.name.localeCompare(b.archivo.name, 'es', { numeric: true }));
-  recibosListaCambio();
   nuevos.forEach(async r => {
     Object.assign(r, await recibosLeer(r.archivo), { revisando: false });
     recibosDibujar();
@@ -134,15 +138,23 @@ async function recibosLeer(archivo) {
 // Burbujas, contador y botones
 // ------------------------------------------------------------
 
+function recibosMostrarRepetidos(n) {
+  recibosEl.repetidos.textContent = !n ? '' : n === 1 ? '1 archivo ya estaba en la lista' : `${n} archivos ya estaban en la lista`;
+  recibosEl.repetidos.hidden = !n;
+}
+
 function recibosListaCambio() {
   recibosDescartarPdf();
+  recibosMostrarRepetidos(0);
   recibosMostrarMensaje('');
   recibosMostrarProgreso('');
   recibosDibujar();
 }
 
 function recibosDibujar() {
-  recibosEl.chips.innerHTML = recibosArchivos.map((r, i) => {
+  // Primero los que tienen error, como en el Monitor: un recibo con contraseña no queda escondido en el medio.
+  const enOrden = recibosArchivos.map((r, i) => ({ r, i })).sort((a, b) => Boolean(b.r.error) - Boolean(a.r.error) || a.i - b.i);
+  recibosEl.chips.innerHTML = enOrden.map(({ r, i }) => {
     const nombre = recibosEscapar(r.archivo.name);
     const texto = r.error ? `<span class="recibos-chip-archivo">${nombre}</span> ${recibosEscapar(r.error)}`
       : r.revisando ? `${nombre} · revisando…` : nombre;
@@ -160,6 +172,9 @@ function recibosDibujar() {
     ? `${validos.length} ${validos.length === 1 ? 'archivo' : 'archivos'} · ${hojas} ${hojas === 1 ? 'hoja' : 'hojas'}`
     : '';
 
+  const conError = recibosArchivos.filter(r => r.error).length;
+  recibosEl.problemas.textContent = conError ? `${conError} con problema, no se ${conError === 1 ? 'usa' : 'usan'}` : '';
+
   recibosEl.btnImprimir.disabled = recibosBloqueado() || recibosRevisando() || !validos.length;
   if (recibosRevisando()) {
     recibosMostrarProgreso('Revisando archivos', recibosArchivos.filter(r => !r.revisando).length, recibosArchivos.length);
@@ -168,71 +183,7 @@ function recibosDibujar() {
   }
   recibosEl.btnElegir.disabled = recibosBloqueado();
   recibosEl.zonaDrop.classList.toggle('recibos-dropzone-bloqueada', recibosBloqueado());
-  recibosEl.zonaDrop.tabIndex = recibosBloqueado() ? -1 : 0;
 }
-
-// La fila de chips se mueve sola si no entra, igual que en monitor.js: ~40 px por segundo; al final espera 1,5 s,
-// vuelve al principio y espera 1,5 s más. Se frena con el mouse encima o el foco adentro, y no se mueve con "reducir movimiento".
-const RECIBOS_CHIPS_PX_POR_MS = 0.04;
-const RECIBOS_CHIPS_ESPERA_MS = 1500;
-const recibosMenosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
-let recibosChipsPausa = { mouse: false, foco: false };
-let recibosChipsPosicion = 0;
-let recibosChipsEsperaHasta = 0;
-let recibosChipsVolver = false;
-let recibosChipsUltimoT = 0;
-
-function recibosMoverChips(t) {
-  const fila = recibosEl.chips;
-  const dt = recibosChipsUltimoT ? Math.min(t - recibosChipsUltimoT, 100) : 0;
-  recibosChipsUltimoT = t;
-  const max = fila.scrollWidth - fila.clientWidth;
-  const quieta = recibosChipsPausa.mouse || recibosChipsPausa.foco || recibosMenosMovimiento.matches || max <= 0;
-  if (quieta) {
-    recibosChipsPosicion = fila.scrollLeft;
-    recibosChipsVolver = false;
-  } else if (t >= recibosChipsEsperaHasta) {
-    if (recibosChipsVolver) {
-      recibosChipsVolver = false;
-      recibosChipsPosicion = 0;
-      fila.scrollTo({ left: 0, behavior: 'smooth' });
-      recibosChipsEsperaHasta = t + RECIBOS_CHIPS_ESPERA_MS;
-    } else {
-      // Si la fila se corrió por otro lado (rueda, chips nuevos), sigue desde ahí.
-      if (Math.abs(fila.scrollLeft - recibosChipsPosicion) > 2) recibosChipsPosicion = fila.scrollLeft;
-      recibosChipsPosicion = Math.min(recibosChipsPosicion + dt * RECIBOS_CHIPS_PX_POR_MS, max);
-      fila.scrollLeft = recibosChipsPosicion;
-      if (recibosChipsPosicion >= max) {
-        recibosChipsVolver = true;
-        recibosChipsEsperaHasta = t + RECIBOS_CHIPS_ESPERA_MS;
-      }
-    }
-  }
-  requestAnimationFrame(recibosMoverChips);
-}
-requestAnimationFrame(recibosMoverChips);
-
-recibosEl.chips.addEventListener('mouseenter', () => { recibosChipsPausa.mouse = true; });
-recibosEl.chips.addEventListener('mouseleave', () => { recibosChipsPausa.mouse = false; });
-recibosEl.chips.addEventListener('focusin', e => {
-  recibosChipsPausa.foco = true;
-  // El chip con foco queda a la vista, fuera de los bordes desvanecidos (15 % de cada lado).
-  const fila = recibosEl.chips;
-  const chip = e.target.closest('.recibos-chip');
-  if (!chip) return;
-  const f = fila.getBoundingClientRect(), c = chip.getBoundingClientRect();
-  const margen = fila.clientWidth * 0.15;
-  if (c.left < f.left + margen) fila.scrollLeft -= f.left + margen - c.left;
-  else if (c.right > f.right - margen) fila.scrollLeft += c.right - (f.right - margen);
-});
-recibosEl.chips.addEventListener('focusout', e => { recibosChipsPausa.foco = recibosEl.chips.contains(e.relatedTarget); });
-// La rueda del mouse (vertical) corre la fila de costado.
-recibosEl.chips.addEventListener('wheel', e => {
-  const max = recibosEl.chips.scrollWidth - recibosEl.chips.clientWidth;
-  if (max <= 0 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-  recibosEl.chips.scrollLeft += e.deltaY;
-  e.preventDefault();
-}, { passive: false });
 
 recibosEl.chips.addEventListener('click', e => {
   const boton = e.target.closest('.recibos-chip-quitar');
@@ -258,6 +209,8 @@ function recibosDescartarPdf() {
     URL.revokeObjectURL(recibosPdf.url);
     recibosPdf = null;
   }
+  recibosEl.descargar.hidden = true;
+  recibosEl.descargar.removeAttribute('href');
 }
 
 async function recibosArmar() {
@@ -313,8 +266,12 @@ async function recibosArmar() {
 // Si eso falla, se abre el PDF en una pestaña nueva para imprimirlo desde ahí.
 recibosEl.btnImprimir.addEventListener('click', async () => {
   if (recibosBloqueado() || recibosRevisando()) return;
+  recibosMostrarRepetidos(0);
   const pdf = await recibosArmar();
   if (!pdf) return;
+  // El PDF armado también se puede bajar, para guardarlo o mandarlo sin pasar por la impresión.
+  recibosEl.descargar.href = pdf.url;
+  recibosEl.descargar.hidden = false;
   recibosMostrarProgreso('Abriendo la impresión…', pdf.hojas, pdf.hojas);
   if (recibosMarco) {
     recibosImprimirMarco(pdf);
@@ -337,7 +294,7 @@ function recibosImprimirMarco(pdf) {
   } catch (e) {
     window.open(pdf.url, '_blank');
   }
-  recibosMostrarProgreso(`Listo: ${pdf.hojas === 1 ? 'se mandó 1 hoja' : `se mandaron ${pdf.hojas} hojas`} a imprimir`, pdf.hojas, pdf.hojas, false);
+  recibosMostrarProgreso(`Listo: se abrió la impresión (${pdf.hojas === 1 ? '1 hoja' : `${pdf.hojas} hojas`})`, pdf.hojas, pdf.hojas, false);
 }
 
 // ------------------------------------------------------------

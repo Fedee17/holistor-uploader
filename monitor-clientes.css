@@ -157,6 +157,9 @@
     margin-left: 0;
   }
 
+  /* La columna Cliente queda fija al desplazar (monitor.css): más angosta, para que al lado se vea el resto */
+  .monitor-clientes-tabla th:nth-child(1) { width: 30%; }
+
   .monitor-clientes-derecha,
   .monitor-clientes-confirmar-botones {
     flex: 1 1 100%;

@@ -34,6 +34,7 @@ const monitorEl = {
   inputArchivos: document.getElementById('monitor-input-archivos'),
   chips: document.getElementById('monitor-chips'),
   btnCalcular: document.getElementById('monitor-btn-calcular'),
+  problemas: document.getElementById('monitor-problemas'),
   progreso: document.getElementById('monitor-progreso'),
   progresoPaso: document.getElementById('monitor-progreso-paso'),
   progresoListos: document.getElementById('monitor-progreso-listos'),
@@ -63,7 +64,6 @@ const monitorEl = {
   dialogoNombre: document.getElementById('monitor-dialogo-nombre'),
   dialogoCategoria: document.getElementById('monitor-dialogo-categoria'),
   dialogoInicio: document.getElementById('monitor-dialogo-inicio'),
-  dialogoCuit: document.getElementById('monitor-dialogo-cuit'),
   dialogoMensaje: document.getElementById('monitor-dialogo-mensaje'),
   dialogoGuardar: document.getElementById('monitor-dialogo-guardar'),
   dialogoSaltear: document.getElementById('monitor-dialogo-saltear'),
@@ -195,7 +195,7 @@ async function monitorCargarDatos() {
   if (!ok) {
     monitorDatos = null;
     monitorEl.contenido.hidden = true;
-    monitorEl.errorCarga.textContent = 'No se pudieron cargar los clientes. Recargá la página.';
+    monitorEl.errorCarga.innerHTML = 'No se pudieron cargar los clientes. <button type="button" class="monitor-reintentar">Reintentar</button>';
     monitorEl.errorCarga.hidden = false;
     return false;
   }
@@ -204,6 +204,16 @@ async function monitorCargarDatos() {
   monitorDibujarTodo();
   return true;
 }
+
+// "Reintentar" del cartel de error: vuelve a pedir los datos (el listener se pone una sola vez).
+monitorEl.errorCarga.addEventListener('click', async e => {
+  if (!e.target.closest('.monitor-reintentar')) return;
+  monitorEl.errorCarga.hidden = true;
+  monitorEl.cargando.hidden = false;
+  const ok = await monitorCargarDatos();
+  if (ok) monitorEl.btnElegir.focus();
+  else monitorEl.errorCarga.querySelector('.monitor-reintentar')?.focus();
+});
 
 function monitorDibujarTodo() {
   monitorDibujarChips();
@@ -252,7 +262,9 @@ function monitorAgregarArchivos(lista) {
 // tipo: 'cliente' (se manda), 'nuevo' (CUIT no cargado: se pide el alta) o 'error' (no se manda).
 function monitorClasificar() {
   const base = monitorArchivos.map(archivo => {
-    if (!/\.xlsx$/i.test(archivo.name)) return { archivo, tipo: 'error', texto: 'Subí el Excel (.xlsx), no el CSV' };
+    if (!/\.xlsx$/i.test(archivo.name)) {
+      return { archivo, tipo: 'error', texto: /\.csv$/i.test(archivo.name) ? 'Subí el Excel (.xlsx), no el CSV' : 'No es un Excel (.xlsx)' };
+    }
     if (archivo.size > MONITOR_MAX_BYTES) return { archivo, tipo: 'error', texto: 'Pesa más de 5 MB' };
     const cuit = monitorCuitDelNombre(archivo.name);
     if (!cuit) return { archivo, tipo: 'error', texto: 'Sin CUIT en el nombre: usá el archivo tal como lo baja ARCA' };
@@ -266,7 +278,7 @@ function monitorClasificar() {
     if (!c.cuit) return c;
     if (porCuit[c.cuit] > 1) return { ...c, tipo: 'error', texto: `Hay ${porCuit[c.cuit]} archivos de este cliente: dejá uno` };
     const baja = (monitorDatos?.clientes_baja || []).find(b => String(b.cuit) === c.cuit);
-    if (baja) return { ...c, tipo: 'error', baja: baja.cliente, texto: ' · dado de baja: reactivalo en Clientes' };
+    if (baja) return { ...c, tipo: 'error', baja: baja.cliente, texto: ' · dado de baja: reactivalo en ' };
     const cliente = monitorClientePorCuit(c.cuit);
     if (cliente) return { ...c, tipo: 'cliente', cliente, texto: `${cliente.cliente} · ${monitorCuit(c.cuit)}` };
     return { ...c, tipo: 'nuevo', texto: `CUIT ${monitorCuit(c.cuit)} · cliente nuevo` };
@@ -281,7 +293,7 @@ function monitorDibujarChips() {
   const enOrden = clasificados.map((c, i) => ({ c, i })).sort((a, b) => MONITOR_ORDEN_CHIP[a.c.tipo] - MONITOR_ORDEN_CHIP[b.c.tipo] || a.i - b.i);
   monitorEl.chips.innerHTML = enOrden.map(({ c, i }) => {
     // En los chips rojos va también el nombre del archivo, para saber cuál sacar (o el del cliente, si está dado de baja).
-    const texto = c.baja ? `<strong>${monitorEscapar(c.baja)}</strong>${monitorEscapar(c.texto)}`
+    const texto = c.baja ? `<strong>${monitorEscapar(c.baja)}</strong>${monitorEscapar(c.texto)}<a href="monitor-clientes.html" target="_blank" rel="noopener">Clientes</a>`
       : c.tipo === 'error'
       ? `<span class="monitor-chip-archivo">${monitorEscapar(c.archivo.name)}</span> ${monitorEscapar(c.texto)}`
       : monitorEscapar(c.texto);
@@ -307,73 +319,34 @@ monitorEl.chips.addEventListener('click', e => {
 
 function monitorActualizarBoton(clasificados = monitorClasificar()) {
   const validos = clasificados.filter(c => c.tipo === 'cliente' || c.tipo === 'nuevo').length;
+  const conProblema = clasificados.length - validos;
   monitorEl.btnCalcular.disabled = monitorOcupado || !monitorDatos || !validos;
   monitorEl.btnCalcular.textContent = monitorOcupado ? 'Calculando…'
     : validos === 1 ? 'Calcular 1 archivo' : validos ? `Calcular ${validos} archivos` : 'Calcular';
+  // Al lado del botón: cuántos de los elegidos no se mandan (los rojos de la lista).
+  monitorEl.problemas.textContent = conProblema ? `${conProblema} con problema, no se ${conProblema === 1 ? 'manda' : 'mandan'}` : '';
   monitorEl.btnElegir.disabled = monitorOcupado;
 }
 
-// La fila de chips se mueve sola si no entra: ~40 px por segundo; al final espera 1,5 s, vuelve al principio
-// y espera 1,5 s más. Se frena con el mouse encima o el foco adentro, y no se mueve con "reducir movimiento".
-const MONITOR_CHIPS_PX_POR_MS = 0.04;
-const MONITOR_CHIPS_ESPERA_MS = 1500;
-let monitorChipsPausa = { mouse: false, foco: false };
-let monitorChipsPosicion = 0;
-let monitorChipsEsperaHasta = 0;
-let monitorChipsVolver = false;
-let monitorChipsUltimoT = 0;
-
-function monitorMoverChips(t) {
-  const fila = monitorEl.chips;
-  const dt = monitorChipsUltimoT ? Math.min(t - monitorChipsUltimoT, 100) : 0;
-  monitorChipsUltimoT = t;
-  const max = fila.scrollWidth - fila.clientWidth;
-  const quieta = monitorChipsPausa.mouse || monitorChipsPausa.foco || monitorMenosMovimiento.matches || max <= 0;
-  if (quieta) {
-    monitorChipsPosicion = fila.scrollLeft;
-    monitorChipsVolver = false;
-  } else if (t >= monitorChipsEsperaHasta) {
-    if (monitorChipsVolver) {
-      monitorChipsVolver = false;
-      monitorChipsPosicion = 0;
-      fila.scrollTo({ left: 0, behavior: 'smooth' });
-      monitorChipsEsperaHasta = t + MONITOR_CHIPS_ESPERA_MS;
-    } else {
-      // Si la fila se corrió por otro lado (rueda, chips nuevos), sigue desde ahí.
-      if (Math.abs(fila.scrollLeft - monitorChipsPosicion) > 2) monitorChipsPosicion = fila.scrollLeft;
-      monitorChipsPosicion = Math.min(monitorChipsPosicion + dt * MONITOR_CHIPS_PX_POR_MS, max);
-      fila.scrollLeft = monitorChipsPosicion;
-      if (monitorChipsPosicion >= max) {
-        monitorChipsVolver = true;
-        monitorChipsEsperaHasta = t + MONITOR_CHIPS_ESPERA_MS;
-      }
+// El chip de un cliente dado de baja lleva a Clientes en otra pestaña (así no se pierden los archivos elegidos).
+// Al volver a esta pestaña, si hay alguno, se piden los datos otra vez para que el chip se actualice solo.
+let monitorRecargandoBajas = false; // traba: una sola recarga a la vez, aunque se cambie de pestaña varias veces seguidas
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || monitorOcupado || !monitorDatos || monitorRecargandoBajas) return;
+  if (!monitorClasificar().some(c => c.baja)) return;
+  monitorRecargandoBajas = true;
+  try {
+    const { resp, data } = await monitorFetchConLimite(monitorUrl('datos'), { method: 'GET' }, MONITOR_LIMITE_DATOS_MS, true);
+    if (resp.ok && data && Array.isArray(data.clientes) && Array.isArray(data.topes) && !monitorOcupado) {
+      monitorDatos = data;
+      monitorDibujarTodo();
     }
+  } catch (err) {
+    // Si falla, el chip queda como estaba: se actualiza al recargar.
+  } finally {
+    monitorRecargandoBajas = false;
   }
-  requestAnimationFrame(monitorMoverChips);
-}
-requestAnimationFrame(monitorMoverChips);
-
-monitorEl.chips.addEventListener('mouseenter', () => { monitorChipsPausa.mouse = true; });
-monitorEl.chips.addEventListener('mouseleave', () => { monitorChipsPausa.mouse = false; });
-monitorEl.chips.addEventListener('focusin', e => {
-  monitorChipsPausa.foco = true;
-  // El chip con foco queda a la vista, fuera de los bordes desvanecidos (15 % de cada lado).
-  const fila = monitorEl.chips;
-  const chip = e.target.closest('.monitor-chip');
-  if (!chip) return;
-  const f = fila.getBoundingClientRect(), c = chip.getBoundingClientRect();
-  const margen = fila.clientWidth * 0.15;
-  if (c.left < f.left + margen) fila.scrollLeft -= f.left + margen - c.left;
-  else if (c.right > f.right - margen) fila.scrollLeft += c.right - (f.right - margen);
 });
-monitorEl.chips.addEventListener('focusout', e => { monitorChipsPausa.foco = monitorEl.chips.contains(e.relatedTarget); });
-// La rueda del mouse (vertical) corre la fila de costado.
-monitorEl.chips.addEventListener('wheel', e => {
-  const max = monitorEl.chips.scrollWidth - monitorEl.chips.clientWidth;
-  if (max <= 0 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-  monitorEl.chips.scrollLeft += e.deltaY;
-  e.preventDefault();
-}, { passive: false });
 
 // Los chips de una tanda ya calculada salen por la izquierda antes de sacarlos de la lista.
 async function monitorSacarChips(archivos) {
@@ -399,8 +372,7 @@ let monitorDialogoGuardando = false;
 function monitorPedirAlta(archivo, cuit) {
   monitorEl.dialogoArchivo.textContent = archivo.name;
   monitorEl.dialogoCuitTexto.textContent = monitorCuit(cuit);
-  monitorEl.dialogoCuit.value = monitorCuit(cuit);
-  monitorEl.dialogoCuit.dataset.cuit = cuit;
+  monitorEl.dialogoCuitTexto.dataset.cuit = cuit;
   monitorEl.dialogoNombre.value = '';
   monitorEl.dialogoCategoria.value = '';
   monitorEl.dialogoInicio.value = '';
@@ -451,7 +423,7 @@ monitorEl.dialogoForm.addEventListener('submit', async e => {
 
   const cuerpo = {
     cliente: monitorEl.dialogoNombre.value.trim(),
-    cuit: monitorEl.dialogoCuit.dataset.cuit,
+    cuit: monitorEl.dialogoCuitTexto.dataset.cuit,
     categoria: monitorEl.dialogoCategoria.value,
     fecha_inicio: monitorEl.dialogoInicio.value ? `${monitorEl.dialogoInicio.value}-01` : null,
   };
@@ -548,6 +520,8 @@ async function monitorCalcular() {
   for (const c of monitorClasificar().filter(x => x.tipo === 'nuevo')) {
     const resultado = await monitorPedirAlta(c.archivo, c.cuit);
     if (resultado === 'salteado') {
+      // Queda a la vista en "Archivos no calculados": un Esc sin querer no lo hace desaparecer sin rastro.
+      monitorNoCalculados.push({ nombre: c.archivo.name, motivo: 'Salteado: el CUIT no está dado de alta' });
       monitorArchivos = monitorArchivos.filter(a => a !== c.archivo);
       monitorDibujarChips();
     }
@@ -883,29 +857,50 @@ monitorEl.avisos.addEventListener('click', e => {
 });
 
 // ---------- Cerrar un aviso ----------
-// Cerrado para todo el estudio: se guarda en Supabase (monotributo-aviso). Se saca de la vista al tocar la ✕;
-// si el servidor no lo confirma, vuelve a su lugar y sale el mensaje. Mientras se envía, la ✕ queda desactivada
-// (aria-disabled y no disabled, para que el foco pueda quedarse en ella).
+// Cerrado para todo el estudio: se guarda en Supabase (monotributo-aviso). Se saca de la vista al tocar la ✕
+// (la del recuadro o la de cada aviso en el popup de la fila); si el servidor no lo confirma, vuelve a su lugar
+// y el error sale ahí mismo, donde se tocó. Mientras se envía, las ✕ quedan desactivadas
+// (aria-disabled y no disabled, para que el foco pueda quedarse en ellas).
 
 const MONITOR_AVISO_ERROR = 'No se pudo cerrar el aviso. Probá de nuevo.';
-const MONITOR_AVISO_ERROR_MS = 5000;
 let monitorAvisoEnviando = false;
 
 function monitorMarcarEnviandoAviso(enviando) {
   monitorAvisoEnviando = enviando;
-  monitorEl.avisos.querySelector('.monitor-aviso-cerrar')?.toggleAttribute('aria-disabled', enviando);
+  document.querySelectorAll('.monitor-aviso-cerrar, .monitor-aviso-popup-quitar').forEach(b => {
+    if (enviando) b.setAttribute('aria-disabled', 'true');
+    else b.removeAttribute('aria-disabled');
+  });
 }
 
-async function monitorCerrarAviso(aviso) {
+// El error queda a la vista hasta el próximo intento: en el popup si se cerró desde ahí, si no en el recuadro.
+function monitorAvisoMostrarError(enPopup) {
+  const p = document.createElement('p');
+  p.className = 'balances-mensaje balances-mensaje-error monitor-aviso-error';
+  p.setAttribute('role', 'alert');
+  p.textContent = MONITOR_AVISO_ERROR;
+  (enPopup ? monitorEl.avisoPopup : monitorEl.avisos).appendChild(p);
+  if (!enPopup) p.scrollIntoView({ block: 'nearest', behavior: monitorMenosMovimiento.matches ? 'auto' : 'smooth' });
+}
+
+function monitorAvisoBorrarError() {
+  document.querySelectorAll('.monitor-aviso-error').forEach(p => p.remove());
+}
+
+async function monitorCerrarAviso(aviso, desdePopup = false) {
   const { u, texto } = aviso;
+  const lugarPopup = desdePopup ? monitorAvisos.filter(a => a.cuit === aviso.cuit).indexOf(aviso) : -1;
+  if (desdePopup) monitorAvisoPopupSeguirMarca();
+  monitorAvisoBorrarError();
   monitorMarcarEnviandoAviso(true);
 
-  // Se pasa al aviso siguiente: queda como "actual" y el redibujo lo conserva.
-  monitorAvisoActual = (monitorAvisoActual + 1) % monitorAvisos.length;
+  // Si es el que muestra el recuadro, el recuadro pasa al siguiente: queda como "actual" y el redibujo lo conserva.
+  if (monitorAvisos[monitorAvisoActual] === aviso) monitorAvisoActual = (monitorAvisoActual + 1) % monitorAvisos.length;
   if (!Array.isArray(u.avisos_cerrados)) u.avisos_cerrados = [];
   u.avisos_cerrados.push(texto);
   monitorDibujarResultado();
-  (monitorAvisos.length ? monitorEl.avisos.querySelector('.monitor-aviso-cerrar') : monitorEl.buscar).focus();
+  if (desdePopup) monitorRefrescarAvisoPopup(lugarPopup);
+  else (monitorAvisos.length ? monitorEl.avisos.querySelector('.monitor-aviso-cerrar') : monitorEl.buscar).focus();
 
   let ok = false;
   try {
@@ -927,28 +922,38 @@ async function monitorCerrarAviso(aviso) {
   monitorDibujarResultado();
   const indice = monitorAvisos.findIndex(a => a.u === u && a.texto === texto);
   if (indice >= 0) monitorMostrarAviso(indice);
+
+  // Desde el popup, si sigue abierto con ese cliente: el aviso vuelve a la lista y el error sale ahí.
+  const popupAbierto = monitorEl.avisoPopup.matches(':popover-open') && monitorAvisoPopupCuit === aviso.cuit;
+  if (desdePopup && popupAbierto) {
+    monitorAvisoPopupSeguirMarca();
+    const delCliente = monitorAvisos.filter(a => a.cuit === aviso.cuit);
+    monitorRefrescarAvisoPopup(delCliente.findIndex(a => a.u === u && a.texto === texto));
+    monitorAvisoMostrarError(true);
+    return;
+  }
   if (focoEnAvisos) monitorEl.avisos.querySelector('.monitor-aviso-cerrar')?.focus();
-  monitorMostrarMensaje(MONITOR_AVISO_ERROR);
-  setTimeout(() => { if (monitorEl.mensaje.textContent === MONITOR_AVISO_ERROR) monitorMostrarMensaje(''); }, MONITOR_AVISO_ERROR_MS);
+  monitorAvisoMostrarError(false);
 }
 
 // ---------- Popup de avisos de un cliente ----------
-// Tocar "⚠ N aviso(s)" en la fila muestra esos avisos al lado de la marca. Se cierra con ✕, Escape o tocando afuera.
+// Tocar "⚠ N aviso(s)" en la fila muestra esos avisos al lado de la marca, cada uno con su ✕ para cerrarlo.
+// Se cierra con la ✕ de arriba, Escape o tocando afuera.
 
 let monitorAvisoPopupMarca = null;   // la marca que abrió el popup (el foco vuelve ahí)
+let monitorAvisoPopupCuit = null;    // cliente del popup
 let monitorAvisoPopupDeEsaMarca = false; // al apretar la marca, el popup ya estaba abierto por ella: el toque lo cierra y no lo reabre
+let monitorAvisoPopupSeguirHasta = 0;  // hasta cuándo un scroll viene de un redibujo propio (no se cierra: sigue a la marca)
 
-function monitorAbrirAvisoPopup(marca) {
-  const fila = marca.closest('tr[data-cuit]');
-  const avisos = monitorAvisos.filter(a => a.cuit === fila.dataset.cuit);
-  if (!avisos.length) return;
-  const e = monitorEscapar;
-  monitorEl.avisoPopupTitulo.textContent = avisos[0].cliente;
-  monitorEl.avisoPopupLista.innerHTML = avisos.map(a => `<li>${e(a.texto)}</li>`).join('');
-  monitorAvisoPopupMarca = marca;
+// Cerrar un aviso desde el popup redibuja la tabla y los avisos: si la página se corre por eso, el popup
+// acompaña a su marca en vez de cerrarse.
+function monitorAvisoPopupSeguirMarca() {
+  monitorAvisoPopupSeguirHasta = performance.now() + 500;
+}
+
+// Debajo de la marca; si no entra, arriba. Siempre dentro de la pantalla.
+function monitorUbicarAvisoPopup(marca) {
   const popup = monitorEl.avisoPopup;
-  popup.showPopover();
-  // Debajo de la marca; si no entra, arriba. Siempre dentro de la pantalla.
   const m = marca.getBoundingClientRect();
   const p = popup.getBoundingClientRect();
   const borde = 8;
@@ -957,8 +962,54 @@ function monitorAbrirAvisoPopup(marca) {
   if (top + p.height > window.innerHeight - borde) top = Math.max(borde, m.top - p.height - 6);
   popup.style.left = `${left}px`;
   popup.style.top = `${top}px`;
+}
+
+// Dibuja la lista del popup con los avisos del cliente; devuelve cuántos quedan.
+function monitorDibujarAvisoPopup() {
+  const avisos = monitorAvisos.filter(a => a.cuit === monitorAvisoPopupCuit);
+  const e = monitorEscapar;
+  monitorEl.avisoPopupLista.innerHTML = avisos.map((a, i) =>
+    `<li><span>${e(a.texto)}</span><button type="button" class="monitor-aviso-popup-quitar" data-indice="${i}" title="Se cierra para todo el estudio" aria-label="Cerrar este aviso para todo el estudio"${monitorAvisoEnviando ? ' aria-disabled="true"' : ''}>Cerrar aviso</button></li>`).join('');
+  return avisos.length;
+}
+
+// Después de cerrar (o de que vuelva) un aviso desde el popup: la tabla se redibujó, así que la marca es otra.
+// El foco va a la ✕ que quedó en el mismo lugar; si no quedan avisos, el popup se cierra.
+function monitorRefrescarAvisoPopup(lugar) {
+  if (!monitorEl.avisoPopup.matches(':popover-open')) return;
+  const fila = [...monitorEl.tablaCuerpo.querySelectorAll('tr[data-cuit]')].find(tr => tr.dataset.cuit === monitorAvisoPopupCuit);
+  monitorAvisoPopupMarca = fila?.querySelector('.monitor-aviso-marca') || null;
+  if (!monitorDibujarAvisoPopup()) {
+    monitorEl.avisoPopup.hidePopover();
+    (monitorAvisoPopupMarca || monitorEl.buscar).focus();
+    return;
+  }
+  if (monitorAvisoPopupMarca) monitorUbicarAvisoPopup(monitorAvisoPopupMarca);
+  const botones = monitorEl.avisoPopupLista.querySelectorAll('.monitor-aviso-popup-quitar');
+  botones[Math.max(0, Math.min(lugar, botones.length - 1))].focus();
+}
+
+function monitorAbrirAvisoPopup(marca) {
+  const fila = marca.closest('tr[data-cuit]');
+  const avisos = monitorAvisos.filter(a => a.cuit === fila.dataset.cuit);
+  if (!avisos.length) return;
+  monitorEl.avisoPopup.querySelectorAll('.monitor-aviso-error').forEach(p => p.remove());
+  monitorEl.avisoPopupTitulo.textContent = avisos[0].cliente;
+  monitorAvisoPopupCuit = fila.dataset.cuit;
+  monitorDibujarAvisoPopup();
+  monitorAvisoPopupMarca = marca;
+  const popup = monitorEl.avisoPopup;
+  popup.showPopover();
+  monitorUbicarAvisoPopup(marca);
   popup.focus();
 }
+
+monitorEl.avisoPopupLista.addEventListener('click', e => {
+  const boton = e.target.closest('.monitor-aviso-popup-quitar');
+  if (!boton || monitorAvisoEnviando) return;
+  const aviso = monitorAvisos.filter(a => a.cuit === monitorAvisoPopupCuit)[Number(boton.dataset.indice)];
+  if (aviso) monitorCerrarAviso(aviso, true);
+});
 
 // Se mira al apretar, antes de que tocar afuera cierre el popup.
 monitorEl.tablaCuerpo.addEventListener('pointerdown', e => {
@@ -985,7 +1036,11 @@ monitorEl.avisoPopup.addEventListener('toggle', e => {
 });
 
 // Si la página se mueve, el popup quedaría lejos de su marca: se cierra.
-window.addEventListener('scroll', () => { if (monitorEl.avisoPopup.matches(':popover-open')) monitorEl.avisoPopup.hidePopover(); }, { passive: true });
+window.addEventListener('scroll', () => {
+  if (!monitorEl.avisoPopup.matches(':popover-open')) return;
+  if (performance.now() < monitorAvisoPopupSeguirHasta && monitorAvisoPopupMarca?.isConnected) monitorUbicarAvisoPopup(monitorAvisoPopupMarca);
+  else monitorEl.avisoPopup.hidePopover();
+}, { passive: true });
 window.addEventListener('resize', () => { if (monitorEl.avisoPopup.matches(':popover-open')) monitorEl.avisoPopup.hidePopover(); });
 
 // Se frena mientras el mouse está encima o el foco del teclado está adentro.
@@ -1023,9 +1078,16 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
     </div>`;
   }
 
+  // Con cálculo, la categoría es la que se usó en ese cálculo (la del tope, el % y "le corresponde").
+  // Si después se cambió en Clientes, se avisa debajo que hay que recalcular.
+  const actual = u ? u.categoria_actual || c.categoria : c.categoria;
+  let categoria = e(actual || '—');
+  if (u && u.categoria_actual && c.categoria && u.categoria_actual !== c.categoria) {
+    categoria += `<div class="monitor-sub monitor-sub-alerta" title="${e(`Categoría cambiada a ${c.categoria} en Clientes: recalcular`)}">Cambió a ${e(c.categoria)}: recalcular</div>`;
+  }
+
   let corresponde = '—';
   if (u) {
-    const actual = u.categoria_actual || c.categoria;
     if (u.categoria_corresponde === null) corresponde = '<strong>Supera K</strong>';
     else if (u.categoria_corresponde) {
       corresponde = u.categoria_corresponde !== actual ? `<strong>${e(u.categoria_corresponde)}</strong>` : e(u.categoria_corresponde);
@@ -1034,7 +1096,7 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
 
   return `<tr data-cuit="${e(c.cuit)}">
     <td class="monitor-col-cliente"><div class="monitor-nombre">${e(c.cliente)}</div>${debajo}</td>
-    <td>${e(c.categoria || '—')}</td>
+    <td>${categoria}</td>
     <td class="monitor-num">${facturado}</td>
     <td class="monitor-num">${e(monitorPesos(tope))}</td>
     <td>${pct}</td>

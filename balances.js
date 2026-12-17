@@ -32,6 +32,8 @@ const balancesEstado = {
   archivosCorrida: [],    // File[] de la última corrida, para poder reenviar uno protegido sin que lo vuelvan a elegir
   procesando: false,      // true mientras corre un proceso (o se retoma su estado): traba el Paso 1 y el Paso 2
   ignorados: { noPdf: 0, repetidos: 0 }, // archivos descartados en el último agregado, para avisarlo en el contador
+  paraReprocesar: new Map(), // File → 'otroCliente' | 'banco': los que quedaron en la lista para volver a procesar
+  clienteDeLaUrl: new URLSearchParams(location.search).get('cliente') || '', // ?cliente=<CUIT> (desde Saldos por cuenta)
 };
 
 // Códigos de fallo que devuelve balances-estado cuando un PDF está protegido
@@ -40,24 +42,26 @@ const BALANCES_CODIGO_CLAVE_INCORRECTA = 'CLAVE_INCORRECTA';
 // Código de fallo cuando "procesar" no encontró ningún PDF subido (no corresponde a un archivo en particular)
 const BALANCES_CODIGO_SIN_PDFS = 'SIN_PDFS';
 
-// Grupos de fallos del resultado ("Por qué no se guardaron" y "Problemas a revisar"), en este orden.
-// Un fallo sin código o con un código que no está acá va a "Otros problemas" (el último).
+// Grupos de fallos de la tarjeta "No se guardaron", en este orden. `queHacer(n)`: una línea corta con
+// la acción, en singular o plural según la cantidad de archivos (los de banco y otro cliente se arman
+// con el cliente, en balancesQueHacer). Un fallo sin código o con un código que no está acá va a
+// "Otros problemas" (el último).
 const BALANCES_GRUPOS_FALLOS = [
-  { id: 'otroCliente', codigos: ['CUIT_OTRO_CLIENTE'], tono: 'error', titulo: 'Resumen de otro cliente',
-    causa: 'Son resúmenes de otro cliente.', ayuda: '' },
-  { id: 'banco', codigos: ['BANCO_NO_HABILITADO'], tono: 'alerta', titulo: 'Banco no habilitado para este cliente',
-    causa: 'Son de bancos que este cliente no tiene habilitados.', ayuda: '' },
-  { id: 'sinTexto', codigos: ['PDF_SIN_TEXTO'], tono: 'info', titulo: 'PDF sin texto',
-    causa: 'Son PDF sin texto (imagen).', ayuda: 'Pasa cuando el resumen se imprime a PDF. Descargalo del home banking y subilo de nuevo.' },
-  { id: 'formato', codigos: ['FORMATO_NO_ADMITIDO'], tono: 'info', titulo: 'Formato no admitido',
-    causa: 'Son el listado "Últimos Movimientos", no el resumen de cuenta.', ayuda: 'Descargá el resumen mensual de la cuenta y subilo de nuevo.' },
-  { id: 'sinLectura', codigos: ['BANCO_RECHAZADO'], tono: 'error', titulo: 'Banco sin lectura',
-    causa: 'Son de un banco que todavía no se puede leer.', ayuda: 'Por ahora se leen Galicia, Nación, Santander, Macro y Credicoop.' },
-  { id: 'clave', codigos: [BALANCES_CODIGO_PDF_CON_CLAVE, BALANCES_CODIGO_CLAVE_INCORRECTA], tono: 'error', titulo: 'PDF con contraseña',
-    causa: 'Tienen contraseña.', ayuda: 'Si omitiste la contraseña, volvé a subirlo.' },
-  { id: 'otros', codigos: [], tono: 'alerta', titulo: 'Otros problemas',
-    causa: 'Otros problemas.', ayuda: 'Mirá el detalle de cada archivo abajo.' },
+  { id: 'otroCliente', codigos: ['CUIT_OTRO_CLIENTE'], titulo: 'Resumen de otro cliente' },
+  { id: 'banco', codigos: ['BANCO_NO_HABILITADO'], titulo: 'Banco no habilitado para este cliente' },
+  { id: 'sinTexto', codigos: ['PDF_SIN_TEXTO'], titulo: 'PDF sin texto',
+    queHacer: n => `${n === 1 ? 'bajalo' : 'bajalos'} de nuevo del home banking (no ${n === 1 ? 'lo imprimas' : 'los imprimas'} a PDF)` },
+  { id: 'formato', codigos: ['FORMATO_NO_ADMITIDO'], titulo: 'Formato no admitido',
+    queHacer: () => 'es el listado «Últimos Movimientos»: subí el resumen mensual de la cuenta' },
+  { id: 'sinLectura', codigos: ['BANCO_RECHAZADO'], titulo: 'Banco sin lectura',
+    queHacer: () => 'por ahora se leen Galicia, Nación, Santander, Macro y Credicoop' },
+  { id: 'clave', codigos: [BALANCES_CODIGO_PDF_CON_CLAVE, BALANCES_CODIGO_CLAVE_INCORRECTA], titulo: 'PDF con contraseña',
+    queHacer: n => `si omitiste la contraseña, ${n === 1 ? 'volvé a subirlo' : 'volvé a subirlos'}` },
+  { id: 'otros', codigos: [], titulo: 'Otros problemas',
+    queHacer: () => 'mirá el detalle de cada archivo' },
 ];
+// Archivo con el que el servidor informa que no pudo actualizar la hoja de resultados (no es un PDF)
+const BALANCES_ARCHIVO_HOJA = 'Hoja RESULTADOS';
 const BALANCES_RENGLONES_VISIBLES = 3; // renglones por grupo antes del botón "y N más"
 
 // Bancos que el sistema sabe leer (los únicos que acepta el servidor al dar de alta)
@@ -155,6 +159,19 @@ async function balancesCargarClientes() {
         .map(c => `<option value="${balancesEscapar(c.cliente)}">${balancesEscapar(c.cliente)}</option>`)
         .join('');
 
+    // Si se llega desde Saldos por cuenta (balances.html?cliente=<CUIT>), ese cliente queda elegido.
+    // Se compara solo por CUIT (sin guiones ni espacios). Solo en la primera carga; si no coincide, no se elige nada.
+    const pedido = balancesEstado.clienteDeLaUrl;
+    balancesEstado.clienteDeLaUrl = '';
+    if (pedido) {
+      const cuitPedido = balancesSoloNumerosCuit(pedido);
+      const info = cuitPedido.length === 11 && balancesEstado.clientes.find(c => balancesSoloNumerosCuit(c.cuit) === cuitPedido);
+      if (info) {
+        el.selectCliente.value = info.cliente;
+        el.selectCliente.dispatchEvent(new Event('change'));
+      }
+    }
+
   } catch (err) {
     balancesEstado.clientes = [];
     el.selectCliente.innerHTML = '<option value="">No se pudo cargar la lista</option>';
@@ -219,7 +236,7 @@ function balancesEscapar(texto) {
   return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// Chip de banco con el color de cada banco (mismos tokens --tabla-* que la Tabla de datos).
+// Chip de banco con el color de cada banco (mismos tokens --tabla-* que Saldos por cuenta).
 // Un banco desconocido va con el color de acento.
 function balancesClaveBanco(banco) {
   const limpio = String(banco || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -588,10 +605,18 @@ function balancesRenderizarListaArchivos() {
   if (repetidos) avisos.push(`<span class="balances-num">${repetidos}</span> ${repetidos === 1 ? 'repetido' : 'repetidos'}`);
   el.listaCabecera.hidden = cantidad === 0 && avisos.length === 0;
   el.btnQuitarTodos.hidden = cantidad === 0;
-  el.contadorArchivos.innerHTML = [
-    `<span class="balances-num">${cantidad}</span> ${cantidad === 1 ? 'PDF cargado' : 'PDFs cargados'}`,
-    ...avisos,
-  ].join(' · ');
+  // Los que quedaron del resultado para volver a procesar (otro cliente o banco no habilitado) se cuentan aparte
+  const conservados = balancesEstado.archivos.filter(a => balancesEstado.paraReprocesar.has(a));
+  const motivos = new Set(conservados.map(a => balancesEstado.paraReprocesar.get(a)));
+  const porQue = [motivos.has('otroCliente') && 'otro cliente', motivos.has('banco') && 'banco no habilitado'].filter(Boolean).join(' o ');
+  const n = conservados.length;
+  const textoConservados = `${n === 1 ? 'PDF' : 'PDFs'} para volver a procesar (${porQue})`;
+  const principal = n === 0
+    ? `<span class="balances-num">${cantidad}</span> ${cantidad === 1 ? 'PDF cargado' : 'PDFs cargados'}`
+    : n === cantidad
+      ? `<span class="balances-num">${n}</span> ${textoConservados}`
+      : `<span class="balances-num">${cantidad}</span> PDFs cargados · <span class="balances-num">${n}</span> ${n === 1 ? 'es' : 'son'} para volver a procesar (${porQue})`;
+  el.contadorArchivos.innerHTML = [principal, ...avisos].join(' · ');
 
   el.listaArchivos.innerHTML = balancesEstado.archivos
     .map((archivo, i) => `
@@ -772,13 +797,17 @@ async function balancesSeguirProceso(cliente, totalPdfs) {
 // ya se guardaron o tienen su propio camino (los protegidos se reenvían desde archivosCorrida).
 // Los PDF agregados después de la corrida (por ejemplo, antes de "Volver a consultar") no se tocan.
 function balancesLimpiarListaTrasResultado(data) {
-  const paraReprocesar = new Set(
-    (data.fallos || [])
-      .filter(f => ['CUIT_OTRO_CLIENTE', 'BANCO_NO_HABILITADO'].includes(f.codigo))
-      .map(f => balancesNombreComparable(f.archivo))
-  );
+  const paraReprocesar = new Map();
+  (data.fallos || []).forEach(f => {
+    const motivo = f.codigo === 'CUIT_OTRO_CLIENTE' ? 'otroCliente' : f.codigo === 'BANCO_NO_HABILITADO' ? 'banco' : '';
+    if (motivo) paraReprocesar.set(balancesNombreComparable(f.archivo), motivo);
+  });
   balancesEstado.archivos = balancesEstado.archivos.filter(a =>
     !balancesEstado.archivosCorrida.includes(a) || paraReprocesar.has(balancesNombreComparable(a.name)));
+  // Se recuerda por qué quedó cada uno, para el contador del Paso 2
+  balancesEstado.paraReprocesar = new Map(balancesEstado.archivos
+    .filter(a => balancesEstado.archivosCorrida.includes(a))
+    .map(a => [a, paraReprocesar.get(balancesNombreComparable(a.name))]));
   balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
   balancesRenderizarListaArchivos();
 }
@@ -854,7 +883,7 @@ async function balancesResolverPdfsConClave(cliente, data) {
     yaVistos.add(nombre);
 
     const archivo = balancesEstado.archivosCorrida.find(a => a.name === nombre);
-    if (!archivo) continue; // no está en memoria (por ejemplo, se recargó la página): queda en "Problemas a revisar"
+    if (!archivo) continue; // no está en memoria (por ejemplo, se recargó la página): queda en "No se guardaron"
     pendientes.push(archivo);
   }
 
@@ -1049,15 +1078,18 @@ function balancesMostrarError(err) {
   balancesMostrarSeccionEstado(false);
   balancesMostrarSeccionResultados(true);
   el.resultadoSubtitulo.textContent = '';
-  el.resultadoResumen.innerHTML = `
-    <div class="balances-mensaje balances-mensaje-error">
-      No se pudo completar el proceso: ${balancesEscapar(err.message)}
-    </div>
-  `;
+  // Tiempo agotado o conexión perdida durante el seguimiento: el servidor puede seguir procesando.
+  // No es un fallo: va en tono alerta y la acción principal pasa a ser "Volver a consultar el estado".
+  const sigue = !!err.puedeReconsultar;
+  el.resultadoResumen.innerHTML = sigue
+    ? `<div class="balances-mensaje balances-mensaje-alerta">${balancesEscapar(err.message)}</div>`
+    : `<div class="balances-mensaje balances-mensaje-error">No se pudo completar el proceso: ${balancesEscapar(err.message)}</div>`;
   el.resultadoAvisos.innerHTML = '';
   el.resultadoFallos.innerHTML = '';
   el.linkTabla.hidden = true;
-  el.btnReconsultar.hidden = !err.puedeReconsultar; // se ofrece volver a consultar si falló el seguimiento (tiempo agotado o conexión perdida)
+  el.btnReconsultar.hidden = !sigue; // se ofrece volver a consultar si falló el seguimiento (tiempo agotado o conexión perdida)
+  el.btnReconsultar.classList.toggle('balances-boton-primario', sigue);
+  el.btnNuevaCarga.classList.toggle('balances-boton-primario', !sigue);
   console.error('Error procesando:', err);
 }
 
@@ -1120,7 +1152,7 @@ function balancesEsperarResultado(cliente, totalPdfsSubidos) {
         esperaPedidaMs = (err.esperaMs ?? null);
         console.error(`Falló la consulta de estado (${fallosSeguidos} seguidas):`, err);
         if (fallosSeguidos > BALANCES_REINTENTOS_ESPERA_MS.length) {
-          const errConexion = new Error('Se perdió la conexión mientras se consultaba el estado.');
+          const errConexion = new Error('Se perdió la conexión mientras se consultaba el estado. El servidor puede seguir procesando: consultá el estado en unos minutos.');
           errConexion.puedeReconsultar = true;
           reject(errConexion);
           return;
@@ -1128,7 +1160,7 @@ function balancesEsperarResultado(cliente, totalPdfsSubidos) {
       }
 
       if (Date.now() - inicio > timeoutMs) {
-        const errTimeout = new Error('El proceso está tardando demasiado. Probá consultar el estado más tarde.');
+        const errTimeout = new Error('El servidor sigue procesando. Consultá el estado en unos minutos.');
         errTimeout.puedeReconsultar = true;
         reject(errTimeout);
         return;
@@ -1149,6 +1181,8 @@ function balancesEsperarResultado(cliente, totalPdfsSubidos) {
 
 function balancesMostrarSeccionEstado(mostrar) {
   el.btnReconsultar.hidden = true;
+  el.btnReconsultar.classList.remove('balances-boton-primario');
+  el.btnNuevaCarga.classList.add('balances-boton-primario');
   el.seccionEstado.hidden = !mostrar;
   el.seccionResultados.hidden = true;
   el.btnProcesar.disabled = true;
@@ -1161,12 +1195,12 @@ function balancesTraerAVista(elemento) {
   elemento.scrollIntoView({ block: 'nearest', behavior: suave ? 'smooth' : 'auto' });
 }
 
-// `avance` (opcional): { hecho, total } para el subtítulo "Resumen N de M"; sin eso el subtítulo queda vacío
+// `avance` (opcional): { hecho, total } para "N de M leídos", al lado del texto de estado; sin eso queda vacío
 function balancesActualizarProgreso(porcentaje, texto, avance) {
   el.barraProgreso.style.width = `${porcentaje}%`;
   el.estadoTexto.textContent = texto;
   el.estadoSubtitulo.innerHTML = avance
-    ? `Resumen <span class="balances-num">${Number(avance.hecho) || 0}</span> de <span class="balances-num">${Number(avance.total) || 0}</span>`
+    ? `<span class="balances-num">${Number(avance.hecho) || 0}</span> de <span class="balances-num">${Number(avance.total) || 0}</span> leídos`
     : '';
 }
 
@@ -1180,19 +1214,16 @@ function balancesMostrarResultado(data) {
   balancesMostrarSeccionResultados(true);
 
   const fallos = data.fallos || [];
-  const huboFallos = fallos.length > 0;
+  // El fallo de la hoja RESULTADOS no es de un PDF: va en su propia tarjeta, arriba, aunque haya otros problemas
+  const esDeHoja = fallo => String(fallo.archivo || '').trim() === BALANCES_ARCHIVO_HOJA;
+  const fallosHoja = fallos.filter(esDeHoja);
+  const fallosPdf = fallos.filter(fallo => !esDeHoja(fallo));
 
   // "Con problemas" = archivos distintos en la lista de fallos (no la cantidad de renglones)
   const totalPdfs = data.total_pdfs || 0;
   const conProblemas = balancesContarArchivos(fallos);
   const guardados = Math.max(totalPdfs - conProblemas, 0);
-  // Las tres cifras ya dicen cuántos se guardaron: solo queda la frase del caso especial
-  let textoResumen = '';
-  if (huboFallos && conProblemas === 0) {
-    const guardadosTexto = totalPdfs === 1 ? 'Se guardó 1 resumen' : `Se guardaron ${totalPdfs} resúmenes`;
-    textoResumen = `${guardadosTexto}, pero hubo un problema al actualizar la hoja. Revisá el detalle.`;
-  }
-  const gruposFallos = balancesAgruparFallos(fallos);
+  const gruposFallos = balancesAgruparFallos(fallosPdf);
 
   // Tipos de aviso según el comienzo del mensaje; los no reconocidos van a "otros" (nunca se descartan)
   const gruposAvisos = {
@@ -1206,52 +1237,48 @@ function balancesMostrarResultado(data) {
     let tipo = 'otros';
     if (mensaje.startsWith('Ya había un resumen cargado')) tipo = 'reemplazados';
     else if (mensaje.startsWith('Sin movimientos')) tipo = 'sinMovimientos';
-    else if (mensaje.startsWith('Los totales impresos por el banco no coinciden')) tipo = 'totales';
-    // "Sin movimientos" se compacta por cuenta más abajo; acá se guarda el aviso tal cual
-    if (tipo === 'sinMovimientos') { gruposAvisos.sinMovimientos.push(aviso); return; }
-    // Cada renglón: nombre de archivo, chip del banco, cuenta y mensaje
-    gruposAvisos[tipo].push(`
-    <li>
-      <span class="balances-archivo" title="${balancesEscapar(aviso.archivo)}">${balancesEscapar(aviso.archivo)}</span>
-      <span>${balancesChipBanco(aviso.banco)} cuenta ${balancesEscapar(aviso.cuenta)} (${balancesEscapar(aviso.moneda)}) · ${balancesEscapar(aviso.mensaje)}</span>
-    </li>
-  `);
+    else if (mensaje.startsWith(BALANCES_PREFIJO_TOTALES)) tipo = 'totales';
+    gruposAvisos[tipo].push(aviso);
   });
 
   // "Sin movimientos": un renglón por cuenta (banco + cuenta + moneda) con la cantidad de resúmenes
   // y la lista de archivos; se agrupa acá, al pintar, sin guardar nada nuevo
   const renglonesSinMovimientos = balancesCompactarSinMovimientos(gruposAvisos.sinMovimientos);
 
-  // Arriba: subtítulo (solo en el caso especial), las tres cifras (número en fuente mono) y "Por qué no se guardaron"
-  el.resultadoSubtitulo.textContent = textoResumen;
+  // Arriba: las tres cifras, el fallo de la hoja y los totales que no coinciden (siempre a la vista)
+  el.resultadoSubtitulo.textContent = '';
   el.resultadoResumen.innerHTML = `
     <div class="balances-cifras">
       <div class="balances-cifra balances-cifra-exito"><div class="balances-cifra-etiqueta">Guardados</div><div class="balances-cifra-valor">${guardados}</div></div>
       <div class="balances-cifra balances-cifra-alerta"><div class="balances-cifra-etiqueta">Con problemas</div><div class="balances-cifra-valor">${conProblemas}</div></div>
       <div class="balances-cifra"><div class="balances-cifra-etiqueta">Reemplazados</div><div class="balances-cifra-valor">${gruposAvisos.reemplazados.length}</div></div>
     </div>
-  ` + balancesArmarPorQue(gruposFallos, guardados);
+  ` + balancesArmarTarjetaHoja(fallosHoja, guardados) + balancesArmarTarjetaTotales(gruposAvisos.totales);
 
-  // Enlace a la Tabla de datos del mismo cliente, si se guardó algo
+  // Enlace a Saldos por cuenta del mismo cliente, si se guardó algo
   const cliente = (balancesEstado.ultimoProceso && balancesEstado.ultimoProceso.cliente) || el.selectCliente.value;
   el.linkTabla.href = `tabla-datos.html?cliente=${encodeURIComponent(cliente)}`;
   el.linkTabla.hidden = guardados === 0 || !cliente;
 
-  // El número del desplegable cuenta archivos, como "Con problemas" (con solo el fallo de la hoja, 1)
-  el.resultadoFallos.innerHTML = balancesArmarDesplegable('Problemas a revisar', fallos, 'error', false,
-    balancesArmarGruposFallos(gruposFallos), conProblemas || fallos.length);
+  // "No se guardaron": una sola tarjeta con cada causa, qué hacer y sus archivos
+  el.resultadoFallos.innerHTML = balancesArmarNoSeGuardaron(gruposFallos, guardados, conProblemas || fallosPdf.length);
+  // Abajo, cerrados: "Sin movimientos" y "Otros avisos". Los reemplazados quedan solo como cifra.
   el.resultadoAvisos.innerHTML =
-    balancesArmarDesplegable('Totales que no coinciden', gruposAvisos.totales, 'alerta') +
     balancesArmarDesplegable('Sin movimientos', renglonesSinMovimientos, 'info') +
-    balancesArmarDesplegable('Otros avisos', gruposAvisos.otros, 'info') +
-    balancesArmarDesplegable('Resúmenes reemplazados', gruposAvisos.reemplazados, 'info');
+    balancesArmarDesplegable('Otros avisos', gruposAvisos.otros, 'info', false,
+      `<div class="balances-desplegable-filas">${gruposAvisos.otros.map(aviso => balancesFila({
+        banco: aviso.banco, cuenta: aviso.cuenta, moneda: aviso.moneda, archivo: aviso.archivo, texto: aviso.mensaje,
+      })).join('')}</div>`);
 }
 
+// Comienzo del mensaje de los avisos de totales que no coinciden (lo arma el servidor)
+const BALANCES_PREFIJO_TOTALES = 'Los totales impresos por el banco no coinciden';
+
 // Cantidad de archivos distintos en una lista de fallos. "Hoja RESULTADOS" no es un PDF: no cuenta,
-// pero su fallo se sigue mostrando en "Problemas a revisar".
+// pero su fallo se muestra en su propia tarjeta.
 function balancesContarArchivos(fallos) {
   return new Set(
-    fallos.map(fallo => String(fallo.archivo || '').trim()).filter(archivo => archivo !== 'Hoja RESULTADOS')
+    fallos.map(fallo => String(fallo.archivo || '').trim()).filter(archivo => archivo !== BALANCES_ARCHIVO_HOJA)
   ).size;
 }
 
@@ -1271,108 +1298,168 @@ function balancesListaConY(items) {
   return items.length > 1 ? `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}` : items.join('');
 }
 
-// Chips "Galicia 9", "Nación 7"… con los archivos distintos de cada banco, en el orden de BALANCES_BANCOS
-function balancesChipsPorBanco(fallos) {
-  const porBanco = new Map();
-  fallos.forEach(fallo => {
-    const banco = String(fallo.banco || '').trim();
-    if (!banco) return;
-    if (!porBanco.has(banco)) porBanco.set(banco, []);
-    porBanco.get(banco).push(fallo);
-  });
-  const orden = banco => {
-    const i = BALANCES_BANCOS.findIndex(b => balancesClaveBanco(b) === balancesClaveBanco(banco));
-    return i === -1 ? BALANCES_BANCOS.length : i;
-  };
-  return [...porBanco.keys()]
-    .sort((a, b) => orden(a) - orden(b))
-    .map(banco => balancesChipBanco(banco, balancesContarArchivos(porBanco.get(banco))))
-    .join('');
+// 1523400.5 → "1.523.400,50"
+function balancesImporte(numero) {
+  return Number(numero).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Cuadro "Por qué no se guardaron": un renglón por grupo con archivos (cantidad, causa y ayuda).
-// Sin grupos con archivos no se muestra.
-function balancesArmarPorQue(grupos, guardados) {
-  const conArchivos = grupos.filter(grupo => grupo.archivos > 0);
-  if (conArchivos.length === 0) return '';
+// Lee un importe escrito por el servidor ("400", "1523400.5" o "1.523.400,50"). null si no se entiende.
+function balancesLeerImporte(texto) {
+  const t = String(texto || '').trim();
+  let n = NaN;
+  if (/^-?\d+(\.\d+)?$/.test(t)) n = Number(t);
+  else if (/^-?\d{1,3}(\.\d{3})*(,\d+)?$/.test(t)) n = Number(t.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+
+// Fila de las tarjetas de aviso (patrón de Facturas): en negrita el chip del banco y la cuenta (o el
+// archivo, si no se conoce la cuenta); debajo una etiqueta corta opcional y el archivo en gris; abajo el texto.
+// Recibe { banco, cuenta, moneda, archivo, etiqueta, texto, oculta }.
+function balancesFila(f) {
+  const archivo = String(f.archivo || '').trim();
+  const cuenta = String(f.cuenta || '').trim();
+  const moneda = String(f.moneda || '').trim();
+  const chip = String(f.banco || '').trim() ? balancesChipBanco(f.banco) : '';
+  const principal = cuenta ? `cuenta ${cuenta}${moneda ? ` (${moneda})` : ''}` : (archivo || 'Archivo sin nombre');
+  const conArchivo = cuenta && archivo;
+  const det = (f.etiqueta || conArchivo)
+    ? `<div class="mn-det">${f.etiqueta ? `<span class="mn-motivo">${balancesEscapar(f.etiqueta)}</span>` : ''}${conArchivo ? `<span class="mn-archivo" title="${balancesEscapar(archivo)}">${balancesEscapar(archivo)}</span>` : ''}</div>`
+    : '';
+  const texto = String(f.texto || '').trim();
+  return `
+    <div class="mn-fila"${f.oculta ? ' hidden' : ''}><i aria-hidden="true">▤</i>
+      <div class="mn-cuerpo">
+        <div class="mn-emisor" title="${balancesEscapar(principal)}">${chip}${balancesEscapar(principal)}</div>
+        ${det}${texto ? `<div class="mn-texto">${balancesEscapar(texto)}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+// Encabezado de tarjeta de aviso: marca, título y contador (sin contador si `cantidad` es null)
+function balancesCabeceraTarjeta(marca, titulo, cantidad) {
+  return `<h3 class="mn-head"><i aria-hidden="true">${marca}</i> ${balancesEscapar(titulo)}${cantidad === null ? '' : `<span class="badge balances-num">${cantidad}</span>`}</h3>`;
+}
+
+// Tarjeta "No se pudo actualizar la hoja RESULTADOS" (tono error). Sin ese fallo no se muestra.
+function balancesArmarTarjetaHoja(fallosHoja, guardados) {
+  if (fallosHoja.length === 0) return '';
+  const queSePaso = guardados === 0
+    ? 'La hoja RESULTADOS no se actualizó.'
+    : `${guardados === 1 ? 'Se guardó 1 resumen' : `Se guardaron ${guardados} resúmenes`}, pero la hoja RESULTADOS no se actualizó.`;
+  const detalle = [...new Set(fallosHoja.map(f => String(f.motivo || '').trim()).filter(Boolean))].join(' · ');
+  return `
+    <section class="balances-tarjeta-aviso card-aviso tono-error" role="alert">
+      ${balancesCabeceraTarjeta('!', 'No se pudo actualizar la hoja RESULTADOS', null)}
+      <p class="mn-sub">${queSePaso} Volvé a procesar más tarde.</p>
+      ${detalle ? `<p class="mn-texto">Detalle: ${balancesEscapar(detalle)}</p>` : ''}
+    </section>`;
+}
+
+// Tarjeta "Totales que no coinciden" (tono alerta, siempre abierta): el resumen se guardó, pero lo leído
+// no cuadra con lo que imprimió el banco. Si el mensaje trae la diferencia, va como etiqueta en pesos.
+function balancesArmarTarjetaTotales(avisos) {
+  if (avisos.length === 0) return '';
+  const filas = avisos.map(aviso => {
+    const mensaje = String(aviso.mensaje || '').trim();
+    const m = mensaje.match(/diferencia(?:\s+de)?\s*:?\s*\$?\s*(-?[\d.,]*\d)/i);
+    const diferencia = m ? balancesLeerImporte(m[1]) : null;
+    // Detalle: lo que sigue al comienzo fijo del mensaje, sin la diferencia (ya está en la etiqueta)
+    // y con los importes sin formato pasados a 1.234,56
+    let detalle = mensaje.startsWith(BALANCES_PREFIJO_TOTALES) ? mensaje.slice(BALANCES_PREFIJO_TOTALES.length) : mensaje;
+    if (diferencia !== null) detalle = detalle.replace(/[\s,;(]*diferencia(?:\s+de)?\s*:?\s*\$?\s*-?[\d.,]*\d\)?/i, '');
+    detalle = detalle.replace(/^[\s:,.;-]+/, '').replace(/[\s.]+$/, '')
+      .replace(/(^|[^\d.,\/-])(-?[1-9]\d*\.\d{1,2}|-?[1-9]\d{4,})(?![\d,\/-]|\.\d)/g, (todo, antes, numero) => `${antes}$\u00a0${balancesImporte(Number(numero))}`);
+    if (detalle) detalle = detalle.charAt(0).toUpperCase() + detalle.slice(1);
+    return balancesFila({
+      banco: aviso.banco, cuenta: aviso.cuenta, moneda: aviso.moneda, archivo: aviso.archivo,
+      etiqueta: diferencia === null ? '' : `Diferencia $\u00a0${balancesImporte(diferencia)}`,
+      texto: detalle,
+    });
+  }).join('');
+  return `
+    <section class="balances-tarjeta-aviso card-aviso">
+      ${balancesCabeceraTarjeta('≠', 'Totales que no coinciden', avisos.length)}
+      <p class="mn-sub">Se ${avisos.length === 1 ? 'guardó' : 'guardaron'}, pero lo leído no cuadra con lo que imprimió el banco. ${avisos.length === 1 ? 'Revisalo' : 'Revisalos'} contra el PDF.</p>
+      ${filas}
+    </section>`;
+}
+
+// Qué hacer con cada grupo, en una línea (singular o plural según `n` archivos)
+function balancesQueHacer(grupo, n, cliente) {
+  if (grupo.id === 'banco') {
+    const habilitados = balancesBancosDe(cliente);
+    const hoy = habilitados.length ? `hoy tiene ${balancesListaConY(habilitados)}` : 'hoy no tiene ningún banco';
+    return `si ${n === 1 ? 'es' : 'son'} de ${cliente}, habilitá el banco con «+ Agregar banco a un cliente» (${hoy})`;
+  }
+  if (grupo.id === 'otroCliente') {
+    return `el CUIT del PDF no es el de ${cliente}: ${n === 1 ? 'subilo' : 'subilos'} en el cliente correcto`;
+  }
+  return grupo.queHacer(n);
+}
+
+// Tarjeta "No se guardaron" (tono error, con contador de archivos). Cada causa: subtítulo con la cantidad y
+// qué hacer; debajo sus archivos (los primeros BALANCES_RENGLONES_VISIBLES y el botón "y N más").
+// Si todos los archivos de una causa traen el mismo motivo, se muestra una sola vez debajo del subtítulo.
+function balancesArmarNoSeGuardaron(grupos, guardados, cantidad) {
+  const conFallos = grupos.filter(grupo => grupo.fallos.length > 0);
+  if (conFallos.length === 0) return '';
 
   const cliente = (balancesEstado.ultimoProceso && balancesEstado.ultimoProceso.cliente) || el.selectCliente.value;
-  const renglones = conArchivos.map(grupo => {
-    let chips = '';
-    let ayuda = grupo.ayuda;
-    if (grupo.id === 'banco') {
-      chips = `<div class="balances-porque-chips">${balancesChipsPorBanco(grupo.fallos)}</div>`;
-      const habilitados = balancesBancosDe(cliente);
-      ayuda = habilitados.length
-        ? `${cliente} solo tiene habilitado ${balancesListaConY(habilitados)}.`
-        : `${cliente} no tiene ningún banco habilitado.`;
-    } else if (grupo.id === 'otroCliente') {
-      ayuda = `El CUIT impreso en el PDF no es el de ${cliente}.`;
-    }
-    return `
-      <div class="balances-porque-causa">
-        <div class="balances-porque-num">${grupo.archivos}</div>
-        <div>
-          <p class="balances-porque-texto">${balancesEscapar(grupo.causa)}</p>
-          ${chips}
-          <p class="balances-porque-ayuda">${balancesEscapar(ayuda)}</p>
-        </div>
-      </div>
-    `;
-  });
-
-  // Pregunta destacada: nada guardado, algún fallo de banco no habilitado o de otro cliente, y solo fallos
-  // de banco no habilitado, sin texto u otro cliente
-  const conFallos = id => grupos.find(grupo => grupo.id === id).fallos.length > 0;
-  const soloEsosGrupos = grupos.every(grupo => grupo.fallos.length === 0 || ['banco', 'sinTexto', 'otroCliente'].includes(grupo.id));
-  let pregunta = '';
-  if (guardados === 0 && (conFallos('banco') || conFallos('otroCliente')) && soloEsosGrupos) {
-    pregunta = conFallos('otroCliente')
-      ? '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de este cliente. <b>¿Elegiste el cliente correcto?</b> Cambiá el cliente arriba y tocá Procesar de nuevo.</p>'
-      : '<p class="balances-porque-pregunta">💡 Ninguno de los resúmenes leídos era de un banco de este cliente. <b>¿Elegiste el cliente correcto?</b> Si los bancos son de este cliente, agregalos con «+ Agregar banco a un cliente» y tocá Procesar de nuevo.</p>';
-  }
-
-  return `
-    <section class="balances-porque">
-      <h3>Por qué no se guardaron</h3>
-      ${renglones.join('')}
-      ${pregunta}
-    </section>
-  `;
-}
-
-// Contenido de "Problemas a revisar": un recuadro por grupo con sus renglones (archivo y motivo tal como
-// viene de n8n). Se ven los primeros BALANCES_RENGLONES_VISIBLES; el resto, con el botón "y N más".
-function balancesArmarGruposFallos(grupos) {
-  return `<div class="balances-grupos-fallos">${grupos.filter(grupo => grupo.fallos.length > 0).map(grupo => {
-    const renglones = grupo.fallos.map((fallo, i) => `
-      <li${i >= BALANCES_RENGLONES_VISIBLES ? ' hidden' : ''}>
-        <span class="balances-archivo">${balancesEscapar(fallo.archivo)}</span>
-        <span class="balances-motivo">${balancesEscapar(fallo.motivo)}</span>
-      </li>
-    `).join('');
+  const causas = conFallos.map(grupo => {
+    const n = grupo.archivos || grupo.fallos.length;
+    const motivos = [...new Set(grupo.fallos.map(f => String(f.motivo || '').trim()))];
+    const motivoComun = motivos.length === 1 ? motivos[0] : '';
+    const filas = grupo.fallos.map((fallo, i) => balancesFila({
+      banco: fallo.banco, cuenta: fallo.cuenta, moneda: fallo.moneda, archivo: fallo.archivo,
+      texto: motivoComun ? '' : fallo.motivo, oculta: i >= BALANCES_RENGLONES_VISIBLES,
+    })).join('');
     const resto = grupo.fallos.length - BALANCES_RENGLONES_VISIBLES;
     const boton = resto > 0
       ? `<button type="button" class="balances-link-boton balances-ver-mas" aria-expanded="false" data-resto="${resto}">y ${resto} más ▾</button>`
       : '';
     return `
-      <section class="balances-grupo-fallos balances-grupo-${grupo.tono}">
-        <h4>${balancesEscapar(grupo.titulo)} <span class="balances-grupo-cuenta">${grupo.archivos || grupo.fallos.length}</span></h4>
-        <ul>${renglones}</ul>
+      <div class="balances-causa-grupo">
+        <p class="balances-causa"><b>${balancesEscapar(grupo.titulo)} (${n})</b> · ${balancesEscapar(balancesQueHacer(grupo, n, cliente))}</p>
+        ${motivoComun ? `<p class="mn-texto balances-causa-motivo">${balancesEscapar(motivoComun)}</p>` : ''}
+        ${filas}
         ${boton}
-      </section>
-    `;
-  }).join('')}</div>`;
+      </div>`;
+  }).join('');
+
+  // Pregunta destacada: nada guardado, algún fallo de banco no habilitado o de otro cliente, y solo fallos
+  // de banco no habilitado, sin texto u otro cliente. El texto dice qué hacer con cada tipo que haya.
+  const hay = id => grupos.find(grupo => grupo.id === id).fallos.length > 0;
+  const soloEsosGrupos = grupos.every(grupo => grupo.fallos.length === 0 || ['banco', 'sinTexto', 'otroCliente'].includes(grupo.id));
+  let pregunta = '';
+  if (guardados === 0 && (hay('banco') || hay('otroCliente')) && soloEsosGrupos) {
+    const agregarBanco = 'agregá el banco con «+ Agregar banco a un cliente» y tocá Procesar de nuevo';
+    let accion;
+    if (hay('otroCliente') && hay('banco')) {
+      accion = `Los de otro cliente: cambiá el cliente arriba y procesalos de nuevo. Los de banco no habilitado: si son de ${balancesEscapar(cliente)}, ${agregarBanco}.`;
+    } else if (hay('otroCliente')) {
+      accion = 'Cambiá el cliente arriba y tocá Procesar de nuevo.';
+    } else {
+      accion = `Si los bancos son de este cliente, ${agregarBanco}.`;
+    }
+    pregunta = `<p class="balances-porque-pregunta"><b>¿Elegiste el cliente correcto?</b> ${accion}</p>`;
+  }
+
+  return `
+    <section class="balances-tarjeta-aviso card-aviso tono-error">
+      ${balancesCabeceraTarjeta('✕', 'No se guardaron', cantidad)}
+      ${causas}
+      ${pregunta}
+    </section>`;
 }
 
-// "y N más" / "Ver menos" de cada grupo de "Problemas a revisar"
+// "y N más" / "Ver menos" de cada causa de "No se guardaron"
 el.resultadoFallos.addEventListener('click', evento => {
   const boton = evento.target.closest('.balances-ver-mas');
   if (!boton) return;
   const abrir = boton.getAttribute('aria-expanded') !== 'true';
-  boton.closest('.balances-grupo-fallos')
-    .querySelectorAll(`li:nth-child(n+${BALANCES_RENGLONES_VISIBLES + 1})`)
-    .forEach(li => { li.hidden = !abrir; });
+  [...boton.closest('.balances-causa-grupo').querySelectorAll('.mn-fila')]
+    .slice(BALANCES_RENGLONES_VISIBLES)
+    .forEach(fila => { fila.hidden = !abrir; });
   boton.setAttribute('aria-expanded', String(abrir));
   boton.textContent = abrir ? 'Ver menos ▴' : `y ${boton.dataset.resto} más ▾`;
 });
@@ -1454,12 +1541,12 @@ el.btnReconsultar.addEventListener('click', async () => {
 // Volver a cargar más resúmenes sin recargar la página
 // ------------------------------------------------------------
 
+// La lista del Paso 2 no se toca: puede tener PDFs guardados a propósito para volver a procesar
+// (otro cliente o banco no habilitado). Para vaciarla está "Quitar todos".
 el.btnNuevaCarga.addEventListener('click', () => {
-  balancesEstado.archivos = [];
-  balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
-  balancesRenderizarListaArchivos();
   el.seccionResultados.hidden = true;
   el.seccionEstado.hidden = true;
+  balancesTraerAVista(el.seccionUpload);
 });
 
 // ------------------------------------------------------------

@@ -62,6 +62,28 @@
   padding: 1rem 1.25rem;
 }
 
+.tabla-estado a {
+  color: var(--balances-color-primario);
+  font-weight: 600;
+}
+
+/* "Reintentar" dentro del cartel de error: toma el color del cartel */
+.tabla-reintentar {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+
+.tabla-reintentar:focus-visible {
+  outline: 3px solid var(--tabla-acento);
+  outline-offset: 2px;
+}
+
 .tabla-seccion {
   display: flex;
   flex-direction: column;

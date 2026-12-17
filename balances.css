@@ -191,7 +191,7 @@ button:disabled {
 }
 
 button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--tabla-acento) 45%, transparent);
+  outline: 3px solid var(--tabla-acento);
   outline-offset: 2px;
 }
 
@@ -206,8 +206,25 @@ button:focus-visible {
   color: var(--balances-color-primario);
   font-weight: 600;
   font-size: 0.9rem;
-  padding: 0;
+  padding: 0.25rem 0;
   cursor: pointer;
+}
+
+/* "Reintentar" dentro de un cartel de error: toma el color del cartel */
+.balances-mensaje .balances-link-boton {
+  color: inherit;
+  text-decoration: underline;
+}
+
+#balances-clientes-error {
+  margin: 0.75rem 0 0;
+}
+
+/* "Ver en la Tabla de datos" en las acciones del resultado */
+.balances-link-tabla {
+  color: var(--balances-color-primario);
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .balances-link-boton:hover:not(:disabled),
@@ -314,6 +331,24 @@ button:focus-visible {
   background: color-mix(in srgb, var(--tabla-acento) 8%, transparent);
 }
 
+.balances-dropzone:focus-visible {
+  outline: 3px solid var(--tabla-acento);
+  outline-offset: 2px;
+}
+
+.balances-procesando .balances-dropzone:hover {
+  border-color: var(--balances-color-borde);
+  background: var(--tabla-superficie-2);
+}
+
+/* Mientras se procesa, el Paso 2 queda bloqueado */
+.balances-procesando .balances-dropzone,
+.balances-procesando .balances-lista-archivos,
+.balances-procesando .balances-lista-cabecera {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .balances-dropzone p {
   margin: 0;
   font-size: 0.9rem;
@@ -398,6 +433,13 @@ button:focus-visible {
   background: var(--tabla-acento);
   border-radius: 999px;
   transition: width 0.3s ease;
+}
+
+/* "Cliente · N resúmenes": qué se está procesando (los pasos 1 y 2 quedan ocultos) */
+.balances-estado-que {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .balances-estado-tag {
@@ -750,6 +792,10 @@ button:focus-visible {
   margin-bottom: 0.9rem;
   font-size: 0.9rem;
   color: var(--balances-color-texto-secundario);
+}
+
+.balances-dialogo-mostrar[hidden] {
+  display: none;
 }
 
 #balances-dialogo-mensaje:not(:empty) {

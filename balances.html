@@ -66,11 +66,17 @@
         </div>
       </div>
 
+      <!-- Error al cargar la lista de clientes (lo muestra balances.js) -->
+      <p id="balances-clientes-error" class="balances-mensaje balances-mensaje-error" role="alert" hidden>
+        No se pudieron cargar los clientes.
+        <button id="balances-btn-reintentar-clientes" type="button" class="balances-link-boton">Reintentar</button>
+      </p>
+
       <!-- "Bancos habilitados" + un chip por banco (lo arma balances.js) -->
       <div id="balances-bancos-habilitados" class="balances-chips-linea"></div>
 
       <div class="balances-alta-enlaces">
-        <button id="balances-btn-alta-cliente" type="button" class="balances-link-boton" aria-expanded="false" aria-controls="balances-alta-cliente">+ Agregar cliente</button>
+        <button id="balances-btn-alta-cliente" type="button" class="balances-link-boton" aria-expanded="false" aria-controls="balances-alta-cliente">+ Agregar cliente a Balances</button>
         <button id="balances-btn-alta-banco" type="button" class="balances-link-boton" aria-expanded="false" aria-controls="balances-alta-banco">+ Agregar banco a un cliente</button>
       </div>
 
@@ -99,23 +105,17 @@
           </div>
 
           <div class="balances-acciones">
-            <button id="balances-btn-confirmar-cliente" type="button" class="balances-boton-primario">Agregar cliente</button>
             <button id="balances-btn-cancelar-cliente" type="button">Cancelar</button>
+            <button id="balances-btn-confirmar-cliente" type="button" class="balances-boton-primario">Agregar cliente</button>
           </div>
         </div>
 
         <div id="balances-alta-banco" class="balances-alta" hidden>
           <h3>Agregar banco a un cliente</h3>
-          <p class="balances-nota">Se muestran los bancos que ya tiene el cliente elegido arriba; tildá los que faltan.</p>
 
           <div class="balances-campo">
             <span class="balances-campo-titulo">Cliente</span>
             <strong id="balances-alta-banco-cliente"></strong>
-          </div>
-
-          <div class="balances-campo">
-            <span class="balances-campo-titulo">Bancos habilitados</span>
-            <div id="balances-alta-banco-chips" class="balances-chips"></div>
           </div>
 
           <div class="balances-campo" role="group" aria-labelledby="balances-alta-banco-bancos-titulo">
@@ -124,8 +124,8 @@
           </div>
 
           <div class="balances-acciones">
-            <button id="balances-btn-confirmar-banco" type="button" class="balances-boton-primario">Agregar bancos</button>
             <button id="balances-btn-cancelar-banco" type="button">Cancelar</button>
+            <button id="balances-btn-confirmar-banco" type="button" class="balances-boton-primario">Agregar bancos</button>
           </div>
         </div>
 
@@ -138,7 +138,7 @@
       <h2>Paso 2 <b>Subí los resúmenes bancarios</b></h2>
       <p class="balances-nota">Podés subir todos los PDFs juntos, de cualquier banco. El sistema detecta a cuál corresponde cada uno.</p>
 
-      <div id="balances-zona-drop" class="balances-dropzone">
+      <div id="balances-zona-drop" class="balances-dropzone" tabindex="0" role="button">
         <p>Arrastrá los PDFs acá, o hacé clic para elegirlos</p>
         <input type="file" id="balances-input-archivos" accept="application/pdf" multiple hidden>
       </div>
@@ -158,6 +158,7 @@
     <!-- Estado / progreso -->
     <section id="balances-seccion-estado" class="balances-card" hidden>
       <h2>Procesando <b id="balances-estado-subtitulo"></b></h2>
+      <p id="balances-estado-que" class="balances-estado-que"></p>
       <div id="balances-barra-progreso" class="balances-barra-progreso">
         <div id="balances-barra-progreso-relleno" class="balances-barra-progreso-relleno"></div>
       </div>
@@ -175,6 +176,8 @@
       <div id="balances-resultado-avisos"></div>
 
       <div class="balances-acciones">
+        <a id="balances-link-tabla" class="balances-link-tabla" href="tabla-datos.html" hidden>Ver en la Tabla de datos</a>
+
         <button id="balances-btn-reconsultar" type="button" hidden>
           Volver a consultar el estado
         </button>
@@ -202,11 +205,15 @@
         <input type="checkbox" id="balances-dialogo-mostrar"> Mostrar contraseña
       </label>
 
+      <label id="balances-dialogo-para-todos" class="balances-dialogo-mostrar" hidden>
+        <input type="checkbox" id="balances-dialogo-para-todos-input" checked> Usar esta contraseña para los demás PDF protegidos de esta carga
+      </label>
+
       <div id="balances-dialogo-mensaje" role="alert" aria-live="polite"></div>
 
       <div class="balances-acciones">
-        <button id="balances-dialogo-desbloquear" type="submit" class="balances-boton-primario">Desbloquear</button>
         <button id="balances-dialogo-omitir" type="button">Omitir</button>
+        <button id="balances-dialogo-desbloquear" type="submit" class="balances-boton-primario">Desbloquear</button>
       </div>
     </form>
   </dialog>

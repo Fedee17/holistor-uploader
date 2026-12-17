@@ -10,14 +10,13 @@
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css"></noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estilos-base.css">
-<script src="sesion.js"></script>
+<link rel="stylesheet" href="estilos-base.css?v=20261217">
+<script src="sesion.js?v=20261217"></script>
 <style>
   /* 16/12/2026: Facturas usa los colores, la fuente y la barra de estilos-base.css (igual que las otras páginas,
-     con modo oscuro). Ningún color suelto: todo sale de --balances-*, --tabla-* o de estos --fac-*. */
+     con modo oscuro). Ningún color suelto: todo sale de --balances-*, --tabla-* o de estos --fac-*
+     (--fac-lila y --fac-lila-fondo están en estilos-base.css). */
   :root {
-    --fac-lila: #3730a3;
-    --fac-lila-fondo: color-mix(in srgb, var(--fac-lila) 9%, var(--balances-color-superficie));
     --fac-azul-fondo: color-mix(in srgb, var(--balances-color-primario) 10%, var(--balances-color-superficie));
     --fac-borde-exito: color-mix(in srgb, var(--balances-color-exito) 35%, var(--balances-color-superficie));
     --fac-borde-error: color-mix(in srgb, var(--balances-color-error) 35%, var(--balances-color-superficie));
@@ -25,8 +24,6 @@
     --fac-borde-azul: color-mix(in srgb, var(--balances-color-primario) 35%, var(--balances-color-superficie));
     --fac-borde-lila: color-mix(in srgb, var(--fac-lila) 30%, var(--balances-color-superficie));
   }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fac-lila: #b4b8ff; --fac-lila-fondo: color-mix(in srgb, var(--fac-lila) 14%, var(--balances-color-superficie)); } }
-  :root[data-theme="dark"] { --fac-lila: #b4b8ff; --fac-lila-fondo: color-mix(in srgb, var(--fac-lila) 14%, var(--balances-color-superficie)); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { min-height: 100vh; padding: 0 0 2rem; }
   .container { max-width: 760px; margin: 0 auto; padding: 1.5rem 1rem 0; }
@@ -144,29 +141,8 @@
   .b-otro_cliente { background: var(--fac-lila-fondo); color: var(--fac-lila); }
   .b-cargar_manual { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
   .b-gemini_json_invalido { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
-  /* 17/12/2026: tarjeta "Facturas que requieren carga manual" — fondo normal con borde ámbar; cada fila: emisor e importe, motivo corto y Ver PDF. */
-  /* 17/12/2026: el mismo diseño sirve para todas las tarjetas de aviso (error, carga manual, otro cliente, lectura dudosa,
-     discrepancias): fondo normal, franja de color a la izquierda, contador y una línea que explica qué hacer. */
-  .card-aviso { border-left: 3px solid var(--tono); --tono: var(--balances-color-alerta); --tono-fondo: var(--balances-color-alerta-fondo); }
-  .card-aviso.tono-error { --tono: var(--balances-color-error); --tono-fondo: var(--balances-color-error-fondo); }
-  .card-aviso.tono-lila { --tono: var(--fac-lila); --tono-fondo: var(--fac-lila-fondo); }
-  .mn-head { display:flex; align-items:center; gap:8px; }
-  .mn-head > i { color: var(--tono); }
-  .mn-head .badge { margin-left:auto; background: var(--tono-fondo); color: var(--tono); font-weight:600; }
-  .mn-texto { font-size:12px; color:var(--balances-color-texto-secundario); margin-top:3px; line-height:1.4; white-space:normal; }
-  .mn-texto strong { color:var(--balances-color-texto); font-weight:600; }
-  .mn-sub { font-size:13px; color:var(--balances-color-texto-secundario); margin:-4px 0 10px; }
-  .mn-fila { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:0.5px solid var(--balances-color-borde); }
-  .mn-fila > i { font-size:18px; color:var(--balances-color-texto-secundario); flex-shrink:0; }
-  .mn-cuerpo { flex:1; min-width:0; }
-  .mn-emisor { font-size:14px; font-weight:600; color:var(--balances-color-texto); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .mn-det { display:flex; align-items:center; gap:8px; margin-top:3px; font-size:12px; color:var(--balances-color-texto-secundario); min-width:0; }
-  .mn-motivo { flex-shrink:0; padding:1px 8px; border-radius:6px; background: var(--tono-fondo); color: var(--tono); font-weight:600; }
-  .mn-archivo { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-  .mn-total { font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--balances-color-texto); }
-  .mn-fila .btn-s { padding:5px 12px; font-size:12px; white-space:nowrap; }
-  .mn-nota { font-size:12px; color:var(--balances-color-texto-secundario); padding-top:10px; border-top:0.5px solid var(--balances-color-borde); }
-  @media (max-width: 560px) { .mn-fila { flex-wrap:wrap; } .mn-cuerpo { flex-basis:calc(100% - 30px); } .mn-total { margin-left:30px; } .mn-fila .btn-s { margin-left:auto; } }
+  /* 17/12/2026: las tarjetas de aviso (.card-aviso, .tono-error, .tono-lila y las filas .mn-*) se mudaron a estilos-base.css
+     para usarlas también en las otras páginas. */
   .concil-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding: 2px 0; }
 
   /* Cartel "Tenés un PRN listo" (PRN generado que todavía no se descargó) */
@@ -237,7 +213,7 @@
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="balances.html">Cargar resúmenes</a>
-            <a href="tabla-datos.html">Tabla de datos</a>
+            <a href="tabla-datos.html">Saldos por cuenta</a>
           </div>
         </div>
       </div>

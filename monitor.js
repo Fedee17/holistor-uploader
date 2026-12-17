@@ -21,7 +21,7 @@ const MONITOR_ESTADOS = {
   menos_de_6_meses: { texto: 'Menos de 6 meses', tono: 'info', orden: 5 },
 };
 const MONITOR_ESTADO_VACIO = { texto: '—', tono: 'info', orden: 6 };
-const MONITOR_SIN_ARCHIVO = { texto: 'Sin archivo', tono: 'info', orden: 7 };
+const MONITOR_SIN_ARCHIVO = { texto: 'Sin cálculo', tono: 'info', orden: 7 };
 
 const monitorEl = {
   cargando: document.getElementById('monitor-cargando'),
@@ -42,7 +42,6 @@ const monitorEl = {
   mensaje: document.getElementById('monitor-mensaje'),
   calculados: document.getElementById('monitor-calculados'),
   resumenOk: document.getElementById('monitor-resumen-ok'),
-  resumenMal: document.getElementById('monitor-resumen-mal'),
   calculadosDetalle: document.getElementById('monitor-calculados-detalle'),
   calculadosVer: document.getElementById('monitor-calculados-ver'),
   calculadosLista: document.getElementById('monitor-calculados-lista'),
@@ -126,7 +125,7 @@ function monitorNumero(valor) {
 function monitorPesos(valor) {
   const n = monitorNumero(valor);
   if (n === null) return '—';
-  return '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return '$\u00a0' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function monitorPorcentaje(valor) {
@@ -276,7 +275,7 @@ function monitorClasificar() {
 
   return base.map(c => {
     if (!c.cuit) return c;
-    if (porCuit[c.cuit] > 1) return { ...c, tipo: 'error', texto: `Hay ${porCuit[c.cuit]} archivos de este cliente: dejá uno` };
+    if (porCuit[c.cuit] > 1) return { ...c, tipo: 'error', repetido: true, texto: `Hay ${porCuit[c.cuit]} archivos de este cliente: dejá uno` };
     const baja = (monitorDatos?.clientes_baja || []).find(b => String(b.cuit) === c.cuit);
     if (baja) return { ...c, tipo: 'error', baja: baja.cliente, texto: ' · dado de baja: reactivalo en ' };
     const cliente = monitorClientePorCuit(c.cuit);
@@ -287,15 +286,24 @@ function monitorClasificar() {
 
 const MONITOR_ORDEN_CHIP = { error: 0, nuevo: 1, cliente: 2 };
 
+// Nombre corto de un chip rojo: el cliente cargado o "CUIT 20-…"; el nombre del archivo si no tiene CUIT o está repetido.
+function monitorQuienEsArchivo(c) {
+  const cuit = c.cuit || monitorCuitDelNombre(c.archivo.name);
+  if (!cuit || c.repetido) return c.archivo.name;
+  const cliente = monitorClientePorCuit(cuit);
+  return cliente ? cliente.cliente : `CUIT ${monitorCuit(cuit)}`;
+}
+
 function monitorDibujarChips() {
   const clasificados = monitorClasificar();
   // Primero los rojos, después los ámbar, después los grises: un archivo con problema no queda escondido al final.
   const enOrden = clasificados.map((c, i) => ({ c, i })).sort((a, b) => MONITOR_ORDEN_CHIP[a.c.tipo] - MONITOR_ORDEN_CHIP[b.c.tipo] || a.i - b.i);
   monitorEl.chips.innerHTML = enOrden.map(({ c, i }) => {
-    // En los chips rojos va también el nombre del archivo, para saber cuál sacar (o el del cliente, si está dado de baja).
+    // En los chips rojos va también de quién es, para saber cuál sacar: el cliente o el CUIT del nombre del archivo
+    // (el nombre completo queda en el title). Sin CUIT, o con archivos repetidos del mismo CUIT, va el nombre del archivo.
     const texto = c.baja ? `<strong>${monitorEscapar(c.baja)}</strong>${monitorEscapar(c.texto)}<a href="monitor-clientes.html" target="_blank" rel="noopener">Clientes</a>`
       : c.tipo === 'error'
-      ? `<span class="monitor-chip-archivo">${monitorEscapar(c.archivo.name)}</span> ${monitorEscapar(c.texto)}`
+      ? `<span class="monitor-chip-archivo">${monitorEscapar(monitorQuienEsArchivo(c))}</span> ${monitorEscapar(c.texto)}`
       : monitorEscapar(c.texto);
     return `<li class="monitor-chip monitor-chip-${c.tipo}" title="${monitorEscapar(c.archivo.name)}">
       <span>${texto}</span>
@@ -371,11 +379,14 @@ let monitorDialogoGuardando = false;
 // Devuelve una promesa: 'guardado' o 'salteado'.
 function monitorPedirAlta(archivo, cuit) {
   monitorEl.dialogoArchivo.textContent = archivo.name;
+  monitorEl.dialogoArchivo.title = archivo.name;
   monitorEl.dialogoCuitTexto.textContent = monitorCuit(cuit);
   monitorEl.dialogoCuitTexto.dataset.cuit = cuit;
   monitorEl.dialogoNombre.value = '';
   monitorEl.dialogoCategoria.value = '';
   monitorEl.dialogoInicio.value = '';
+  monitorEl.dialogoInicio.max = monitorMesActual();
+  monitorEl.dialogoInicio.setCustomValidity('');
   monitorDialogoMensaje('');
   monitorDialogoBloquear(false);
   return new Promise(resolver => {
@@ -384,6 +395,19 @@ function monitorPedirAlta(archivo, cuit) {
     monitorEl.dialogoNombre.focus();
   });
 }
+
+// Mes de hoy, 'AAAA-MM': el inicio en el monotributo no puede ser posterior.
+function monitorMesActual() {
+  const hoy = new Date();
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// Un mes posterior al actual no se acepta: el aviso sale al tocar Guardar.
+function monitorValidarInicio() {
+  const inicio = monitorEl.dialogoInicio.value;
+  monitorEl.dialogoInicio.setCustomValidity(inicio && inicio > monitorMesActual() ? 'No puede ser un mes posterior al actual.' : '');
+}
+monitorEl.dialogoInicio.addEventListener('input', monitorValidarInicio);
 
 function monitorDialogoMensaje(texto) {
   monitorEl.dialogoMensaje.textContent = texto;
@@ -419,6 +443,7 @@ monitorEl.dialogo.addEventListener('cancel', e => {
 monitorEl.dialogoForm.addEventListener('submit', async e => {
   e.preventDefault();
   if (monitorDialogoGuardando) return;
+  monitorValidarInicio();
   if (!monitorEl.dialogoForm.reportValidity()) return;
 
   const cuerpo = {
@@ -501,6 +526,10 @@ function monitorMostrarProgreso(paso, listos = 0, total = 0) {
 function monitorMarcarOcupado(ocupado) {
   monitorOcupado = ocupado;
   monitorEl.zonaDrop.classList.toggle('monitor-dropzone-bloqueada', ocupado);
+  // Mientras se calcula se ve solo el avance: sin zona de carga ni archivos con problema (no se mandan).
+  monitorEl.zonaDrop.hidden = ocupado;
+  monitorEl.problemas.hidden = ocupado;
+  monitorEl.chips.classList.toggle('monitor-chips-ocupado', ocupado);
   monitorDibujarChips();
 }
 
@@ -585,26 +614,32 @@ async function monitorCalcular() {
 // Resumen en una línea; la lista de archivos queda cerrada adentro de "Ver los N archivos".
 function monitorDibujarCalculados() {
   const n = monitorCalculados.length;
-  const m = monitorNoCalculados.length;
   monitorEl.calculados.hidden = n === 0;
   // El mes va solo si todos se calcularon hasta el mismo.
   const periodos = [...new Set(monitorCalculados.map(x => x.periodo))];
   const hasta = periodos.length === 1 && monitorPeriodoValido(periodos[0]) ? ` hasta ${monitorMes(periodos[0])}` : '';
   monitorEl.resumenOk.textContent = `✓ ${n} ${n === 1 ? 'calculado' : 'calculados'}${hasta}`;
-  monitorEl.resumenMal.textContent = m ? `· ${m} ${m === 1 ? 'no calculado' : 'no calculados'}` : '';
   monitorEl.calculadosVer.textContent = n === 1 ? 'Ver el archivo' : `Ver los ${n} archivos`;
+  // El mes por fila va solo si no es el mismo para todos (si es el mismo, ya está en el resumen).
   monitorEl.calculadosLista.innerHTML = monitorCalculados.map(x =>
-    `<li><span class="monitor-no-calculado-archivo">${monitorEscapar(x.cliente || x.nombre || '—')}</span><span>Calculado hasta ${monitorEscapar(monitorMes(x.periodo))}</span></li>`
+    `<li><span class="monitor-no-calculado-archivo">${monitorEscapar(x.cliente || x.nombre || '—')}</span>${hasta ? '' : `<span>Calculado hasta ${monitorEscapar(monitorMes(x.periodo))}</span>`}</li>`
   ).join('');
 }
 
 function monitorDibujarNoCalculados() {
   const n = monitorNoCalculados.length;
   monitorEl.noCalculados.hidden = n === 0;
-  monitorEl.noCalculadosTotal.textContent = n === 1 ? '1 archivo' : `${n} archivos`;
-  monitorEl.noCalculadosLista.innerHTML = monitorNoCalculados.map(x =>
-    `<li><span class="monitor-no-calculado-archivo">${monitorEscapar(x.nombre || '—')}</span><span>${monitorEscapar(x.motivo || '—')}</span></li>`
-  ).join('');
+  monitorEl.noCalculadosTotal.textContent = String(n);
+  // Cada fila: de quién es (cliente cargado o CUIT del nombre), el archivo en gris y el motivo.
+  const e = monitorEscapar;
+  monitorEl.noCalculadosLista.innerHTML = monitorNoCalculados.map(x => {
+    const archivo = String(x.nombre || '');
+    const cuit = monitorCuitDelNombre(archivo);
+    const cliente = cuit ? monitorClientePorCuit(cuit) : null;
+    const quien = cliente ? cliente.cliente : cuit ? `CUIT ${monitorCuit(cuit)}` : (archivo || '—');
+    const det = quien !== archivo && archivo ? `<div class="mn-det"><span class="mn-archivo" title="${e(archivo)}">${e(archivo)}</span></div>` : '';
+    return `<div class="mn-fila"><div class="mn-cuerpo"><div class="mn-emisor" title="${e(quien)}">${e(quien)}</div>${det}<div class="mn-texto">${e(x.motivo || '—')}</div></div></div>`;
+  }).join('');
 }
 
 // ------------------------------------------------------------
@@ -667,8 +702,8 @@ function monitorCoincide(fila, busqueda) {
   return digitos.length >= 4 && cuit.replace(/\D/g, '').includes(digitos);
 }
 
-const MONITOR_FILTRO_ENTRE = { pasan: ' entre los que pasan el tope', cerca: ' entre los de 80 % o más', sin: ' entre los sin cálculo' };
-const MONITOR_FILTRO_VACIO = { pasan: 'Ningún cliente pasa el tope.', cerca: 'Ningún cliente está en 80 % o más.', sin: 'Todos los clientes tienen cálculo de este período.' };
+const MONITOR_FILTRO_ENTRE = { pasan: ' entre los que pasan el tope', cerca: ' entre los cerca o en alerta', sin: ' entre los sin cálculo' };
+const MONITOR_FILTRO_VACIO = { pasan: 'Ningún cliente pasa el tope.', cerca: 'Ningún cliente está cerca del tope ni en alerta.', sin: 'Todos los clientes tienen cálculo de este período.' };
 
 function monitorDibujarResultado() {
   if (!monitorDatos) return;
@@ -692,7 +727,7 @@ function monitorDibujarResultado() {
   monitorEl.cifras.innerHTML =
     cifra('todos', 'Clientes') +
     cifra('pasan', 'Pasan el tope', 'error') +
-    cifra('cerca', '80 % o más', 'alerta') +
+    cifra('cerca', 'Cerca o en alerta', 'alerta') +
     cifra('sin', `Sin cálculo de ${valido ? monitorMes(periodo) : '—'}`);
   if (enfocada) {
     const boton = monitorEl.cifras.querySelector(`[data-filtro="${enfocada}"]`);
@@ -1102,7 +1137,7 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
     <td class="monitor-num">${e(monitorPesos(tope))}</td>
     <td>${pct}</td>
     <td>${corresponde}</td>
-    <td><span class="monitor-estado monitor-tono-${estado.tono}">${e(estado.texto)}</span></td>
+    <td><span class="monitor-estado monitor-tono-${estado.tono}">${e(estado.texto)}</span>${corresponde !== '—' ? `<div class="monitor-sub monitor-solo-celular">Le corresponde: ${corresponde}</div>` : ''}</td>
   </tr>`;
 }
 

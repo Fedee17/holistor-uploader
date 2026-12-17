@@ -33,9 +33,15 @@ function sesionEncabezados() {
   return { [SESION_ENCABEZADO]: sesionClave() };
 }
 
-// Hojas de estilo: sesion.css siempre; estilos-base.css (los colores) solo mientras
-// se ve el ingreso en páginas que no la cargan (Facturas), para no cambiarles nada.
-const sesionTraeBase = !!document.querySelector('link[href$="estilos-base.css"]');
+// Hojas de estilo: sesion.css siempre; estilos-base.css (los colores) solo mientras se ve
+// el ingreso en una página que no la cargue (hoy las 7 páginas la cargan: queda como resguardo).
+// Versión: sesion.css y el resguardo de estilos-base.css llevan la misma marca ?v=… con la que
+// la página cargó este archivo, así no hay un segundo número que mantener. Al cambiar un archivo
+// compartido se sube la marca en todas las páginas (buscar y reemplazar "?v=20261217").
+const sesionVersion = document.currentScript && document.currentScript.src
+  ? new URL(document.currentScript.src).search : '';
+// "*=" (contiene) y no "$=" (termina en): con la versión el href termina en "?v=…".
+const sesionTraeBase = !!document.querySelector('link[href*="estilos-base.css"]');
 function sesionHoja(href) {
   const l = document.createElement('link');
   l.rel = 'stylesheet';
@@ -45,7 +51,7 @@ function sesionHoja(href) {
   return l;
 }
 let sesionHojaBase = null;
-sesionHoja('sesion.css');
+sesionHoja('sesion.css' + sesionVersion);
 
 let sesionAlEntrar = null;     // qué hacer después de un ingreso correcto
 let sesionInertes = [];        // elementos de la página que quedaron inertes
@@ -80,7 +86,7 @@ function sesionMensaje(texto) {
 
 function sesionMostrar(mensaje) {
   document.documentElement.classList.add('sesion-bloqueada');
-  if (!sesionTraeBase && !sesionHojaBase) sesionHojaBase = sesionHoja('estilos-base.css');
+  if (!sesionTraeBase && !sesionHojaBase) sesionHojaBase = sesionHoja('estilos-base.css' + sesionVersion);
   if (!document.body) {
     document.addEventListener('DOMContentLoaded', () => sesionMostrar(mensaje), { once: true });
     return;
@@ -179,12 +185,14 @@ async function sesionFetch(url, opciones = {}) {
   return resp;
 }
 
-// "Salir": borra la clave y vuelve a la pantalla de ingreso.
+// "Salir": borra la clave y vuelve a la pantalla de ingreso. Los pedidos que salgan mientras
+// se ve el ingreso esperan la nueva clave y siguen solos (sesionFetch espera window.sesionLista).
+// Facturas tiene su propio aviso (esperarNuevoIngreso) que corre después y la reemplaza.
 document.addEventListener('click', ev => {
   const salir = ev.target.closest && ev.target.closest('.sesion-salir');
   if (!salir) return;
   ev.preventDefault();
   sesionGuardar('');
-  sesionAlEntrar = null;
+  window.sesionLista = new Promise(resolver => { sesionAlEntrar = resolver; });
   sesionMostrar();
 });

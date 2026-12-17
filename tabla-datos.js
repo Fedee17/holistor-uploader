@@ -376,6 +376,14 @@ function tablaMostrarDetalle() {
   const scroll = el.detalle.querySelector('.tabla-scroll');
   scroll.scrollLeft = scroll.scrollWidth;
   tablaTaparMesCortado(scroll);
+  scroll.addEventListener('scroll', () => {
+    scroll.classList.toggle('tabla-corrida', scroll.scrollLeft > 0);
+    // Corrida a mano: se destapa (los corrimientos que hace el navegador al cambiar el tamaño no cuentan)
+    if (!tablaRedimensionando && scroll.scrollLeft !== scroll.tablaInicial) {
+      scroll.tablaAMano = true;
+      scroll.classList.remove('tabla-tapada');
+    }
+  }, { passive: true });
 }
 
 // Al abrir, "Concepto" (fijo) suele tapar parte de un mes y quedan pedazos de números ("22.453,25" de "−3.122.453,25").
@@ -394,13 +402,26 @@ function tablaTaparMesCortado(scroll) {
   scroll.style.setProperty('--tabla-tapar', `${tapar}px`);
   scroll.classList.toggle('tabla-corrida', scroll.scrollLeft > 0);
   scroll.classList.toggle('tabla-tapada', tapar > 0);
-
-  const inicial = scroll.scrollLeft;
-  scroll.addEventListener('scroll', () => {
-    scroll.classList.toggle('tabla-corrida', scroll.scrollLeft > 0);
-    if (scroll.scrollLeft !== inicial) scroll.classList.remove('tabla-tapada');
-  }, { passive: true });
+  scroll.tablaInicial = scroll.scrollLeft;
 }
+
+// Al girar el celular o cambiar el ancho de la ventana, si la tabla no se corrió a mano,
+// vuelve a mostrar los últimos meses y se recalcula la tapa (no se pide nada al servidor)
+let tablaRedimensionando = false;
+let tablaEsperaRedimension = null;
+window.addEventListener('resize', () => {
+  tablaRedimensionando = true;
+  clearTimeout(tablaEsperaRedimension);
+  tablaEsperaRedimension = setTimeout(() => {
+    const scroll = el.detalle.querySelector('.tabla-scroll');
+    if (scroll && !scroll.tablaAMano) {
+      scroll.scrollLeft = scroll.scrollWidth;
+      tablaTaparMesCortado(scroll);
+    }
+    // El evento scroll del ajuste llega después: recién ahí se vuelven a contar los corrimientos a mano
+    requestAnimationFrame(() => requestAnimationFrame(() => { tablaRedimensionando = false; }));
+  }, 150);
+});
 
 function tablaHtmlTabla(cuenta) {
   const periodos = tablaEstado.periodos;

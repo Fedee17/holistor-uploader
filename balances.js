@@ -1303,18 +1303,9 @@ function balancesImporte(numero) {
   return Number(numero).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Lee un importe escrito por el servidor ("400", "1523400.5" o "1.523.400,50"). null si no se entiende.
-function balancesLeerImporte(texto) {
-  const t = String(texto || '').trim();
-  let n = NaN;
-  if (/^-?\d+(\.\d+)?$/.test(t)) n = Number(t);
-  else if (/^-?\d{1,3}(\.\d{3})*(,\d+)?$/.test(t)) n = Number(t.replace(/\./g, '').replace(',', '.'));
-  return Number.isFinite(n) ? n : null;
-}
-
 // Fila de las tarjetas de aviso (patrón de Facturas): en negrita el chip del banco y la cuenta (o el
 // archivo, si no se conoce la cuenta); debajo una etiqueta corta opcional y el archivo en gris; abajo el texto.
-// Recibe { banco, cuenta, moneda, archivo, etiqueta, texto, oculta }.
+// Recibe { banco, cuenta, moneda, archivo, etiqueta, texto (o textoHtml ya escapado), oculta }.
 function balancesFila(f) {
   const archivo = String(f.archivo || '').trim();
   const cuenta = String(f.cuenta || '').trim();
@@ -1325,12 +1316,12 @@ function balancesFila(f) {
   const det = (f.etiqueta || conArchivo)
     ? `<div class="mn-det">${f.etiqueta ? `<span class="mn-motivo">${balancesEscapar(f.etiqueta)}</span>` : ''}${conArchivo ? `<span class="mn-archivo" title="${balancesEscapar(archivo)}">${balancesEscapar(archivo)}</span>` : ''}</div>`
     : '';
-  const texto = String(f.texto || '').trim();
+  const texto = f.textoHtml || balancesEscapar(String(f.texto || '').trim()); // textoHtml: ya escapado
   return `
     <div class="mn-fila"${f.oculta ? ' hidden' : ''}><i aria-hidden="true">▤</i>
       <div class="mn-cuerpo">
         <div class="mn-emisor" title="${balancesEscapar(principal)}">${chip}${balancesEscapar(principal)}</div>
-        ${det}${texto ? `<div class="mn-texto">${balancesEscapar(texto)}</div>` : ''}
+        ${det}${texto ? `<div class="mn-texto">${texto}</div>` : ''}
       </div>
     </div>`;
 }
@@ -1356,24 +1347,36 @@ function balancesArmarTarjetaHoja(fallosHoja, guardados) {
 }
 
 // Tarjeta "Totales que no coinciden" (tono alerta, siempre abierta): el resumen se guardó, pero lo leído
-// no cuadra con lo que imprimió el banco. Si el mensaje trae la diferencia, va como etiqueta en pesos.
+// no cuadra con lo que imprimió el banco. El servidor manda, después del comienzo fijo y ": ", una lista
+// separada por "; " de "<DESCRIPCIÓN>: leído <n> vs total impreso <m>" (números con punto decimal).
+// Cada ítem va en una línea con los importes en pesos y la diferencia (n − m) calculada acá.
+// Un ítem que no tiene ese formato se muestra tal cual.
 function balancesArmarTarjetaTotales(avisos) {
   if (avisos.length === 0) return '';
   const filas = avisos.map(aviso => {
     const mensaje = String(aviso.mensaje || '').trim();
-    const m = mensaje.match(/diferencia(?:\s+de)?\s*:?\s*\$?\s*(-?[\d.,]*\d)/i);
-    const diferencia = m ? balancesLeerImporte(m[1]) : null;
-    // Detalle: lo que sigue al comienzo fijo del mensaje, sin la diferencia (ya está en la etiqueta)
-    // y con los importes sin formato pasados a 1.234,56
-    let detalle = mensaje.startsWith(BALANCES_PREFIJO_TOTALES) ? mensaje.slice(BALANCES_PREFIJO_TOTALES.length) : mensaje;
-    if (diferencia !== null) detalle = detalle.replace(/[\s,;(]*diferencia(?:\s+de)?\s*:?\s*\$?\s*-?[\d.,]*\d\)?/i, '');
-    detalle = detalle.replace(/^[\s:,.;-]+/, '').replace(/[\s.]+$/, '')
-      .replace(/(^|[^\d.,\/-])(-?[1-9]\d*\.\d{1,2}|-?[1-9]\d{4,})(?![\d,\/-]|\.\d)/g, (todo, antes, numero) => `${antes}$\u00a0${balancesImporte(Number(numero))}`);
-    if (detalle) detalle = detalle.charAt(0).toUpperCase() + detalle.slice(1);
+    let resto = mensaje;
+    if (mensaje.startsWith(BALANCES_PREFIJO_TOTALES)) {
+      const dosPuntos = mensaje.indexOf(':', BALANCES_PREFIJO_TOTALES.length);
+      resto = dosPuntos === -1 ? '' : mensaje.slice(dosPuntos + 1);
+    }
+    const items = resto.split(';').map(t => t.trim().replace(/\.$/, '')).filter(Boolean);
+    const diferencias = [];
+    const lineas = items.map(item => {
+      const m = item.match(/^(.*):\s*leído\s+(-?\d+(?:\.\d+)?)\s+vs\s+total impreso\s+(-?\d+(?:\.\d+)?)$/i);
+      if (!m) return balancesEscapar(item);
+      const leido = Number(m[2]);
+      const impreso = Number(m[3]);
+      const diferencia = Math.round((leido - impreso) * 100) / 100;
+      diferencias.push(diferencia);
+      return `${balancesEscapar(m[1].trim())}: leído $\u00a0${balancesImporte(leido)} · impreso $\u00a0${balancesImporte(impreso)} · diferencia $\u00a0${balancesImporte(diferencia)}`;
+    });
+    let etiqueta = '';
+    if (diferencias.length === 1 && items.length === 1) etiqueta = `Diferencia $\u00a0${balancesImporte(diferencias[0])}`;
+    else if (items.length > 1) etiqueta = `${items.length} conceptos`;
     return balancesFila({
       banco: aviso.banco, cuenta: aviso.cuenta, moneda: aviso.moneda, archivo: aviso.archivo,
-      etiqueta: diferencia === null ? '' : `Diferencia $\u00a0${balancesImporte(diferencia)}`,
-      texto: detalle,
+      etiqueta, textoHtml: lineas.join('<br>'),
     });
   }).join('');
   return `
@@ -1382,6 +1385,12 @@ function balancesArmarTarjetaTotales(avisos) {
       <p class="mn-sub">Se ${avisos.length === 1 ? 'guardó' : 'guardaron'}, pero lo leído no cuadra con lo que imprimió el banco. ${avisos.length === 1 ? 'Revisalo' : 'Revisalos'} contra el PDF.</p>
       ${filas}
     </section>`;
+}
+
+// Motivo de un fallo con la diferencia en pesos: "(diferencia +400.5)" → "(diferencia $ +400,50)"
+function balancesMotivoLegible(motivo) {
+  return String(motivo || '').trim().replace(/(diferencia\s+)([+-]?)(\d+(?:\.\d+)?)(?![\d.,])/gi,
+    (todo, palabra, signo, numero) => `${palabra}$\u00a0${signo}${balancesImporte(Number(numero))}`);
 }
 
 // Qué hacer con cada grupo, en una línea (singular o plural según `n` archivos)
@@ -1407,11 +1416,11 @@ function balancesArmarNoSeGuardaron(grupos, guardados, cantidad) {
   const cliente = (balancesEstado.ultimoProceso && balancesEstado.ultimoProceso.cliente) || el.selectCliente.value;
   const causas = conFallos.map(grupo => {
     const n = grupo.archivos || grupo.fallos.length;
-    const motivos = [...new Set(grupo.fallos.map(f => String(f.motivo || '').trim()))];
+    const motivos = [...new Set(grupo.fallos.map(f => balancesMotivoLegible(f.motivo)))];
     const motivoComun = motivos.length === 1 ? motivos[0] : '';
     const filas = grupo.fallos.map((fallo, i) => balancesFila({
       banco: fallo.banco, cuenta: fallo.cuenta, moneda: fallo.moneda, archivo: fallo.archivo,
-      texto: motivoComun ? '' : fallo.motivo, oculta: i >= BALANCES_RENGLONES_VISIBLES,
+      texto: motivoComun ? '' : balancesMotivoLegible(fallo.motivo), oculta: i >= BALANCES_RENGLONES_VISIBLES,
     })).join('');
     const resto = grupo.fallos.length - BALANCES_RENGLONES_VISIBLES;
     const boton = resto > 0

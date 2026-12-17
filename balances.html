@@ -6,7 +6,7 @@
   <title>Estudio Riorda — Cargar resúmenes</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="estilos-base.css?v=20261217">
-  <link rel="stylesheet" href="balances.css?v=20261217">
+  <link rel="stylesheet" href="balances.css?v=20261217-2">
   <script src="sesion.js?v=20261217"></script>
 </head>
 <body>
@@ -85,7 +85,6 @@
 
         <div id="balances-alta-cliente" class="balances-alta" hidden>
           <h3>Agregar cliente</h3>
-          <p class="balances-nota">Nombre tal como va a figurar en la lista, y los bancos con los que opera. Podés tildar más de uno. Solo aparecen los bancos que el sistema sabe leer.</p>
 
           <div class="balances-fila-cliente balances-fila-cliente-alta">
             <div class="balances-campo">
@@ -136,7 +135,7 @@
     <!-- Paso 2: subir PDFs -->
     <section id="balances-seccion-upload" class="balances-card">
       <h2>Paso 2 <b>Subí los resúmenes bancarios</b></h2>
-      <p class="balances-nota">Podés subir todos los PDFs juntos, de cualquier banco. El sistema detecta a cuál corresponde cada uno.</p>
+      <p class="balances-nota">Todos los PDFs juntos, de cualquier banco.</p>
 
       <div id="balances-zona-drop" class="balances-dropzone" tabindex="0" role="button">
         <p>Arrastrá los PDFs acá, o hacé clic para elegirlos</p>
@@ -157,12 +156,14 @@
 
     <!-- Estado / progreso -->
     <section id="balances-seccion-estado" class="balances-card" hidden>
-      <h2>Procesando <b id="balances-estado-subtitulo"></b></h2>
-      <p id="balances-estado-que" class="balances-estado-que"></p>
+      <h2>Procesando <b id="balances-estado-que" class="balances-estado-que"></b></h2>
       <div id="balances-barra-progreso" class="balances-barra-progreso">
         <div id="balances-barra-progreso-relleno" class="balances-barra-progreso-relleno"></div>
       </div>
-      <p id="balances-estado-texto" class="balances-estado-tag" role="status" aria-live="polite"></p>
+      <p class="balances-estado-linea">
+        <span id="balances-estado-texto" class="balances-estado-tag" role="status" aria-live="polite"></span>
+        <span id="balances-estado-subtitulo" class="balances-estado-avance"></span>
+      </p>
     </section>
 
     <!-- Resultados -->
@@ -194,7 +195,7 @@
   <dialog id="balances-dialogo-clave" class="balances-dialogo" aria-labelledby="balances-dialogo-titulo">
     <form id="balances-dialogo-form" method="dialog" autocomplete="off">
       <h2 id="balances-dialogo-titulo">PDF protegido con contraseña <strong id="balances-dialogo-archivo"></strong></h2>
-      <p class="balances-dialogo-texto balances-nota">Este resumen está protegido. Escribí la contraseña para desbloquearlo. No se guarda.</p>
+      <p class="balances-dialogo-texto balances-nota">No se guarda.</p>
 
       <div class="balances-campo">
         <label for="balances-dialogo-clave-input">Contraseña</label>
@@ -218,6 +219,6 @@
     </form>
   </dialog>
 
-  <script src="balances.js?v=20261217"></script>
+  <script src="balances.js?v=20261217-2"></script>
 </body>
 </html>

@@ -134,34 +134,39 @@
   .concil-body.open { display: block; }
   .concil-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-bottom: 0.5px solid var(--tabla-linea-suave); font-size: 12px; }
   .concil-row:last-child { border-bottom: none; }
-  .concil-key { font-family: var(--tabla-fuente-mono); font-size: 11px; color: var(--balances-color-texto-secundario); flex-shrink: 0; }
+  .concil-key { font-size: 12px; color: var(--balances-color-texto-secundario); flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .concil-denom { flex: 1; color: var(--balances-color-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .concil-total { color: var(--balances-color-texto-secundario); white-space: nowrap; font-size: 11px; }
+  .concil-total { color: var(--balances-color-texto); white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) { .concil-row { flex-wrap: wrap; } .concil-denom { flex-basis: 100%; order: -1; } }
   @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 
   .b-otro_cliente { background: var(--fac-lila-fondo); color: var(--fac-lila); }
   .b-cargar_manual { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
   .b-gemini_json_invalido { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
-  .manual-note { font-size:12px; color:var(--balances-color-alerta); margin-top:3px; line-height:1.35; }
   /* 17/12/2026: tarjeta "Facturas que requieren carga manual" — fondo normal con borde ámbar; cada fila: emisor e importe, motivo corto y Ver PDF. */
-  #cardManual { border-left: 3px solid var(--balances-color-alerta); }
+  /* 17/12/2026: el mismo diseño sirve para todas las tarjetas de aviso (error, carga manual, otro cliente, lectura dudosa,
+     discrepancias): fondo normal, franja de color a la izquierda, contador y una línea que explica qué hacer. */
+  .card-aviso { border-left: 3px solid var(--tono); --tono: var(--balances-color-alerta); --tono-fondo: var(--balances-color-alerta-fondo); }
+  .card-aviso.tono-error { --tono: var(--balances-color-error); --tono-fondo: var(--balances-color-error-fondo); }
+  .card-aviso.tono-lila { --tono: var(--fac-lila); --tono-fondo: var(--fac-lila-fondo); }
   .mn-head { display:flex; align-items:center; gap:8px; }
-  .mn-head .badge { margin-left:auto; background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
+  .mn-head > i { color: var(--tono); }
+  .mn-head .badge { margin-left:auto; background: var(--tono-fondo); color: var(--tono); font-weight:600; }
+  .mn-texto { font-size:12px; color:var(--balances-color-texto-secundario); margin-top:3px; line-height:1.4; white-space:normal; }
+  .mn-texto strong { color:var(--balances-color-texto); font-weight:600; }
   .mn-sub { font-size:13px; color:var(--balances-color-texto-secundario); margin:-4px 0 10px; }
   .mn-fila { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:0.5px solid var(--balances-color-borde); }
   .mn-fila > i { font-size:18px; color:var(--balances-color-texto-secundario); flex-shrink:0; }
   .mn-cuerpo { flex:1; min-width:0; }
   .mn-emisor { font-size:14px; font-weight:600; color:var(--balances-color-texto); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mn-det { display:flex; align-items:center; gap:8px; margin-top:3px; font-size:12px; color:var(--balances-color-texto-secundario); min-width:0; }
-  .mn-motivo { flex-shrink:0; padding:1px 8px; border-radius:6px; background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
-  .mn-motivo.largo { flex-shrink:1; white-space:normal; }
+  .mn-motivo { flex-shrink:0; padding:1px 8px; border-radius:6px; background: var(--tono-fondo); color: var(--tono); font-weight:600; }
   .mn-archivo { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .mn-total { font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--balances-color-texto); }
   .mn-fila .btn-s { padding:5px 12px; font-size:12px; white-space:nowrap; }
   .mn-nota { font-size:12px; color:var(--balances-color-texto-secundario); padding-top:10px; border-top:0.5px solid var(--balances-color-borde); }
   @media (max-width: 560px) { .mn-fila { flex-wrap:wrap; } .mn-cuerpo { flex-basis:calc(100% - 30px); } .mn-total { margin-left:30px; } .mn-fila .btn-s { margin-left:auto; } }
-  .other-note { font-size:12px; color:var(--fac-lila); margin-top:3px; line-height:1.35; }
   .concil-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding: 2px 0; }
 
   /* Cartel "Tenés un PRN listo" (PRN generado que todavía no se descargó) */
@@ -277,7 +282,7 @@
     <div id="prnListo" class="prn-listo" role="status"></div>
     <hr class="divider">
     <div class="form-row" style="margin-bottom:0.75rem;">
-      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:var(--balances-color-error);font-size:14px;"></i> Facturas PDF</label>
+      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:var(--balances-color-texto-secundario);font-size:14px;"></i> Facturas PDF</label>
       <div class="drop-zone" id="dropZone" tabindex="0" role="button">
         <i class="ti ti-file-upload"></i>
         <p><strong>Arrastrá los PDF acá</strong> o hacé clic para elegirlos</p>
@@ -364,29 +369,32 @@
   <div id="resetPanel" style="display:none; margin-bottom:1rem; text-align:right;">
     <button class="btn-reset" onclick="resetProceso()"><i class="ti ti-refresh" style="font-size:12px;"></i> Liberar proceso</button>
   </div>
-  <div class="card" id="cardFallidos" style="display:none; border-color:var(--fac-borde-error);">
-    <div class="card-header" style="color:var(--balances-color-error);"><i class="ti ti-alert-circle"></i> Facturas con error</div>
+  <div class="card card-aviso tono-error" id="cardFallidos" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-alert-circle"></i> Facturas con error<span class="badge" id="fallidosCuenta"></span></div>
+    <div class="mn-sub">No entraron al PRN. Podés reintentarlas.</div>
     <div id="listFallidos"></div>
-    <div class="btn-row" style="margin-top:1rem;">
-      <button class="btn-primary" style="background:var(--balances-color-error);" onclick="reintentar()"><i class="ti ti-refresh"></i> Reintentar fallidas</button>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn-secondary" onclick="reintentar()"><i class="ti ti-refresh"></i> Reintentar las que fallaron</button>
     </div>
   </div>
 
-  <div class="card" id="cardManual" style="display:none;">
-    <div class="card-header mn-head"><i class="ti ti-hand-click" style="color:var(--balances-color-alerta);"></i> Facturas para cargar a mano<span class="badge" id="manualCuenta"></span></div>
+  <div class="card card-aviso" id="cardManual" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-hand-click"></i> Facturas para cargar a mano<span class="badge" id="manualCuenta"></span></div>
     <div class="mn-sub">No entraron al PRN: cargalas a mano en Holistor.</div>
     <div id="listManual"></div>
   </div>
-  <div class="card" id="cardOtroCliente" style="display:none; border-color:var(--fac-borde-lila); background:var(--fac-lila-fondo);">
-    <div class="card-header" style="color:var(--fac-lila);"><i class="ti ti-user-exclamation"></i> Facturas omitidas por posible otro cliente</div>
+  <div class="card card-aviso tono-lila" id="cardOtroCliente" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-user-exclamation"></i> Facturas que parecen de otro cliente<span class="badge" id="otroClienteCuenta"></span></div>
+    <div class="mn-sub">No entraron a este PRN. Revisá si se subieron en el cliente correcto.</div>
     <div id="listOtroCliente"></div>
   </div>
-  <div class="card" id="cardDiscrepancias" style="display:none; border-color:var(--fac-borde-lila); background:var(--fac-lila-fondo);">
-    <div class="card-header" style="color:var(--fac-lila);"><i class="ti ti-git-compare"></i> Discrepancias con la planilla de proveedores</div>
+  <div class="card card-aviso tono-lila" id="cardDiscrepancias" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-git-compare"></i> Diferencias con la planilla de proveedores<span class="badge" id="discrepanciasCuenta"></span></div>
     <div id="listDiscrepancias"></div>
   </div>
-  <div class="card" id="cardBajaConfianza" style="display:none; border-color:var(--fac-borde-alerta); background:var(--balances-color-alerta-fondo);">
-    <div class="card-header" style="color:var(--balances-color-alerta);"><i class="ti ti-zoom-question"></i> Facturas con baja confianza de lectura</div>
+  <div class="card card-aviso" id="cardBajaConfianza" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-zoom-question"></i> Facturas con lectura dudosa<span class="badge" id="bajaConfianzaCuenta"></span></div>
+    <div class="mn-sub">Compará estos datos con el PDF antes de importar.</div>
     <div id="listBajaConfianza" style="max-height:220px; overflow-y:auto;"></div>
   </div>
   <div class="card" id="cardConciliacion" style="display:none;">
@@ -3428,14 +3436,14 @@ function irAlResultado() {
 
 function buildConcilSection(icon, title, items, style) {
   if (!items.length) return '';   // ag1-12: las secciones vacías no se muestran
-  const rows = items.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.clave||'')}</span><span class="concil-denom">${escapeHtml(it.denominacion||it.denominacion_emisor||'')}</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = items.slice(0,150).map(it => { const c = claveLegible(it.clave); return `<div class="concil-row"><span class="concil-key" title="${escapeHtml(it.clave||'')}">${escapeHtml(c.cbte)}</span><span class="concil-denom">${escapeHtml(it.denominacion||it.denominacion_emisor||(c.cuit ? 'CUIT ' + c.cuit : ''))}</span><span class="concil-total">${escapeHtml(importeLegible(it.total))}</span></div>`; }).join('');
   const extra = items.length > 150 ? `<div style="text-align:center;padding:8px;font-size:11px;color:var(--tabla-texto-3);">…y ${items.length-150} más</div>` : '';
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-${icon} concil-icon ci-${style}"></i><span class="concil-title">${title}</span><span class="concil-badge cb-${style}">${items.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${items.length ? rows+extra : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
 function buildRevisarSection(items) {
   if (!items.length) return '';   // ag1-12
-  const rows = items.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.clave||'')}</span><span class="concil-denom">${escapeHtml(it.denominacion||'')}</span><span class="concil-total" style="color:var(--balances-color-alerta);">ARCA ${escapeHtml(formatoImporte(it.total_registro)||'—')} · PRN ${escapeHtml(formatoImporte(it.total_extraido)||'—')}</span></div>`).join('');
+  const rows = items.slice(0,150).map(it => { const c = claveLegible(it.clave); return `<div class="concil-row"><span class="concil-key" title="${escapeHtml(it.clave||'')}">${escapeHtml(c.cbte)}</span><span class="concil-denom">${escapeHtml(it.denominacion||(c.cuit ? 'CUIT ' + c.cuit : ''))}</span><span class="concil-total" style="color:var(--balances-color-alerta);">ARCA ${escapeHtml(importeLegible(it.total_registro)||'—')} · PRN ${escapeHtml(importeLegible(it.total_extraido)||'—')}</span></div>`; }).join('');
   const extra = items.length > 150 ? `<div style="text-align:center;padding:8px;font-size:11px;color:var(--tabla-texto-3);">…y ${items.length-150} más</div>` : '';
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-alert-octagon concil-icon ci-warn"></i><span class="concil-title">Total a revisar — clave OK, importe difiere</span><span class="concil-badge cb-warn">${items.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${items.length ? rows+extra : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
@@ -3448,7 +3456,7 @@ function buildNaSection(noEnArca) {
   const rows = noEnArca.slice(0,150).map(it => {
     const _url = _drivePorNombre(it.pdf || '');
     const _link = _url ? ` <a href="${escapeHtml(_url)}" target="_blank" rel="noopener" style="font-size:12px;white-space:nowrap;">Ver PDF</a>` : '';
-    return `<div class="concil-row"><span class="concil-key">${escapeHtml(it.pdf||'')}${_link}</span><span class="concil-denom">${escapeHtml(it.emisor||'')}</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`;
+    return `<div class="concil-row"><span class="concil-denom">${escapeHtml(it.emisor||_sinPrefijoCuit(it.pdf||''))}</span><span class="concil-total">${escapeHtml(importeLegible(it.total))}</span>${_link}</div>`;
   }).join('');
   const _carpeta = (typeof CARPETA_NO_EN_ARCA_URL === 'string' && CARPETA_NO_EN_ARCA_URL) ? ` <a href="${escapeHtml(CARPETA_NO_EN_ARCA_URL)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="font-size:12px;font-weight:normal;white-space:nowrap;">Abrir carpeta en Drive</a>` : '';
   return `<div class="concil-section" id="concilNoEnArca"><div class="concil-head"><i class="ti ti-clock-pause concil-icon ci-warn"></i><span class="concil-title">Omitidas del PRN — no figuran en ARCA. Cargar a mano en Holistor${_carpeta}</span><span class="concil-badge cb-warn">${noEnArca.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${noEnArca.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
@@ -3513,7 +3521,8 @@ function mostrarFallidos(fallidos) {
   _reintentoPeriodo = periodo;
   document.getElementById('cardFallidos').style.display = 'block';
   const itemsFallidos = fallidos.map(splitNombreMotivo);
-  renderListaDetalle('listFallidos', itemsFallidos, 'b-error', 'error', 'manual-note', 'Error sin motivo informado');
+  document.getElementById('listFallidos').innerHTML = renderFilasFactura(itemsFallidos.map(it => ({ archivo: it.pdf_nombre, texto: it.motivo || 'Error sin motivo informado' })));
+  _ponerCuenta('fallidosCuenta', itemsFallidos.length);
 }
 
 
@@ -3561,22 +3570,36 @@ function normalizarListaResultado(data, claves) {
   });
 }
 
-function renderListaDetalle(containerId, items, badgeClass, badgeText, noteClass, defaultNote) {
-  const el = document.getElementById(containerId);
-  if (!el) return;
-  el.innerHTML = (items || []).map(it => {
-    const nom = it.pdf_nombre || it.pdf || it.nombre || String(it || '');
-    const _urlDrive = _drivePorNombre(nom);
-    const mot = it.motivo || '';
-    const acc = it.accion_requerida || '';
-    const nota = acc || mot || defaultNote || '';
-    return `<div class="history-item" style="align-items:flex-start;">
-      <i class="ti ti-file-type-pdf" style="font-size:15px;color:var(--balances-color-error);flex-shrink:0;margin-top:2px;"></i>
-      <span class="history-name" style="white-space:normal;line-height:1.35;">${escapeHtml(nom)}${nota ? `<div class="${noteClass}">${escapeHtml(nota)}</div>` : ''}</span>
-      ${_urlDrive ? ` <a href="${escapeHtml(_urlDrive)}" target="_blank" rel="noopener" style="font-size:12px;">Ver en Drive</a>` : ''}
-      <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
-    </div>`;
+// 17/12/2026: filas de factura de las tarjetas de aviso. Cada fila: emisor (o el archivo), etiqueta corta opcional,
+// archivo en gris, texto del motivo, importe y Ver PDF. Recibe { archivo, emisor, total, etiqueta, texto }.
+function renderFilasFactura(filas) {
+  return (filas || []).map(f => {
+    const archivo = _sinPrefijoCuit(f.archivo || '');
+    const titulo = f.emisor || archivo || 'Sin nombre';
+    const url = _drivePorNombre(f.archivo || '');
+    const total = importeLegible(f.total);
+    const det = (f.etiqueta || (f.emisor && archivo))
+      ? `<div class="mn-det">${f.etiqueta ? `<span class="mn-motivo">${escapeHtml(f.etiqueta)}</span>` : ''}${f.emisor && archivo ? `<span class="mn-archivo" title="${escapeHtml(archivo)}">${escapeHtml(archivo)}</span>` : ''}</div>` : '';
+    return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
+      <div class="mn-cuerpo"><div class="mn-emisor" title="${escapeHtml(titulo)}">${escapeHtml(titulo)}</div>${det}${f.texto ? `<div class="mn-texto">${f.textoHtml ? f.texto : escapeHtml(f.texto)}</div>` : ''}</div>
+      ${total ? `<span class="mn-total">$ ${escapeHtml(total)}</span>` : ''}
+      ${url ? `<a class="btn-s" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ver PDF</a>` : ''}</div>`;
   }).join('');
+}
+function _ponerCuenta(id, n) { const el = document.getElementById(id); if (el) el.textContent = n ? String(n) : ''; }
+// 17/12/2026: "60500" -> "60.500,00". Solo convierte números sin formato (enteros o con 1-2 decimales tras el punto);
+// "2.420,00" o "1.500" (miles con punto) quedan como vienen.
+function importeLegible(v) {
+  const t = String(v == null ? '' : v).trim();
+  if (/^-?\d+(\.\d{1,2})?$/.test(t)) return formatoImporte(Number(t));
+  return t;
+}
+// 17/12/2026: clave "30990355521-1-62-3210" -> "Factura A 00062-00003210". Si el código no se conoce, queda la clave.
+const _TIPOS_CBTE = { 1:'Factura A', 2:'Nota de débito A', 3:'Nota de crédito A', 6:'Factura B', 7:'Nota de débito B', 8:'Nota de crédito B', 11:'Factura C', 12:'Nota de débito C', 13:'Nota de crédito C', 51:'Factura M', 52:'Nota de débito M', 53:'Nota de crédito M' };
+function claveLegible(clave) {
+  const m = String(clave || '').match(/^(\d{11})-(\d+)-(\d+)-(\d+)$/);
+  if (!m || !_TIPOS_CBTE[Number(m[2])]) return { cbte: String(clave || ''), cuit: '' };
+  return { cbte: `${_TIPOS_CBTE[Number(m[2])]} ${m[3].padStart(5, '0')}-${m[4].padStart(8, '0')}`, cuit: `${m[1].slice(0,2)}-${m[1].slice(2,10)}-${m[1].slice(10)}` };
 }
 
 // 17/12/2026: las "no figuran en ARCA" que NO están en la tarjeta de carga manual (una sola regla para la tarjeta y la Conciliación).
@@ -3594,22 +3617,21 @@ function mostrarCargaManual(items, noEnArca) {
   // 17/12/2026: cada fila muestra emisor e importe (los trae la lista no_en_arca del servidor), un motivo corto y Ver PDF.
   const _na = new Map((Array.isArray(noEnArca) ? noEnArca : []).map(x => [titNorm(_sinPrefijoCuit(x && x.pdf)), x]));
   let hayNoArca = false;
-  const filas = items.map(it => {
+  const filas = renderFilasFactura(items.map(it => {
     const nom = it.pdf_nombre || it.pdf || it.nombre || String(it || '');
-    const extra = _na.get(titNorm(_sinPrefijoCuit(nom))) || {};
-    const esNoArca = it.tipo_error === 'no_en_arca' || !!_na.get(titNorm(_sinPrefijoCuit(nom)));
+    const extra = _na.get(titNorm(_sinPrefijoCuit(nom)));
+    const esNoArca = it.tipo_error === 'no_en_arca' || !!extra;
     if (esNoArca) hayNoArca = true;
-    const emisor = it.emisor || it.denominacion_emisor || extra.emisor || '';
-    const total = it.total || it.total_extraido || extra.total || '';
-    const motivo = esNoArca ? 'No figura en ARCA' : (it.motivo || it.accion_requerida || it.accion || 'Revisar');
-    const url = _drivePorNombre(nom);
-    const archivo = _sinPrefijoCuit(nom);
-    return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
-      <div class="mn-cuerpo"><div class="mn-emisor" title="${escapeHtml(emisor || archivo)}">${escapeHtml(emisor || archivo)}</div>
-      <div class="mn-det"><span class="mn-motivo${motivo.length > 40 ? ' largo' : ''}">${escapeHtml(motivo)}</span>${emisor ? `<span class="mn-archivo" title="${escapeHtml(archivo)}">${escapeHtml(archivo)}</span>` : ''}</div></div>
-      ${total ? `<span class="mn-total">$ ${escapeHtml(formatoImporte(total))}</span>` : ''}
-      ${url ? `<a class="btn-s" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ver PDF</a>` : ''}</div>`;
-  }).join('');
+    const motivo = String(it.motivo || it.accion_requerida || it.accion || '');
+    const sinRubro = /^sin rubro/i.test(motivo.trim());
+    return {
+      archivo: nom,
+      emisor: it.emisor || it.denominacion_emisor || (extra && extra.emisor) || '',
+      total: it.total || it.total_extraido || (extra && extra.total) || '',
+      etiqueta: esNoArca ? 'No figura en ARCA' : (sinRubro ? 'Sin rubro' : ''),
+      texto: esNoArca ? '' : (sinRubro ? motivo.trim().replace(/^sin rubro\s*:?\s*/i, '').replace(/^./, c => c.toUpperCase()) : motivo)
+    };
+  }));
   const faltan = _noEnArcaFueraDeTarjeta(items, noEnArca);
   const notas = [];
   if (hayNoArca) notas.push('Si alguna ya está en ARCA, subí el Excel actualizado y reprocesá.');
@@ -3628,7 +3650,8 @@ function mostrarOtroCliente(items) {
   const _selC = document.getElementById('selCliente');
   const _cuitSel = _selC && _selC.value ? String(_selC.value) : '';
   if (_cuitSel) items = items.map(it => (it && typeof it.motivo === 'string' && it.motivo.indexOf('cliente ?') >= 0) ? Object.assign({}, it, { motivo: it.motivo.replace('cliente ?', 'cliente ' + _cuitSel) }) : it);
-  renderListaDetalle('listOtroCliente', items, 'b-otro_cliente', 'omitida', 'other-note', 'No entra al PRN de este cliente.');
+  document.getElementById('listOtroCliente').innerHTML = renderFilasFactura(items.map(it => ({ archivo: it.pdf_nombre || it.pdf || '', texto: it.motivo || it.accion_requerida || '' })));
+  _ponerCuenta('otroClienteCuenta', items.length);
 }
 
 function mostrarDiscrepancias(items) {
@@ -3639,30 +3662,27 @@ function mostrarDiscrepancias(items) {
   const labels = { rubro: 'Rubro', pcia: 'Provincia', rubro_forzado: 'Rubro (forzado)' };
   // 02/11/2026 (pedido del estudio): la lista va plegada, con un encabezado que dice cuántas hay.
   // Con 35 discrepancias (un cliente, 2026-09) la lista abierta alargaba demasiado la página.
-  const filas = items.map(it => {
+  const filas = renderFilasFactura(items.map(it => {
     const tipoLbl = labels[it.tipo] || it.tipo || '';
     const forzado = it.tipo === 'rubro_forzado';
-    return `<div class="history-item" style="align-items:flex-start;">
-      <i class="ti ti-alert-triangle" style="font-size:15px;color:var(--fac-lila);flex-shrink:0;margin-top:2px;"></i>
-      <span class="history-name" style="white-space:normal;line-height:1.35;">
-        ${escapeHtml(it.pdf || '')} — CUIT ${escapeHtml(it.cuit || '')}
-        <div class="other-note">${tipoLbl}: la planilla de proveedores dice <strong>${escapeHtml(it.proveedores || '')}</strong> y en el PDF se leyó <strong>${escapeHtml(it.gemini || '')}</strong>${forzado ? ' (se usó la planilla: rubro fijo)' : ' (se usó lo leído en el PDF)'}</div>
-      </span>
-    </div>`;
-  }).join('');
+    return { archivo: it.pdf || '', etiqueta: tipoLbl, textoHtml: true,
+      texto: `Planilla: <strong>${escapeHtml(it.proveedores || '—')}</strong> · PDF: <strong>${escapeHtml(it.gemini || '—')}</strong> · ${forzado ? 'se usó la planilla (rubro fijo)' : 'se usó lo leído en el PDF'}${it.cuit ? ` · CUIT ${escapeHtml(it.cuit)}` : ''}` };
+  }));
+  _ponerCuenta('discrepanciasCuenta', items.length);
   document.getElementById('listDiscrepancias').innerHTML =
-    `<div style="cursor:pointer;font-size:13px;font-weight:600;color:var(--fac-lila);" onclick="toggleDiscrepanciasLista()">`
-    + `${items.length} discrepancia${items.length !== 1 ? 's' : ''} — tocá para ver/ocultar <i class="ti ti-chevron-down" id="discrepanciasChevron" style="font-size:12px;"></i></div>`
-    + `<div id="discrepanciasLista" style="display:none; margin-top:6px; max-height:280px; overflow-y:auto;">${filas}</div>`;
+    `<button type="button" class="btn-l" style="color:var(--balances-color-primario);padding:0 0 6px;" aria-expanded="false" onclick="toggleDiscrepanciasLista(this)">`
+    + `${items.length === 1 ? 'Ver la diferencia' : `Ver las ${items.length} diferencias`} <i class="ti ti-chevron-down" id="discrepanciasChevron" style="font-size:12px;"></i></button>`
+    + `<div id="discrepanciasLista" style="display:none; max-height:320px; overflow-y:auto;">${filas}</div>`;
 }
 
-function toggleDiscrepanciasLista() {
+function toggleDiscrepanciasLista(boton) {
   const lista = document.getElementById('discrepanciasLista');
   const chevron = document.getElementById('discrepanciasChevron');
   if (!lista) return;
   const abierta = lista.style.display !== 'none';
   lista.style.display = abierta ? 'none' : 'block';
   if (chevron) chevron.className = abierta ? 'ti ti-chevron-down' : 'ti ti-chevron-up';
+  if (boton) boton.setAttribute('aria-expanded', abierta ? 'false' : 'true');
 }
 
 function mostrarBajaConfianza(items) {
@@ -3670,15 +3690,8 @@ function mostrarBajaConfianza(items) {
   if (!card) return;
   if (!items || !items.length) { card.style.display = 'none'; return; }
   card.style.display = 'block';
-  document.getElementById('listBajaConfianza').innerHTML = items.map(it => {
-    return `<div class="history-item" style="align-items:flex-start;">
-      <i class="ti ti-zoom-question" style="font-size:15px;color:var(--balances-color-alerta);flex-shrink:0;margin-top:2px;"></i>
-      <span class="history-name" style="white-space:normal;line-height:1.35;">
-        ${escapeHtml(it.pdf || '')}
-        <div class="other-note">${escapeHtml(it.motivo || 'Sin motivo especificado.')}</div>
-      </span>
-    </div>`;
-  }).join('');
+  document.getElementById('listBajaConfianza').innerHTML = renderFilasFactura(items.map(it => ({ archivo: it.pdf || '', texto: it.motivo || 'Sin motivo especificado.' })));
+  _ponerCuenta('bajaConfianzaCuenta', items.length);
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -3707,7 +3720,7 @@ function mostrarAvisoSubida(texto) {
 function buildFileListHTML() {
   return files.map((f,i) => `
     <div class="file-item">
-      <i class="ti ti-file-type-pdf" style="font-size:16px;color:var(--balances-color-error);flex-shrink:0;"></i>
+      <i class="ti ti-file-type-pdf" style="font-size:16px;color:var(--balances-color-texto-secundario);flex-shrink:0;"></i>
       ${(f.status === 'error' && f.error)
         ? `<div style="flex:1;min-width:0;"><span class="file-name" style="display:block;">${escapeHtml(f.name)}</span><span style="display:block;font-size:12px;color:var(--balances-color-error);line-height:1.4;">${escapeHtml(f.error)}</span></div>`
         : `<span class="file-name">${escapeHtml(f.name)}</span>`}
@@ -3747,7 +3760,7 @@ function renderHistory() {
   }
   el.innerHTML = historialSubidas.map(h => `
     <div class="history-item">
-      <i class="ti ti-file-type-pdf" style="font-size:15px;color:var(--balances-color-error);flex-shrink:0;"></i>
+      <i class="ti ti-file-type-pdf" style="font-size:15px;color:var(--balances-color-texto-secundario);flex-shrink:0;"></i>
       <span class="history-name">${escapeHtml(h.name)}</span>
       <span class="history-time">${escapeHtml(h.time)}</span>
       <span class="badge ${h.ok?'b-done':'b-error'}">${h.ok?'subido':'error'}</span>

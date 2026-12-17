@@ -48,7 +48,6 @@
 }
 
 .balances-num {
-  font-family: var(--tabla-fuente-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
@@ -210,9 +209,9 @@ button:focus-visible {
   cursor: pointer;
 }
 
-/* "Reintentar" dentro de un cartel de error: toma el color del cartel */
+/* "Reintentar" dentro de un cartel: color de enlace, para que se distinga del texto del cartel */
 .balances-mensaje .balances-link-boton {
-  color: inherit;
+  color: var(--balances-color-primario);
   text-decoration: underline;
 }
 
@@ -220,7 +219,7 @@ button:focus-visible {
   margin: 0.75rem 0 0;
 }
 
-/* "Ver en la Tabla de datos" en las acciones del resultado */
+/* "Ver en Saldos por cuenta" en las acciones del resultado */
 .balances-link-tabla {
   color: var(--balances-color-primario);
   font-weight: 600;
@@ -249,7 +248,7 @@ button:focus-visible {
 }
 
 .balances-alta h3 {
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.75rem;
   font-size: 1rem;
 }
 
@@ -411,9 +410,14 @@ button:focus-visible {
 .balances-lista-archivos .balances-archivo-quitar {
   background: none;
   border: none;
-  color: var(--balances-color-error);
+  color: var(--balances-color-texto-secundario);
   font-weight: 700;
   padding: 0 0.25rem;
+}
+
+/* Rojo solo al pasar el mouse: quitar no es un error */
+.balances-lista-archivos .balances-archivo-quitar:hover:not(:disabled) {
+  color: var(--balances-color-error);
 }
 
 /* ---------- Barra de progreso ---------- */
@@ -437,9 +441,21 @@ button:focus-visible {
 
 /* "Cliente · N resúmenes": qué se está procesando (los pasos 1 y 2 quedan ocultos) */
 .balances-estado-que {
-  margin: 0;
-  font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* Debajo de la barra: qué está haciendo y "N de M leídos" */
+.balances-estado-linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+
+.balances-estado-avance {
+  font-size: 0.85rem;
+  color: var(--balances-color-texto-secundario);
 }
 
 .balances-estado-tag {
@@ -568,175 +584,118 @@ button:focus-visible {
   vertical-align: middle;
 }
 
-.balances-archivo {
-  font-family: var(--tabla-fuente-mono);
-  font-size: 0.75rem;
-  color: var(--balances-color-texto-secundario);
-  white-space: nowrap;
-  max-width: 230px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding-top: 0.15rem;
-}
-
 /* Renglón compacto por cuenta ("Sin movimientos"): una sola columna, con la lista de archivos
-   en mono gris chica debajo del texto; se corta en varias líneas para no desbordar */
+   en gris chica debajo del texto; se corta en varias líneas para no desbordar */
 .balances-desplegable li.balances-cuenta-compacta {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.2rem;
 }
 
 .balances-archivos-lista {
-  font-family: var(--tabla-fuente-mono);
   font-size: 0.75rem;
   color: var(--balances-color-texto-secundario);
   overflow-wrap: anywhere;
 }
 
-/* ---------- Resultado: "Por qué no se guardaron" ---------- */
-
-.balances-porque {
-  margin-top: 1.75rem;
-  background: var(--tabla-superficie-2);
-  border: 1px solid var(--tabla-linea-suave);
-  border-radius: 10px;
-  padding: 1.125rem;
-}
-
-.balances-porque h3 {
-  margin: 0 0 0.25rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-.balances-porque-causa {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.875rem 0;
-  border-top: 1px solid var(--tabla-linea-suave);
-}
-
-.balances-porque h3 + .balances-porque-causa {
-  border-top: 0;
-}
-
-.balances-porque-num {
-  min-width: 2.25rem;
-  font-family: var(--tabla-fuente-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--balances-color-alerta);
-}
-
-.balances-porque-texto {
-  margin: 0;
-  font-weight: 600;
-  font-size: 0.95rem;
-}
-
-.balances-porque-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin-top: 0.4rem;
-}
-
-.balances-porque-ayuda {
-  margin: 0.3rem 0 0;
-  font-size: 0.85rem;
-  color: var(--balances-color-texto-secundario);
-}
-
-.balances-porque-pregunta {
-  margin: 0.25rem 0 0;
-  padding: 0.65rem 0.8rem;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--balances-color-primario) 35%, transparent);
-  background: color-mix(in srgb, var(--balances-color-primario) 10%, var(--balances-color-superficie));
-  font-size: 0.9rem;
-}
-
-/* ---------- Resultado: "Problemas a revisar" agrupado ---------- */
-
-#balances-resultado-fallos .balances-desplegable {
-  margin-top: 1.75rem;
+/* Filas de "Otros avisos" dentro del desplegable */
+.balances-desplegable-filas {
+  padding: 0 0.9rem 0.4rem;
 }
 
 #balances-seccion-resultados > .balances-acciones {
   margin-top: 1.75rem;
 }
 
-.balances-grupos-fallos {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  padding: 0.25rem 0.9rem 0.9rem;
-}
+/* ---------- Resultado: tarjetas de aviso (patrón de Facturas, en estilos-base.css) ----------
+   Acá va solo la tarjeta base (fondo, borde, relleno); la franja de color, el contador y las filas
+   (.mn-*) vienen de estilos-base.css. */
 
-.balances-grupo-fallos {
+.balances-tarjeta-aviso {
+  margin-top: 0.75rem;
   background: var(--tabla-superficie-2);
   border: 1px solid var(--tabla-linea-suave);
-  border-left: 4px solid var(--balances-color-alerta);
-  border-radius: 8px;
-  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
 }
 
-.balances-grupo-info {
-  border-left-color: var(--balances-color-info);
-}
-
-.balances-grupo-error {
-  border-left-color: var(--balances-color-error);
-}
-
-.balances-grupo-fallos h4 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.35rem;
+.balances-tarjeta-aviso .mn-head {
+  margin: 0 0 0.6rem;
   font-size: 0.95rem;
   font-weight: 600;
 }
 
-.balances-grupo-cuenta {
-  font-family: var(--tabla-fuente-mono);
-  font-variant-numeric: tabular-nums;
+.balances-tarjeta-aviso .mn-head > i {
+  font-style: normal;
+  font-weight: 700;
+  width: 1rem;
+  text-align: center;
+}
+
+.balances-tarjeta-aviso .badge {
   font-size: 0.75rem;
-  font-weight: 600;
   padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--tabla-linea-suave);
-  background: var(--balances-color-superficie);
+  border-radius: 6px;
+}
+
+.balances-tarjeta-aviso p.mn-sub,
+.balances-tarjeta-aviso p.mn-texto {
+  margin-bottom: 0.6rem;
+}
+
+.balances-tarjeta-aviso .mn-head + .mn-sub {
+  margin-top: -0.2rem;
+}
+
+.balances-tarjeta-aviso > p:last-child {
+  margin-bottom: 0;
+}
+
+.balances-tarjeta-aviso .mn-fila > i,
+.balances-desplegable-filas .mn-fila > i {
+  font-style: normal;
+}
+
+.balances-tarjeta-aviso .mn-fila:last-child,
+.balances-desplegable-filas .mn-fila:last-child {
+  padding-bottom: 0;
+}
+
+.mn-emisor .tabla-chip {
+  margin-right: 0.4rem;
+  vertical-align: 1px;
+}
+
+/* "No se guardaron": cada causa con su subtítulo, qué hacer y sus archivos */
+.balances-causa-grupo + .balances-causa-grupo {
+  margin-top: 0.9rem;
+}
+
+.balances-causa {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
   color: var(--balances-color-texto-secundario);
 }
 
-.balances-desplegable .balances-grupo-fallos ul {
-  padding: 0;
+.balances-causa b {
+  color: var(--balances-color-texto);
+  font-weight: 600;
 }
 
-.balances-desplegable .balances-grupo-fallos li {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.15rem;
+.balances-tarjeta-aviso p.balances-causa-motivo {
+  margin: -0.2rem 0 0.35rem;
 }
 
-.balances-desplegable .balances-grupo-fallos li:first-child {
-  border-top: 0;
-}
-
-.balances-desplegable .balances-grupo-fallos li[hidden] {
+.balances-causa-grupo .mn-fila[hidden] {
   display: none;
 }
 
-.balances-grupo-fallos .balances-archivo {
-  max-width: none;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: var(--balances-color-texto);
-}
-
-.balances-motivo {
-  color: var(--balances-color-texto-secundario);
+.balances-porque-pregunta {
+  margin: 0.9rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--balances-color-primario) 35%, transparent);
+  background: color-mix(in srgb, var(--balances-color-primario) 10%, var(--balances-color-superficie));
+  font-size: 0.9rem;
 }
 
 .balances-ver-mas {
@@ -809,17 +768,41 @@ button:focus-visible {
     padding: 1rem;
   }
 
-  .balances-cifras,
   .balances-fila-cliente {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Las tres cifras siguen en una fila */
+  .balances-cifras {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .balances-cifra {
+    padding: 0.6rem 0.65rem;
+  }
+
+  .balances-cifra-etiqueta {
+    font-size: 0.64rem;
+    letter-spacing: 0;
   }
 
   .balances-desplegable li {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .balances-archivo {
-    max-width: 100%;
+  /* Sin tooltip en pantallas táctiles: el nombre del archivo y la cuenta se ven completos */
+  .balances-tarjeta-aviso .mn-emisor,
+  .balances-tarjeta-aviso .mn-archivo,
+  .balances-desplegable-filas .mn-emisor,
+  .balances-desplegable-filas .mn-archivo {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .balances-tarjeta-aviso .mn-det,
+  .balances-desplegable-filas .mn-det {
+    flex-wrap: wrap;
   }
 
   .balances-dialogo {

@@ -181,13 +181,13 @@ function monitorClientesDibujar() {
   monitorClientesEl.contador.textContent = busqueda.trim() ? `${filas.length} de ${total}` : '';
 
   if (!filas.length) {
-    const texto = busqueda.trim() ? 'Ningún cliente coincide con la búsqueda.' : 'No hay clientes activos.';
+    const texto = busqueda.trim() ? 'Ningún cliente coincide con la búsqueda.' : 'No hay clientes activos. Agregá el primero con «+ Agregar cliente».';
     monitorClientesEl.cuerpo.innerHTML = `<tr><td colspan="5" class="monitor-vacio">${texto}</td></tr>`;
   } else {
     monitorClientesEl.cuerpo.innerHTML = filas.map(c => {
       const ultimo = monitorClientesUltimoCalculo(c);
       return `<tr>
-        <td><div class="monitor-nombre">${monitorClientesEscapar(c.cliente)}</div><div class="monitor-sub">${monitorClientesEscapar(monitorClientesCuit(c.cuit))}</div></td>
+        <td><button type="button" class="monitor-clientes-nombre-editar" data-cuit="${monitorClientesEscapar(c.cuit)}" title="Editar cliente"><span class="monitor-nombre">${monitorClientesEscapar(c.cliente)}</span></button><div class="monitor-sub">${monitorClientesEscapar(monitorClientesCuit(c.cuit))}</div></td>
         <td>${monitorClientesEscapar(c.categoria || '—')}</td>
         <td>${monitorClientesMes(c.fecha_inicio)}</td>
         <td>${ultimo ? monitorClientesMes(ultimo) : '—'}</td>
@@ -199,16 +199,18 @@ function monitorClientesDibujar() {
   monitorClientesEl.bajas.hidden = !monitorClientesBajas.length;
   monitorClientesEl.bajasTitulo.textContent = `Dados de baja (${monitorClientesBajas.length})`;
   monitorClientesEl.bajasLista.innerHTML = monitorClientesBajas.map(c => `<li>
-      <span class="monitor-no-calculado-archivo">${monitorClientesEscapar(c.cliente)} · ${monitorClientesEscapar(monitorClientesCuit(c.cuit))}</span>
+      <div><div class="monitor-nombre">${monitorClientesEscapar(c.cliente)}</div><div class="monitor-sub">${monitorClientesEscapar(monitorClientesCuit(c.cuit))}</div></div>
       <button type="button" class="monitor-clientes-reactivar" data-cuit="${monitorClientesEscapar(c.cuit)}">Reactivar</button>
     </li>`).join('');
 }
 
 // fijo: el mensaje no se va solo (hay algo para hacer, como recalcular).
-function monitorClientesMostrarOk(texto, fijo = false) {
+// html: texto ya armado como HTML (los datos del cliente tienen que venir escapados).
+function monitorClientesMostrarOk(texto, fijo = false, html = false) {
   clearTimeout(monitorClientesOkTimer);
   monitorClientesEl.error.hidden = true;
-  monitorClientesEl.ok.textContent = texto;
+  if (html) monitorClientesEl.ok.innerHTML = texto;
+  else monitorClientesEl.ok.textContent = texto;
   monitorClientesEl.ok.hidden = false;
   if (!fijo) monitorClientesOkTimer = setTimeout(() => { monitorClientesEl.ok.hidden = true; }, MONITOR_CLIENTES_OK_MS);
 }
@@ -221,12 +223,13 @@ function monitorClientesMostrarError(texto) {
 }
 
 // Después de guardar: volver a pedir los datos y dejar el foco en un lugar que siga existiendo.
-async function monitorClientesRecargar(textoOk, cuitFoco, fijo = false) {
+async function monitorClientesRecargar(textoOk, cuitFoco, fijo = false, html = false) {
   const ok = await monitorClientesCargar();
   if (!ok) return;
-  monitorClientesMostrarOk(textoOk, fijo);
+  monitorClientesMostrarOk(textoOk, fijo, html);
   const boton = cuitFoco
-    ? [...monitorClientesEl.cuerpo.querySelectorAll('.monitor-clientes-editar')].find(b => b.dataset.cuit === String(cuitFoco))
+    // El nombre y no el lápiz: en el celular el lápiz está fuera de la vista y el foco correría la tabla de costado.
+    ? [...monitorClientesEl.cuerpo.querySelectorAll('.monitor-clientes-nombre-editar')].find(b => b.dataset.cuit === String(cuitFoco))
     : null;
   (boton || monitorClientesEl.agregar).focus();
 }
@@ -260,6 +263,27 @@ monitorClientesEl.buscar.addEventListener('input', monitorClientesDibujar);
 
 MONITOR_CATEGORIAS.forEach(cat => monitorClientesEl.categoria.add(new Option(cat, cat)));
 
+// Mes actual 'AAAA-MM' en hora local: el inicio no puede ser posterior.
+function monitorClientesMesActual() {
+  const hoy = new Date();
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// Campos del popup que se marcan en rojo cuando falta o está mal el dato.
+const monitorClientesCampos = [monitorClientesEl.nombre, monitorClientesEl.cuit, monitorClientesEl.categoria, monitorClientesEl.inicio];
+
+function monitorClientesMarcar(campos) {
+  monitorClientesCampos.forEach(i => {
+    if (campos.includes(i)) i.setAttribute('aria-invalid', 'true');
+    else i.removeAttribute('aria-invalid');
+  });
+}
+
+// Mientras se confirma la baja, los campos no se editan: la baja no guarda cambios.
+function monitorClientesCamposEditables(editables) {
+  [monitorClientesEl.nombre, monitorClientesEl.categoria, monitorClientesEl.inicio].forEach(i => { i.disabled = !editables; });
+}
+
 function monitorClientesAbrir(cliente, origen) {
   monitorClientesEditando = cliente;
   monitorClientesOrigen = origen;
@@ -267,17 +291,27 @@ function monitorClientesAbrir(cliente, origen) {
   monitorClientesEl.titulo.textContent = editar ? 'Editar cliente' : 'Agregar cliente';
   monitorClientesEl.nombre.value = editar ? cliente.cliente || '' : '';
   monitorClientesEl.cuit.value = editar ? monitorClientesCuit(cliente.cuit) : '';
+  // Alta después de una búsqueda sin resultados: se trae lo buscado (CUIT completo o un nombre sin números).
+  const busqueda = monitorClientesEl.buscar.value.trim();
+  if (!editar && busqueda && !monitorClientesActivos.some(c => monitorClientesCoincide(c, busqueda))) {
+    const digitos = busqueda.replace(/[\s.-]/g, '');
+    if (/^\d{11}$/.test(digitos)) monitorClientesEl.cuit.value = monitorClientesCuit(digitos);
+    else if (!/\d/.test(busqueda)) monitorClientesEl.nombre.value = busqueda;
+  }
   monitorClientesEl.cuit.readOnly = editar;
   monitorClientesEl.cuit.tabIndex = editar ? -1 : 0;
   monitorClientesEl.cuit.title = editar ? 'El CUIT no se cambia.' : '';
   monitorClientesEl.categoria.value = editar ? cliente.categoria || '' : '';
   monitorClientesEl.inicio.value = editar && cliente.fecha_inicio ? String(cliente.fecha_inicio).slice(0, 7) : '';
+  monitorClientesEl.inicio.max = monitorClientesMesActual();
   monitorClientesEl.baja.hidden = !editar;
   monitorClientesEl.pie.hidden = false;
   monitorClientesEl.confirmar.hidden = true;
   monitorClientesDialogoMensaje('');
+  monitorClientesMarcar([]);
+  monitorClientesCamposEditables(true);
   monitorClientesBloquear(false);
-  monitorClientesEl.dialogo.showModal();
+  if (!monitorClientesEl.dialogo.open) monitorClientesEl.dialogo.showModal();
   monitorClientesEl.nombre.focus();
 }
 
@@ -285,10 +319,17 @@ function monitorClientesCerrar() {
   if (monitorClientesEl.dialogo.open) monitorClientesEl.dialogo.close();
 }
 
-function monitorClientesDialogoMensaje(texto) {
-  monitorClientesEl.mensaje.textContent = texto;
+// tono 'info' para avisos que no son error. html: con datos ya escapados.
+function monitorClientesDialogoMensaje(texto, { tono = 'error', html = false } = {}) {
+  if (html) monitorClientesEl.mensaje.innerHTML = texto;
+  else monitorClientesEl.mensaje.textContent = texto;
+  monitorClientesEl.mensaje.classList.toggle('balances-mensaje-error', tono === 'error');
+  monitorClientesEl.mensaje.classList.toggle('balances-mensaje-info', tono === 'info');
   monitorClientesEl.mensaje.hidden = !texto;
 }
+
+// Al corregir un campo marcado, se le saca la marca.
+monitorClientesCampos.forEach(i => i.addEventListener('input', () => i.removeAttribute('aria-invalid')));
 
 function monitorClientesBloquear(bloquear) {
   monitorClientesEnviando = bloquear;
@@ -300,8 +341,9 @@ function monitorClientesBloquear(bloquear) {
 
 monitorClientesEl.agregar.addEventListener('click', () => monitorClientesAbrir(null, monitorClientesEl.agregar));
 
+// Se edita con el lápiz o tocando el nombre (en el celular el lápiz queda fuera de la pantalla).
 monitorClientesEl.cuerpo.addEventListener('click', e => {
-  const boton = e.target.closest('.monitor-clientes-editar');
+  const boton = e.target.closest('.monitor-clientes-editar, .monitor-clientes-nombre-editar');
   if (!boton) return;
   const cliente = monitorClientesActivos.find(c => String(c.cuit) === boton.dataset.cuit);
   if (cliente) monitorClientesAbrir(cliente, boton);
@@ -329,18 +371,49 @@ monitorClientesEl.form.addEventListener('submit', async e => {
   const cuit = editar ? String(monitorClientesEditando.cuit) : monitorClientesEl.cuit.value.replace(/[\s-]/g, '');
   const categoria = monitorClientesEl.categoria.value;
 
-  if (!cliente) { monitorClientesDialogoMensaje('Falta el nombre del cliente.'); monitorClientesEl.nombre.focus(); return; }
-  if (!/^\d{11}$/.test(cuit)) { monitorClientesDialogoMensaje('El CUIT tiene que tener 11 números.'); monitorClientesEl.cuit.focus(); return; }
+  const error = (texto, campo) => {
+    monitorClientesDialogoMensaje(texto);
+    monitorClientesMarcar([campo]);
+    campo.focus();
+  };
+
+  // Todo lo que falta, en un solo mensaje.
+  const faltan = [
+    !cliente && ['nombre', monitorClientesEl.nombre],
+    !cuit && ['CUIT', monitorClientesEl.cuit],
+    !categoria && ['categoría', monitorClientesEl.categoria],
+  ].filter(Boolean);
+  if (faltan.length) {
+    const nombres = faltan.map(f => f[0]);
+    const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+    monitorClientesDialogoMensaje(`${faltan.length === 1 ? 'Falta' : 'Faltan'}: ${lista}.`);
+    monitorClientesMarcar(faltan.map(f => f[1]));
+    faltan[0][1].focus();
+    return;
+  }
+  if (!/^\d{11}$/.test(cuit)) { error('El CUIT tiene que tener 11 números.', monitorClientesEl.cuit); return; }
   // Solo en el alta: al editar, el CUIT no se cambia (y puede haber alguno viejo cargado sin esta regla).
-  if (!editar && !monitorClientesCuitValido(cuit)) { monitorClientesDialogoMensaje('El dígito verificador no coincide. Revisá el número.'); monitorClientesEl.cuit.focus(); return; }
-  if (!categoria) { monitorClientesDialogoMensaje('Elegí la categoría.'); monitorClientesEl.categoria.focus(); return; }
+  if (!editar && !monitorClientesCuitValido(cuit)) { error('El dígito verificador no coincide. Revisá el número.', monitorClientesEl.cuit); return; }
+  if (monitorClientesEl.inicio.value && monitorClientesEl.inicio.value > monitorClientesMesActual()) {
+    error('El inicio no puede ser un mes futuro.', monitorClientesEl.inicio);
+    return;
+  }
   if (!editar) {
-    if (monitorClientesActivos.some(c => String(c.cuit) === cuit)) {
-      monitorClientesDialogoMensaje('Ese CUIT ya está cargado. Buscalo en la tabla y editalo.');
+    const existente = monitorClientesActivos.find(c => String(c.cuit) === cuit);
+    if (existente) {
+      monitorClientesAbrir(existente, monitorClientesOrigen);
+      monitorClientesDialogoMensaje('Ese CUIT ya estaba cargado: lo abrimos para editar.', { tono: 'info' });
       return;
     }
-    if (monitorClientesBajas.some(c => String(c.cuit) === cuit)) {
-      monitorClientesDialogoMensaje('Ese CUIT está dado de baja. Reactivalo desde "Dados de baja".');
+    const deBaja = monitorClientesBajas.find(c => String(c.cuit) === cuit);
+    if (deBaja) {
+      monitorClientesDialogoMensaje(
+        `<strong>${monitorClientesEscapar(deBaja.cliente)}</strong> está dado de baja con ese CUIT. Se reactiva con sus datos anteriores. <button type="button" class="monitor-clientes-reactivar-dialogo" data-cuit="${monitorClientesEscapar(deBaja.cuit)}">Reactivar</button>`,
+        { html: true },
+      );
+      // El foco queda en el CUIT, no en "Reactivar": un segundo Enter no tiene que reactivar sin decidirlo.
+      monitorClientesMarcar([monitorClientesEl.cuit]);
+      monitorClientesEl.cuit.focus();
       return;
     }
   }
@@ -354,6 +427,7 @@ monitorClientesEl.form.addEventListener('submit', async e => {
   if (!editar) cuerpo.activo = true;
 
   monitorClientesDialogoMensaje('');
+  monitorClientesMarcar([]);
   monitorClientesBloquear(true);
   const r = await monitorClientesEnviar(cuerpo);
   monitorClientesBloquear(false);
@@ -366,17 +440,24 @@ monitorClientesEl.form.addEventListener('submit', async e => {
   );
   monitorClientesOrigen = null;
   monitorClientesCerrar();
-  await monitorClientesRecargar(
-    !editar ? 'Cliente agregado.' : recalcular ? 'Cliente actualizado: recalculá su Excel en Control de topes.' : 'Cliente actualizado.',
-    cuit,
-    recalcular,
-  );
+  if (recalcular) {
+    await monitorClientesRecargar(
+      `<strong>${monitorClientesEscapar(cliente)}</strong> quedó actualizado: recalculalo en <a href="monitor.html">Control de topes</a>.`,
+      cuit,
+      true,
+      true,
+    );
+    return;
+  }
+  await monitorClientesRecargar(editar ? 'Cliente actualizado.' : 'Cliente agregado.', cuit);
 });
 
 monitorClientesEl.baja.addEventListener('click', () => {
   if (!monitorClientesEditando) return;
   monitorClientesEl.confirmarTexto.innerHTML = `¿Dar de baja a <strong>${monitorClientesEscapar(monitorClientesEditando.cliente)}</strong>? Deja de aparecer en Control de topes y no se calcula más. Sus cálculos quedan guardados y se puede reactivar.`;
   monitorClientesDialogoMensaje('');
+  monitorClientesMarcar([]);
+  monitorClientesCamposEditables(false);
   monitorClientesEl.pie.hidden = true;
   monitorClientesEl.confirmar.hidden = false;
   monitorClientesEl.siBaja.focus();
@@ -385,6 +466,7 @@ monitorClientesEl.baja.addEventListener('click', () => {
 monitorClientesEl.noBaja.addEventListener('click', () => {
   monitorClientesEl.confirmar.hidden = true;
   monitorClientesEl.pie.hidden = false;
+  monitorClientesCamposEditables(true);
   monitorClientesEl.baja.focus();
 });
 
@@ -412,13 +494,40 @@ monitorClientesEl.bajasLista.addEventListener('click', async e => {
   const c = monitorClientesBajas.find(x => String(x.cuit) === boton.dataset.cuit);
   if (!c) return;
   monitorClientesEl.bajasLista.querySelectorAll('.monitor-clientes-reactivar').forEach(b => { b.disabled = true; });
+  boton.textContent = 'Reactivando…';
   const r = await monitorClientesEnviar({ ...monitorClientesDatosActuales(c), activo: true });
   if (!r.ok) {
     monitorClientesEl.bajasLista.querySelectorAll('.monitor-clientes-reactivar').forEach(b => { b.disabled = false; });
+    boton.textContent = 'Reactivar';
     monitorClientesMostrarError(r.mensaje);
-    boton.focus();
+    // El error está arriba de la tarjeta: en el celular, con la lista larga, queda fuera de la vista.
+    monitorClientesEl.error.scrollIntoView({ block: 'nearest' });
+    boton.focus({ preventScroll: true });
     return;
   }
+  await monitorClientesRecargar(`${c.cliente} está activo otra vez.`, c.cuit);
+});
+
+// "Reactivar" del popup de alta, cuando el CUIT tipeado es de un cliente dado de baja.
+monitorClientesEl.mensaje.addEventListener('click', async e => {
+  const boton = e.target.closest('.monitor-clientes-reactivar-dialogo');
+  if (!boton || monitorClientesEnviando) return;
+  const c = monitorClientesBajas.find(x => String(x.cuit) === boton.dataset.cuit);
+  if (!c) return;
+  monitorClientesBloquear(true);
+  boton.disabled = true;
+  boton.textContent = 'Reactivando…';
+  const r = await monitorClientesEnviar({ ...monitorClientesDatosActuales(c), activo: true });
+  monitorClientesBloquear(false);
+  if (!r.ok) {
+    // El botón queda para volver a intentar.
+    monitorClientesDialogoMensaje(`${monitorClientesEscapar(r.mensaje)} <button type="button" class="monitor-clientes-reactivar-dialogo" data-cuit="${monitorClientesEscapar(c.cuit)}">Reactivar</button>`, { html: true });
+    monitorClientesEl.mensaje.querySelector('button').focus();
+    return;
+  }
+
+  monitorClientesOrigen = null;
+  monitorClientesCerrar();
   await monitorClientesRecargar(`${c.cliente} está activo otra vez.`, c.cuit);
 });
 

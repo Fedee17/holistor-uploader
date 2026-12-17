@@ -11,13 +11,22 @@
   <script src="sesion.js"></script>
 </head>
 <body>
+  <a href="#contenido" class="saltar">Ir al contenido</a>
 
   <header class="balances-header">
     <h1>Clientes del monitor</h1>
     <nav class="balances-nav">
-      <a href="index.html">Facturas</a>
       <div class="balances-nav-item">
-        <a href="balances.html">Balances Bancarios ▾</a>
+        <a href="index.html">Facturas <span aria-hidden="true">▾</span></a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="index.html">Subir facturas</a>
+            <a href="index.html#clientes-y-proveedores">Clientes y proveedores</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances bancarios <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="balances.html">Cargar resúmenes</a>
@@ -26,11 +35,11 @@
         </div>
       </div>
       <div class="balances-nav-item">
-        <a href="monitor.html" aria-current="page">Monitor de topes ▾</a>
+        <a href="monitor.html" aria-current="true">Monitor de topes <span aria-hidden="true">▾</span></a>
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="monitor.html">Control de topes</a>
-            <a href="monitor-clientes.html" class="balances-nav-activa">Clientes</a>
+            <a href="monitor-clientes.html" class="balances-nav-activa" aria-current="page">Clientes del monitor</a>
           </div>
         </div>
       </div>
@@ -39,7 +48,7 @@
     </nav>
   </header>
 
-  <main class="monitor-main">
+  <main class="monitor-main" id="contenido">
     <p id="monitor-clientes-cargando" class="balances-nota" role="status">Cargando clientes…</p>
     <p id="monitor-clientes-error-carga" class="balances-mensaje balances-mensaje-error" role="alert" hidden></p>
 

@@ -27,14 +27,14 @@
   --tabla-fuente-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --tabla-superficie-2: #f7f9fb;
   --tabla-linea-suave: #eceff3;
-  --tabla-texto-3: #8a95a1;
+  --tabla-texto-3: #646f7b;
   --tabla-acento: #1d5c8a;
   --tabla-acento-texto: #ffffff;
   --tabla-negativo: #b4262b;
   --tabla-hover: #eef3f8;
-  --tabla-galicia: #cf5a17;
+  --tabla-galicia: #a8460e;
   --tabla-macro: #1b5fa8;
-  --tabla-nacion: #2a7a6f;
+  --tabla-nacion: #246b61;
   --tabla-santander: #c41e2a;
   --tabla-credicoop: #7a4fb0;
 }
@@ -59,7 +59,7 @@
     --balances-sombra: none;
     --tabla-superficie-2: #1b2733;
     --tabla-linea-suave: #223040;
-    --tabla-texto-3: #76828f;
+    --tabla-texto-3: #8f9aa6;
     --tabla-acento: #6fb0e0;
     --tabla-acento-texto: #0b1822;
     --tabla-negativo: #ff7b80;
@@ -92,7 +92,7 @@
   --balances-sombra: none;
   --tabla-superficie-2: #1b2733;
   --tabla-linea-suave: #223040;
-  --tabla-texto-3: #76828f;
+  --tabla-texto-3: #8f9aa6;
   --tabla-acento: #6fb0e0;
   --tabla-acento-texto: #0b1822;
   --tabla-negativo: #ff7b80;
@@ -159,7 +159,10 @@ body {
   position: relative;
 }
 
+/* display:block: así cada opción con desplegable mide lo mismo que las opciones
+   sueltas ("Recibos de sueldo", "Salir") y todas quedan en la misma línea. */
 .balances-nav-item > a {
+  display: block;
   color: var(--balances-color-texto-secundario);
   text-decoration: none;
   font-size: 0.95rem;
@@ -213,6 +216,7 @@ body {
   font-size: 0.9rem;
   color: var(--balances-color-texto);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .balances-nav-dropdown-caja a:hover {
@@ -222,6 +226,63 @@ body {
 .balances-nav-dropdown-caja a.balances-nav-activa {
   color: var(--balances-color-primario);
   font-weight: 600;
+}
+
+/* Pantallas táctiles: no hay hover y tocar la sección navega, así que las
+   subopciones quedan siempre a la vista debajo de cada sección. */
+@media (hover: none) {
+  .balances-nav {
+    align-items: flex-start;
+  }
+
+  .balances-nav-dropdown {
+    display: block;
+    position: static;
+    min-width: 0;
+    padding-top: 0.15rem;
+  }
+
+  .balances-nav-dropdown-caja {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .balances-nav-dropdown-caja a {
+    padding: 0.3rem 0;
+    font-size: 0.85rem;
+    color: var(--balances-color-texto-secundario);
+  }
+
+  .balances-nav-dropdown-caja a:hover {
+    background: none;
+  }
+}
+
+/* ---------- Enlace "Ir al contenido" (solo se ve con el teclado) ---------- */
+
+.saltar {
+  position: absolute;
+  left: 0.5rem;
+  top: -10rem;
+  z-index: 10001; /* por encima de la franja de prueba de index-test */
+  padding: 0.5rem 0.9rem;
+  border: 2px solid var(--balances-color-primario);
+  border-radius: 8px;
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-primario);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.saltar:focus {
+  top: 0.5rem;
+}
+
+#contenido:focus {
+  outline: none;
 }
 
 /* ---------- Notas y mensajes ---------- */
@@ -287,5 +348,20 @@ body {
   .balances-header {
     flex-direction: column;
     align-items: flex-start;
+    padding: 0.9rem 1rem;
+    gap: 0.6rem;
+  }
+
+  .balances-header h1 {
+    font-size: 1.05rem;
+  }
+
+  .balances-nav {
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+  }
+
+  .balances-nav a {
+    white-space: nowrap;
   }
 }

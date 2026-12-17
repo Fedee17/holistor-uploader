@@ -117,10 +117,7 @@ html.sesion-bloqueada body > :not(#sesion-ingreso) {
   cursor: default;
 }
 
-/* "Salir" al final del menú: discreto */
-.balances-nav > .sesion-salir {
-  font-size: 0.85rem;
-}
+/* "Salir" al final del menú: mismo tamaño y línea que el resto; se distingue al pasar el mouse */
 
 .balances-nav > .sesion-salir:hover {
   color: var(--balances-color-error);

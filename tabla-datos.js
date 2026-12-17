@@ -1,5 +1,5 @@
 // ============================================================
-// Tabla de Datos — dashboard de items por mes, por cliente
+// Saldos por cuenta (tabla-datos) — dashboard de items por mes, por cliente
 // Prefijo "tabla" en todo lo propio de esta página, para no
 // chocar con balances.js ni con el JS de Holistor.
 // ============================================================
@@ -22,6 +22,7 @@ const tablaEstado = {
   periodos: [],
   cuentas: [],
   seleccion: null,
+  clientes: [], // lista de balances-clientes, para armar el enlace a Balances con el CUIT
   pedido: 0, // número del último pedido, para ignorar respuestas viejas si cambian de cliente rápido
 };
 
@@ -37,22 +38,24 @@ function tablaEscapar(texto) {
 
 async function tablaCargarClientes() {
   el.selectCliente.innerHTML = '<option value="" disabled selected hidden>Cargando clientes…</option>';
-  el.estadoTexto.textContent = 'Elegí un cliente para ver sus datos.';
-  el.estadoTexto.className = 'balances-nota';
+  tablaMostrarEstado('Cargando clientes…');
 
   try {
     const resp = await sesionFetch(`${TABLA_URL_BASE}/balances-clientes`);
     if (!resp.ok) throw new Error('El servidor respondió con un error');
     const data = await resp.json();
     const clientes = data.clientes || [];
+    tablaEstado.clientes = clientes;
 
     if (clientes.length === 0) {
       el.selectCliente.innerHTML = '<option value="" disabled selected hidden>No hay clientes cargados</option>';
+      tablaMostrarEstado('Todavía no hay clientes con resúmenes. <a href="balances.html">Cargar resúmenes</a>');
       return;
     }
 
     el.selectCliente.innerHTML = '<option value="" disabled selected hidden>Elegí un cliente</option>' +
       clientes.map(c => `<option value="${tablaEscapar(c.cliente)}">${tablaEscapar(c.cliente)}</option>`).join('');
+    tablaMostrarEstado('Elegí un cliente para ver sus datos.');
 
     // Si se llega desde "Cargar resúmenes" (tabla-datos.html?cliente=…), se abre ese cliente
     const pedido = new URLSearchParams(location.search).get('cliente');
@@ -63,11 +66,24 @@ async function tablaCargarClientes() {
 
   } catch (err) {
     el.selectCliente.innerHTML = '<option value="" disabled selected hidden>No se pudo cargar la lista</option>';
-    el.estadoTexto.className = 'balances-mensaje balances-mensaje-error';
-    el.estadoTexto.innerHTML = 'No se pudieron cargar los clientes. <button type="button" class="tabla-reintentar">Reintentar</button>';
+    tablaMostrarEstado('No se pudieron cargar los clientes. <button type="button" class="tabla-reintentar">Reintentar</button>', true);
     el.estadoTexto.querySelector('.tabla-reintentar').addEventListener('click', tablaCargarClientes);
     console.error('Error cargando clientes:', err);
   }
+}
+
+// Texto del recuadro de estado. Con error, el recuadro mismo lleva la franja roja (sin otra caja adentro).
+function tablaMostrarEstado(html, esError) {
+  el.estadoTexto.innerHTML = html;
+  el.estadoTexto.className = esError ? '' : 'balances-nota';
+  el.seccionEstado.classList.toggle('tabla-estado-error', !!esError);
+}
+
+// Enlace a Balances con el CUIT del cliente, para que allá quede elegido (sin CUIT cargado, va sin cliente)
+function tablaEnlaceBalances(cliente) {
+  const info = tablaEstado.clientes.find(c => c.cliente === cliente);
+  const cuit = String((info && info.cuit) || '').replace(/\D/g, '');
+  return cuit ? `balances.html?cliente=${cuit}` : 'balances.html';
 }
 
 el.selectCliente.addEventListener('change', () => {
@@ -84,8 +100,7 @@ async function tablaCargarDashboard(cliente) {
 
   el.seccionTabla.hidden = true;
   el.seccionEstado.hidden = false;
-  el.estadoTexto.textContent = 'Cargando datos…';
-  el.estadoTexto.className = 'balances-nota';
+  tablaMostrarEstado('Cargando datos…');
   el.leyenda.textContent = '';
 
   try {
@@ -95,7 +110,7 @@ async function tablaCargarDashboard(cliente) {
     if (numeroPedido !== tablaEstado.pedido) return; // ya eligieron otro cliente
 
     if (!data.filas || data.filas.length === 0) {
-      el.estadoTexto.innerHTML = `${tablaEscapar(cliente)} todavía no tiene resúmenes procesados. <a href="balances.html">Cargar resúmenes</a>`;
+      tablaMostrarEstado(`${tablaEscapar(cliente)} todavía no tiene resúmenes procesados. <a href="${tablaEnlaceBalances(cliente)}">Cargar resúmenes</a>`);
       return;
     }
 
@@ -106,8 +121,8 @@ async function tablaCargarDashboard(cliente) {
 
   } catch (err) {
     if (numeroPedido !== tablaEstado.pedido) return;
-    el.estadoTexto.textContent = 'No se pudieron cargar los datos.';
-    el.estadoTexto.className = 'balances-mensaje balances-mensaje-error';
+    tablaMostrarEstado('No se pudieron cargar los datos. <button type="button" class="tabla-reintentar">Reintentar</button>', true);
+    el.estadoTexto.querySelector('.tabla-reintentar').addEventListener('click', () => tablaCargarDashboard(cliente));
     console.error('Error cargando dashboard:', err);
   }
 }
@@ -124,6 +139,13 @@ function tablaCelda(valor) {
   if (Math.abs(n) < 0.005) return '<span class="tabla-cero">–</span>';
   if (n < 0) return `<span class="tabla-negativo">−${tablaFormateador.format(-n)}</span>`;
   return tablaFormateador.format(n);
+}
+
+// Neto con signo, para la etiqueta de la tarjeta al pasar el mouse por una barra ("+1.234,56" / "−1.234,56")
+function tablaNetoTexto(valor) {
+  const n = Number(valor) || 0;
+  if (Math.abs(n) < 0.005) return '0,00';
+  return `${n < 0 ? '−' : '+'}${tablaFormateador.format(Math.abs(n))}`;
 }
 
 // Importe con símbolo de moneda, para el saldo de la tarjeta
@@ -195,7 +217,7 @@ function tablaRenderizar(data) {
   el.tituloCliente.textContent = data.cliente;
   tablaEstado.periodos = data.periodos;
   tablaEstado.cuentas = tablaArmarCuentas(data);
-  tablaEstado.seleccion = tablaEstado.cuentas.length === 1 ? 0 : null; // con una sola cuenta, ya abierta
+  tablaEstado.seleccion = tablaEstado.cuentas.length > 0 ? 0 : null; // la primera cuenta ya abierta
 
   const hayUsd = tablaEstado.cuentas.some(c => c.moneda === 'USD');
   const primero = data.periodos[0].label;
@@ -237,7 +259,7 @@ function tablaHtmlGrafico(cuenta, periodos, indiceResaltado) {
     `<rect class="tabla-zona" data-i="${i}" x="${i * anchoBarra}" y="0" width="${anchoBarra}" height="${alto}" fill="transparent"/>`).join('');
 
   return `<svg class="tabla-grafico" viewBox="0 0 ${ancho} ${alto}" preserveAspectRatio="none" role="img" aria-label="Neto por período">` +
-    '<title>Pasá el mouse por las barras para ver el saldo de cada mes</title>' +
+    '<title>Neto de cada mes</title>' +
     `<line x1="0" x2="${ancho}" y1="${alto / 2}" y2="${alto / 2}" stroke="var(--balances-color-borde)" stroke-width="1"/>${barras}${zonas}</svg>`;
 }
 
@@ -256,6 +278,23 @@ function tablaHtmlSaldo(cuenta, periodos, indice) {
   };
 }
 
+// Si el saldo de la tarjeta no es del último período, se avisa qué meses no tienen saldo ("Sin saldo de oct y nov 2026")
+function tablaHtmlFaltanSaldos(periodos, porDefecto) {
+  if (porDefecto < 0 || porDefecto >= periodos.length - 1) return '';
+  const faltan = periodos.slice(porDefecto + 1).map(p => String(p.label).toLowerCase());
+  let texto;
+  if (faltan.length > 3) {
+    texto = `Sin saldo desde ${faltan[0]}`;
+  } else {
+    // Si todos son del mismo año, el año va una sola vez al final
+    const anio = l => l.split(' ').pop();
+    const mismoAnio = faltan.every(l => l.includes(' ') && anio(l) === anio(faltan[0]));
+    const nombres = mismoAnio ? faltan.map((l, j) => (j < faltan.length - 1 ? l.slice(0, l.lastIndexOf(' ')) : l)) : faltan;
+    texto = 'Sin saldo de ' + (nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`);
+  }
+  return `<span class="tabla-faltan-saldos">${tablaEscapar(texto)}</span>`;
+}
+
 function tablaHtmlTarjeta(cuenta, i) {
   const periodos = tablaEstado.periodos;
   const porDefecto = tablaUltimoPeriodoConSaldo(cuenta, periodos);
@@ -269,6 +308,7 @@ function tablaHtmlTarjeta(cuenta, i) {
       <span>
         <span class="tabla-etiqueta-chica">${saldo.etiqueta}</span><br>
         ${saldo.numero}
+        ${tablaHtmlFaltanSaldos(periodos, porDefecto)}
       </span>
       ${tablaHtmlGrafico(cuenta, periodos, resaltada)}
       <span class="tabla-fila-flex tabla-meta"><span>${cuenta.filas.length} ${cuenta.filas.length === 1 ? 'concepto' : 'conceptos'}</span><span class="tabla-accion">Ver detalle</span></span>
@@ -285,16 +325,16 @@ function tablaActivarTarjeta(boton) {
   const porDefecto = tablaUltimoPeriodoConSaldo(cuenta, periodos);
   const resaltadaPorDefecto = porDefecto >= 0 ? porDefecto : periodos.length - 1;
 
-  const mostrar = (indiceSaldo, indiceBarra) => {
+  const mostrar = (indiceSaldo, indiceBarra, conNeto) => {
     const saldo = tablaHtmlSaldo(cuenta, periodos, indiceSaldo);
-    etiqueta.textContent = saldo.etiqueta;
+    etiqueta.textContent = conNeto ? `${saldo.etiqueta} · neto ${tablaNetoTexto(cuenta.neto[periodos[indiceBarra].key])}` : saldo.etiqueta;
     etiqueta.nextElementSibling.nextElementSibling.outerHTML = saldo.numero;
     barras.forEach((barra, j) => barra.setAttribute('opacity', j === indiceBarra ? 1 : 0.55));
   };
 
   boton.querySelectorAll('.tabla-zona').forEach(zona => {
     const i = Number(zona.dataset.i);
-    zona.addEventListener('pointerenter', () => mostrar(i, i));
+    zona.addEventListener('pointerenter', () => mostrar(i, i, true));
     zona.addEventListener('pointerleave', () => mostrar(porDefecto, resaltadaPorDefecto));
   });
 
@@ -335,7 +375,53 @@ function tablaMostrarDetalle() {
   // Se abre mostrando los últimos meses y el Total ("Concepto" queda fijo a la izquierda)
   const scroll = el.detalle.querySelector('.tabla-scroll');
   scroll.scrollLeft = scroll.scrollWidth;
+  tablaTaparMesCortado(scroll);
+  scroll.addEventListener('scroll', () => {
+    scroll.classList.toggle('tabla-corrida', scroll.scrollLeft > 0);
+    // Corrida a mano: se destapa (los corrimientos que hace el navegador al cambiar el tamaño no cuentan)
+    if (!tablaRedimensionando && scroll.scrollLeft !== scroll.tablaInicial) {
+      scroll.tablaAMano = true;
+      scroll.classList.remove('tabla-tapada');
+    }
+  }, { passive: true });
 }
+
+// Al abrir, "Concepto" (fijo) suele tapar parte de un mes y quedan pedazos de números ("22.453,25" de "−3.122.453,25").
+// Ese pedazo se tapa del todo hasta que se corra la tabla a mano; mientras se corre, queda solo un degradé.
+function tablaTaparMesCortado(scroll) {
+  const ths = scroll.querySelectorAll('thead th');
+  const borde = ths[0].getBoundingClientRect().right; // borde derecho de "Concepto", que está fijo
+  let tapar = 0;
+  for (let i = 1; i < ths.length; i++) {
+    const caja = ths[i].getBoundingClientRect();
+    if (caja.right > borde) {
+      if (caja.left < borde) tapar = Math.ceil(caja.right - borde);
+      break;
+    }
+  }
+  scroll.style.setProperty('--tabla-tapar', `${tapar}px`);
+  scroll.classList.toggle('tabla-corrida', scroll.scrollLeft > 0);
+  scroll.classList.toggle('tabla-tapada', tapar > 0);
+  scroll.tablaInicial = scroll.scrollLeft;
+}
+
+// Al girar el celular o cambiar el ancho de la ventana, si la tabla no se corrió a mano,
+// vuelve a mostrar los últimos meses y se recalcula la tapa (no se pide nada al servidor)
+let tablaRedimensionando = false;
+let tablaEsperaRedimension = null;
+window.addEventListener('resize', () => {
+  tablaRedimensionando = true;
+  clearTimeout(tablaEsperaRedimension);
+  tablaEsperaRedimension = setTimeout(() => {
+    const scroll = el.detalle.querySelector('.tabla-scroll');
+    if (scroll && !scroll.tablaAMano) {
+      scroll.scrollLeft = scroll.scrollWidth;
+      tablaTaparMesCortado(scroll);
+    }
+    // El evento scroll del ajuste llega después: recién ahí se vuelven a contar los corrimientos a mano
+    requestAnimationFrame(() => requestAnimationFrame(() => { tablaRedimensionando = false; }));
+  }, 150);
+});
 
 function tablaHtmlTabla(cuenta) {
   const periodos = tablaEstado.periodos;
@@ -357,14 +443,21 @@ function tablaHtmlTabla(cuenta) {
     return `<td class="tabla-importe${claseActual(i)}">${saldo === null ? '<span class="tabla-sin-dato">sin dato</span>' : tablaCelda(saldo)}</td>`;
   }).join('');
 
+  // Total del pie: neto = suma de la fila "Neto por mes"; saldo = el del último mes que tiene saldo
+  const netoTotal = periodos.reduce((suma, p) => suma + cuenta.neto[p.key], 0);
+  const ultimoConSaldo = tablaUltimoPeriodoConSaldo(cuenta, periodos);
+  const saldoTotal = ultimoConSaldo < 0
+    ? '<td class="tabla-importe tabla-col-total"><span class="tabla-sin-dato">sin dato</span></td>'
+    : `<td class="tabla-importe tabla-col-total" title="Saldo de ${tablaEscapar(String(periodos[ultimoConSaldo].label).toLowerCase())}">${tablaCelda(tablaSaldoFinal(cuenta, periodos[ultimoConSaldo].key))}</td>`;
+
   return `
     <div class="tabla-scroll">
       <table id="tabla-datos-tabla">
         <thead><tr><th class="tabla-col-etiqueta">Concepto</th>${encabezado}<th class="tabla-col-total">Total</th></tr></thead>
         <tbody>${cuerpo}</tbody>
         <tfoot>
-          <tr><td class="tabla-col-etiqueta">Neto por mes</td>${netos}<td class="tabla-importe tabla-col-total"></td></tr>
-          <tr><td class="tabla-col-etiqueta">Saldo final</td>${saldos}<td class="tabla-importe tabla-col-total"></td></tr>
+          <tr><td class="tabla-col-etiqueta">Neto por mes</td>${netos}<td class="tabla-importe tabla-col-total">${tablaCelda(netoTotal)}</td></tr>
+          <tr><td class="tabla-col-etiqueta">Saldo final</td>${saldos}${saldoTotal}</tr>
         </tfoot>
       </table>
     </div>

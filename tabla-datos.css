@@ -1,4 +1,4 @@
-/* Estilos propios de la Tabla de datos. Los tokens, la barra superior, las notas, los mensajes y los chips de banco están en estilos-base.css. */
+/* Estilos propios de Saldos por cuenta (tabla-datos). Los tokens, la barra superior, las notas, los mensajes y los chips de banco están en estilos-base.css. */
 
 /* ---------- Layout general ---------- */
 
@@ -62,16 +62,25 @@
   padding: 1rem 1.25rem;
 }
 
+/* Error: el mismo recuadro lleva la franja roja a la izquierda (como las tarjetas de aviso) */
+.tabla-estado.tabla-estado-error {
+  border-left: 3px solid var(--balances-color-error);
+}
+
+.tabla-estado p {
+  margin: 0;
+}
+
 .tabla-estado a {
   color: var(--balances-color-primario);
   font-weight: 600;
 }
 
-/* "Reintentar" dentro del cartel de error: toma el color del cartel */
+/* "Reintentar" dentro del cartel de error: mismo color que los enlaces */
 .tabla-reintentar {
   font: inherit;
   font-weight: 600;
-  color: inherit;
+  color: var(--balances-color-primario);
   text-decoration: underline;
   background: none;
   border: none;
@@ -180,6 +189,8 @@
 }
 
 .tabla-numero-grande {
+  display: inline-block;
+  line-height: 1.9rem; /* misma altura con número o con "sin dato": la tarjeta no salta al pasar el mouse */
   font-family: var(--tabla-fuente-mono);
   font-size: 1.35rem;
   font-weight: 500;
@@ -190,6 +201,13 @@
 .tabla-numero-grande.tabla-sin-dato {
   font-family: var(--balances-fuente);
   font-size: 1.1rem;
+}
+
+/* Debajo del saldo, cuando no es del último mes */
+.tabla-faltan-saldos {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--balances-color-alerta);
 }
 
 .tabla-grafico {
@@ -270,6 +288,44 @@
   z-index: 1;
   min-width: 220px;
   max-width: 320px;
+  border-right: 1px solid var(--balances-color-borde);
+}
+
+/* Tabla corrida a la izquierda: degradé a la derecha de "Concepto" sobre el mes que queda tapado a medias */
+.tabla-corrida .tabla-col-etiqueta::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -29px;
+  width: 28px;
+  pointer-events: none;
+  background: linear-gradient(to right, var(--balances-color-superficie), transparent);
+}
+
+.tabla-corrida thead .tabla-col-etiqueta::after,
+.tabla-corrida tfoot .tabla-col-etiqueta::after {
+  background: linear-gradient(to right, var(--tabla-superficie-2), transparent);
+}
+
+/* Recién abierta: el pedazo del mes cortado se tapa del todo (el ancho lo calcula tablaTaparMesCortado) */
+.tabla-tapada .tabla-col-etiqueta::after {
+  right: calc(-1px - var(--tabla-tapar));
+  width: var(--tabla-tapar);
+  background: var(--balances-color-superficie);
+}
+
+.tabla-tapada tbody tr:nth-child(even) .tabla-col-etiqueta::after {
+  background: color-mix(in srgb, var(--balances-color-texto) 2.5%, var(--balances-color-superficie));
+}
+
+.tabla-tapada tbody tr:hover .tabla-col-etiqueta::after {
+  background: var(--tabla-hover);
+}
+
+.tabla-tapada thead .tabla-col-etiqueta::after,
+.tabla-tapada tfoot .tabla-col-etiqueta::after {
+  background: var(--tabla-superficie-2);
 }
 
 #tabla-datos-tabla thead .tabla-col-etiqueta {
@@ -305,10 +361,19 @@
   background: color-mix(in srgb, var(--tabla-acento) 6%, transparent);
 }
 
+/* En el cuerpo los débitos son movimientos normales: signo "−" sin rojo. El rojo queda solo en el pie (neto y saldo) */
+#tabla-datos-tabla tbody .tabla-negativo {
+  color: inherit;
+}
+
 #tabla-datos-tabla tfoot td {
   font-weight: 600;
   background: var(--tabla-superficie-2);
   border-bottom: 0;
+}
+
+#tabla-datos-tabla tfoot .tabla-col-total {
+  font-weight: 600;
 }
 
 #tabla-datos-tabla tfoot tr:first-child td {
@@ -324,6 +389,24 @@
 
   .tabla-select {
     min-width: 0;
-    flex: 1;
+    flex: 1 1 0;
+  }
+
+  .tabla-espacio {
+    display: none;
+  }
+
+  /* Columna "Concepto" más angosta y celdas más justas: entran el último mes y el Total */
+  .tabla-col-etiqueta {
+    min-width: 110px;
+  }
+
+  #tabla-datos-tabla th,
+  #tabla-datos-tabla td {
+    padding: 0.5rem 0.45rem;
+  }
+
+  #tabla-datos-tabla {
+    font-size: 0.8rem;
   }
 }

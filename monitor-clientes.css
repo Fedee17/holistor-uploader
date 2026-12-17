@@ -9,6 +9,12 @@
   display: none;
 }
 
+/* Enlace "Control de topes" del aviso de recalcular */
+.monitor-clientes-aviso a {
+  color: var(--balances-color-primario);
+  font-weight: 600;
+}
+
 /* Buscador: "+ Agregar cliente" a la derecha, en la misma línea que el campo */
 .monitor-main .monitor-buscador .monitor-clientes-agregar {
   margin-left: auto;
@@ -61,6 +67,26 @@
   color: var(--balances-color-primario);
 }
 
+/* El nombre también abre la edición (en el celular el lápiz queda fuera de la pantalla) */
+.monitor-main .monitor-clientes-nombre-editar {
+  border: 0;
+  background: none;
+  padding: 0;
+  border-radius: 4px;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.monitor-main .monitor-clientes-nombre-editar:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+.monitor-main .monitor-clientes-nombre-editar .monitor-nombre {
+  display: block;
+}
+
 /* ---------- Dados de baja ---------- */
 
 .monitor-clientes-bajas {
@@ -84,6 +110,11 @@
   align-items: center;
 }
 
+/* Nombre en negrita y CUIT en gris, como en la tabla (el CUIT no hereda el rojo de monitor.css) */
+.monitor-clientes-bajas .monitor-no-calculados li .monitor-sub {
+  color: var(--balances-color-texto-secundario);
+}
+
 .monitor-main .monitor-clientes-reactivar {
   padding: 0.25rem 0.7rem;
   font-size: 0.8rem;
@@ -93,6 +124,29 @@
 
 .monitor-clientes-dialogo [hidden] {
   display: none !important;
+}
+
+/* CUIT de solo lectura en la fuente normal, como en el resto de la página */
+#monitor-clientes-cuit[readonly] {
+  font-family: inherit;
+}
+
+/* Campo que falta o está mal */
+.monitor-clientes-dialogo .monitor-campo [aria-invalid="true"] {
+  border-color: var(--balances-color-error);
+}
+
+/* Campos bloqueados mientras se confirma la baja */
+.monitor-clientes-dialogo .monitor-campo :disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* "Reactivar" dentro del mensaje del popup */
+.monitor-clientes-dialogo button.monitor-clientes-reactivar-dialogo {
+  margin-left: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
 }
 
 .monitor-clientes-pie {

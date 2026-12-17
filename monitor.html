@@ -6,7 +6,7 @@
   <title>Estudio Riorda — Control de topes</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="estilos-base.css?v=20261217">
-  <link rel="stylesheet" href="monitor.css?v=20261217">
+  <link rel="stylesheet" href="monitor.css?v=20261217-2">
   <script src="sesion.js?v=20261217"></script>
 </head>
 <body>
@@ -82,7 +82,7 @@
 
         <!-- Archivos que n8n calculó y hasta qué mes (solo después de Calcular) -->
         <div id="monitor-calculados" class="monitor-subbloque" hidden>
-          <p class="monitor-resumen"><span id="monitor-resumen-ok" class="monitor-resumen-ok"></span><span id="monitor-resumen-mal" class="monitor-resumen-mal"></span></p>
+          <p class="monitor-resumen"><span id="monitor-resumen-ok" class="monitor-resumen-ok"></span><a href="#monitor-resultado" class="monitor-ver-tabla">Ver en la tabla</a></p>
           <details id="monitor-calculados-detalle" class="monitor-calculados-detalle">
             <summary id="monitor-calculados-ver"></summary>
             <ul id="monitor-calculados-lista" class="monitor-no-calculados monitor-calculados"></ul>
@@ -91,13 +91,14 @@
       </section>
 
       <!-- Archivos que n8n no calculó (solo si hay) -->
-      <section id="monitor-no-calculados" class="monitor-card" hidden>
-        <h2>Archivos no calculados <b id="monitor-no-calculados-total"></b></h2>
-        <ul id="monitor-no-calculados-lista" class="monitor-no-calculados"></ul>
+      <section id="monitor-no-calculados" class="monitor-card card-aviso tono-error" hidden>
+        <h2 class="mn-head">Archivos no calculados <span id="monitor-no-calculados-total" class="badge"></span></h2>
+        <p class="mn-sub">Revisá cada uno y volvé a elegirlo para calcularlo.</p>
+        <div id="monitor-no-calculados-lista"></div>
       </section>
 
       <!-- Resultado -->
-      <section class="monitor-card">
+      <section id="monitor-resultado" class="monitor-card">
         <h2>Resultado</h2>
 
         <div class="monitor-campo monitor-campo-periodo">
@@ -119,7 +120,7 @@
         </div>
 
         <div class="monitor-tabla-caja">
-          <table class="monitor-tabla">
+          <table class="monitor-tabla monitor-tabla-topes">
             <thead>
               <tr>
                 <th scope="col">Cliente</th>
@@ -153,7 +154,7 @@
   <dialog id="monitor-dialogo" class="monitor-dialogo" aria-labelledby="monitor-dialogo-titulo">
     <form id="monitor-dialogo-form" method="dialog" autocomplete="off">
       <h2 id="monitor-dialogo-titulo">Cliente nuevo</h2>
-      <p class="balances-nota monitor-dialogo-texto">El archivo <strong id="monitor-dialogo-archivo"></strong> es del CUIT <strong id="monitor-dialogo-cuit-texto"></strong>, que no está cargado.</p>
+      <p class="balances-nota monitor-dialogo-texto">El CUIT <strong id="monitor-dialogo-cuit-texto"></strong> no está cargado. <span id="monitor-dialogo-archivo" class="monitor-dialogo-archivo"></span></p>
 
       <div class="monitor-campo">
         <label for="monitor-dialogo-nombre">Nombre del cliente</label>
@@ -170,7 +171,7 @@
       <div class="monitor-campo">
         <label for="monitor-dialogo-inicio">Inicio en el monotributo</label>
         <input type="month" id="monitor-dialogo-inicio" aria-describedby="monitor-dialogo-inicio-nota">
-        <span id="monitor-dialogo-inicio-nota" class="balances-nota">Completalo si empezó hace menos de 12 meses: cambia la cuenta.</span>
+        <span id="monitor-dialogo-inicio-nota" class="balances-nota">Solo si empezó hace menos de 12 meses (de 6 a 11 se anualiza; con menos de 6 queda en la categoría inicial).</span>
       </div>
 
       <p id="monitor-dialogo-mensaje" class="balances-mensaje balances-mensaje-error" role="alert" hidden></p>
@@ -182,6 +183,6 @@
     </form>
   </dialog>
 
-  <script src="monitor.js?v=20261217"></script>
+  <script src="monitor.js?v=20261217-3"></script>
 </body>
 </html>

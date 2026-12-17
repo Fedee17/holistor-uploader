@@ -646,8 +646,9 @@ function monitorFilas(periodo) {
 // Única lista de estados por grupo: la usan las cuentas de las cifras y el filtro de la tabla.
 function monitorGrupo(fila) {
   if (!fila.u) return 'sin';
-  if (['pasa', 'excluido', 'queda_en_K'].includes(fila.u.estado)) return 'pasan';
-  if (fila.u.estado === 'cerca') return 'cerca';
+  if (['pasa', 'excluido'].includes(fila.u.estado)) return 'pasan';
+  // 17/12/2026: "Anualizado supera K" es alerta (queda en K hasta la próxima recategorización, FAQ ARCA 1256010).
+  if (['cerca', 'queda_en_K'].includes(fila.u.estado)) return 'cerca';
   return 'otros';
 }
 

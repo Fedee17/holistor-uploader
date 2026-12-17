@@ -52,11 +52,14 @@ const BALANCES_GRUPOS_FALLOS = [
   { id: 'sinTexto', codigos: ['PDF_SIN_TEXTO'], titulo: 'PDF sin texto',
     queHacer: n => `${n === 1 ? 'bajalo' : 'bajalos'} de nuevo del home banking (no ${n === 1 ? 'lo imprimas' : 'los imprimas'} a PDF)` },
   { id: 'formato', codigos: ['FORMATO_NO_ADMITIDO'], titulo: 'Formato no admitido',
-    queHacer: () => 'es el listado «Últimos Movimientos»: subí el resumen mensual de la cuenta' },
+    queHacer: n => `${n === 1 ? 'es el listado' : 'son el listado'} «Últimos Movimientos»: subí el resumen mensual de la cuenta` },
   { id: 'sinLectura', codigos: ['BANCO_RECHAZADO'], titulo: 'Banco sin lectura',
     queHacer: () => 'por ahora se leen Galicia, Nación, Santander, Macro y Credicoop' },
   { id: 'clave', codigos: [BALANCES_CODIGO_PDF_CON_CLAVE, BALANCES_CODIGO_CLAVE_INCORRECTA], titulo: 'PDF con contraseña',
     queHacer: n => `si omitiste la contraseña, ${n === 1 ? 'volvé a subirlo' : 'volvé a subirlos'}` },
+  // Lo leído no cierra con los saldos del resumen. n8n no manda código: se detecta por el texto del motivo
+  { id: 'noConcilia', codigos: ['NO_CONCILIA'], texto: /no concilia/i, titulo: 'No concilia',
+    queHacer: () => 'revisá el PDF' },
   { id: 'otros', codigos: [], titulo: 'Otros problemas',
     queHacer: () => 'mirá el detalle de cada archivo' },
 ];
@@ -693,6 +696,7 @@ async function balancesProcesarTodo() {
   if (!balancesPuedeProcesar()) return; // también frena una segunda corrida mientras hay una en curso
 
   balancesEstado.archivosCorrida = [...balancesEstado.archivos];
+  balancesEstado.paraReprocesar = new Map(); // los conservados de una corrida anterior van en esta: ya no se marcan aparte
 
   let siguiendoEstado = false; // true cuando ya pasaron reset/upload/procesar y solo queda consultar el estado
   let rehabilitarProcesar = false; // true si al terminar se puede volver a tocar "Procesar" con los mismos archivos
@@ -1287,7 +1291,9 @@ function balancesAgruparFallos(fallos) {
   const grupos = BALANCES_GRUPOS_FALLOS.map(grupo => ({ ...grupo, fallos: [] }));
   const otros = grupos[grupos.length - 1];
   fallos.forEach(fallo => {
-    (grupos.find(grupo => grupo.codigos.includes(fallo.codigo)) || otros).fallos.push(fallo);
+    (grupos.find(grupo => grupo.codigos.includes(fallo.codigo))
+      || grupos.find(grupo => grupo.texto && grupo.texto.test(String(fallo.motivo || '')))
+      || otros).fallos.push(fallo);
   });
   grupos.forEach(grupo => { grupo.archivos = balancesContarArchivos(grupo.fallos); });
   return grupos;
@@ -1342,7 +1348,7 @@ function balancesArmarTarjetaHoja(fallosHoja, guardados) {
     <section class="balances-tarjeta-aviso card-aviso tono-error" role="alert">
       ${balancesCabeceraTarjeta('!', 'No se pudo actualizar la hoja RESULTADOS', null)}
       <p class="mn-sub">${queSePaso} Volvé a procesar más tarde.</p>
-      ${detalle ? `<p class="mn-texto">Detalle: ${balancesEscapar(detalle)}</p>` : ''}
+      ${detalle ? `<p class="mn-texto">${/quota/i.test(detalle) ? 'Google limitó las escrituras por un rato. ' : ''}Detalle: ${balancesEscapar(detalle)}</p>` : ''}
     </section>`;
 }
 
@@ -1398,7 +1404,7 @@ function balancesQueHacer(grupo, n, cliente) {
   if (grupo.id === 'banco') {
     const habilitados = balancesBancosDe(cliente);
     const hoy = habilitados.length ? `hoy tiene ${balancesListaConY(habilitados)}` : 'hoy no tiene ningún banco';
-    return `si ${n === 1 ? 'es' : 'son'} de ${cliente}, habilitá el banco con «+ Agregar banco a un cliente» (${hoy})`;
+    return `si ${n === 1 ? 'es' : 'son'} de ${cliente}, habilitá el banco con «+\u00a0Agregar banco a un cliente» (${hoy})`;
   }
   if (grupo.id === 'otroCliente') {
     return `el CUIT del PDF no es el de ${cliente}: ${n === 1 ? 'subilo' : 'subilos'} en el cliente correcto`;
@@ -1441,10 +1447,11 @@ function balancesArmarNoSeGuardaron(grupos, guardados, cantidad) {
   const soloEsosGrupos = grupos.every(grupo => grupo.fallos.length === 0 || ['banco', 'sinTexto', 'otroCliente'].includes(grupo.id));
   let pregunta = '';
   if (guardados === 0 && (hay('banco') || hay('otroCliente')) && soloEsosGrupos) {
-    const agregarBanco = 'agregá el banco con «+ Agregar banco a un cliente» y tocá Procesar de nuevo';
+    const agregarBanco = 'agregá el banco con «+\u00a0Agregar banco a un cliente» y tocá Procesar de nuevo';
     let accion;
     if (hay('otroCliente') && hay('banco')) {
-      accion = `Los de otro cliente: cambiá el cliente arriba y procesalos de nuevo. Los de banco no habilitado: si son de ${balancesEscapar(cliente)}, ${agregarBanco}.`;
+      // Lo del banco ya está en su causa: acá solo lo de otro cliente
+      accion = 'Los de otro cliente: cambiá el cliente arriba y procesalos de nuevo.';
     } else if (hay('otroCliente')) {
       accion = 'Cambiá el cliente arriba y tocá Procesar de nuevo.';
     } else {
@@ -1550,9 +1557,15 @@ el.btnReconsultar.addEventListener('click', async () => {
 // Volver a cargar más resúmenes sin recargar la página
 // ------------------------------------------------------------
 
-// La lista del Paso 2 no se toca: puede tener PDFs guardados a propósito para volver a procesar
-// (otro cliente o banco no habilitado). Para vaciarla está "Quitar todos".
+// Los PDF conservados a propósito para volver a procesar (otro cliente o banco no habilitado) y los
+// agregados después de la corrida quedan en la lista. Para vaciarla está "Quitar todos".
 el.btnNuevaCarga.addEventListener('click', () => {
+  // Se sacan los PDF de la última corrida, salvo los conservados para volver a procesar
+  // (así, tras un tiempo agotado, no se vuelven a mandar los que el servidor quizá sigue procesando)
+  balancesEstado.archivos = balancesEstado.archivos.filter(a =>
+    !balancesEstado.archivosCorrida.includes(a) || balancesEstado.paraReprocesar.has(a));
+  balancesEstado.ignorados = { noPdf: 0, repetidos: 0 };
+  balancesRenderizarListaArchivos();
   el.seccionResultados.hidden = true;
   el.seccionEstado.hidden = true;
   balancesTraerAVista(el.seccionUpload);

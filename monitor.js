@@ -1137,7 +1137,7 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
     <td>${categoria}</td>
     <td class="monitor-num">${facturado}</td>
     <td class="monitor-num">${e(monitorPesos(tope))}</td>
-    <td>${pct}</td>
+    <td>${pct}<div class="monitor-solo-celular monitor-sub">Tope: ${e(monitorPesos(tope))}</div></td>
     <td>${corresponde}</td>
     <td><span class="monitor-estado monitor-tono-${estado.tono}">${e(estado.texto)}</span></td>
   </tr>`;

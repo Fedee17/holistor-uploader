@@ -107,6 +107,7 @@
   .a-success { background: var(--balances-color-exito-fondo); color: var(--balances-color-exito); border: 0.5px solid var(--fac-borde-exito); }
   .a-error { background: var(--balances-color-error-fondo); color: var(--balances-color-error); border: 0.5px solid var(--fac-borde-error); }
   .a-info { background: var(--fac-azul-fondo); color: var(--balances-color-primario); border: 0.5px solid var(--fac-borde-azul); }
+  #estadoProceso { scroll-margin-top: 48px; }   /* 17/12/2026: que la franja fija de TEST no tape el resultado */
   #estadoProceso.a-info { font-size: 14px; padding: 14px 16px; }
   .a-warn { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); border: 0.5px solid var(--fac-borde-alerta); }
   .history-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 0.5px solid var(--balances-color-borde); font-size: 13px; }
@@ -863,7 +864,7 @@ function actualizarResultadoTrasRubro(aplicadas, totales) {
   mostrarEstadoProceso('listo', R.fallidos, R.prnReal, R.naCount, null, R.prnNombre, null, R.manuales, R.otrosCliente, R.facturasCount, R.yaProcesadas.length, R.duplicadosEnLote.length);
   agregarBotonDescargaPrnFinal();
   mostrarCargaManual(R.manuales, R.noEnArca);
-  if (R.hayVerif) mostrarConciliacion({ resumen: R.verifResumen, conciliadas: R.verifConciliadas, total_a_revisar: R.verifTotalARevisar, falta_procesar: R.verifFaltaProcesar, fuera_de_arca: R.verifFueraDeArca }, null, R.noEnArca, R.yaProcesadas, R.duplicadosEnLote);
+  if (R.hayVerif) mostrarConciliacion({ resumen: R.verifResumen, conciliadas: R.verifConciliadas, total_a_revisar: R.verifTotalARevisar, falta_procesar: R.verifFaltaProcesar, fuera_de_arca: R.verifFueraDeArca }, null, R.noEnArca, R.yaProcesadas, R.duplicadosEnLote, R.manuales);
 }
 // Lista actual del servidor (después de cada corrida y al cambiar de cliente/período).
 async function refrescarPendientesRubro() {
@@ -2790,6 +2791,8 @@ function actualizarModoProceso() {
   }
   mostrarTimerBox(_timerPedido);
   if (entra) window.scrollTo({ top: 0, behavior: _scrollSuave() });
+  // 17/12/2026: al terminar vuelve el bloque "Subir facturas" y empuja el resultado hacia abajo: se baja hasta él.
+  if (sale) irAlResultado();
   // Foco (revisión 2): al ocultarse el bloque, al avance; al volver, al resultado o a "Subir y procesar".
   // No se mueve si hay una ventana abierta o si el foco ya está en otro lugar útil.
   const a = document.activeElement;
@@ -3145,7 +3148,7 @@ function iniciarPolling() {
             falta_procesar: R.verifFaltaProcesar,
             fuera_de_arca: R.verifFueraDeArca
           } : data.verificacion;
-          mostrarConciliacion(_verifAcumulado, data.conciliacion, R.noEnArca, R.yaProcesadas, R.duplicadosEnLote);
+          mostrarConciliacion(_verifAcumulado, data.conciliacion, R.noEnArca, R.yaProcesadas, R.duplicadosEnLote, R.manuales);
         }
         files = files.filter(f => !['done','en_cola','al_prn'].includes(f.status));
         renderQueue();
@@ -3317,9 +3320,10 @@ function mostrarEstadoProceso(estado, fallidos, prnReal, naCount, prnFileId, prn
 // ──────────────────────────────────────────────────────────────────────────────
 // CONCILIACIÓN / VERIFICACIÓN PRN_LINEAS vs REGISTRO_ESPERADO
 // ──────────────────────────────────────────────────────────────────────────────
-function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEnLote) {
+function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEnLote, manuales) {
   const card = document.getElementById('cardConciliacion');
-  noEnArca = noEnArca || [];
+  // 17/12/2026: las que ya están en "Facturas que requieren carga manual" no se repiten acá.
+  noEnArca = _noEnArcaFueraDeTarjeta(manuales, noEnArca);
   yaProcesadas = yaProcesadas || [];
   duplicadosEnLote = duplicadosEnLote || [];
   const hayVerif = !!(verif && verif.resumen);
@@ -3401,7 +3405,7 @@ function irASeccionNoEnArca() {
 // ag1-04: al terminar la corrida la página va al cartel del resultado (con "Descargar PRN"), arriba de las tarjetas.
 function irAlResultado() {
   const el = document.getElementById('estadoProceso');
-  if (el && el.style.display !== 'none') { try { el.scrollIntoView({ behavior: _scrollSuave(), block: 'nearest' }); } catch (e) {} }
+  if (el && el.style.display !== 'none') { try { el.scrollIntoView({ behavior: _scrollSuave(), block: 'start' }); } catch (e) {} }
 }
 
 function buildConcilSection(icon, title, items, style) {
@@ -3557,6 +3561,11 @@ function renderListaDetalle(containerId, items, badgeClass, badgeText, noteClass
   }).join('');
 }
 
+// 17/12/2026: las "no figuran en ARCA" que NO están en la tarjeta de carga manual (una sola regla para la tarjeta y la Conciliación).
+function _noEnArcaFueraDeTarjeta(manuales, noEnArca) {
+  const enTarjeta = new Set((Array.isArray(manuales) ? manuales : []).map(it => titNorm(_sinPrefijoCuit(it.pdf_nombre || it.pdf || ''))));
+  return (Array.isArray(noEnArca) ? noEnArca : []).filter(x => !enTarjeta.has(titNorm(_sinPrefijoCuit(x && x.pdf))));
+}
 // ag1-12: las facturas que "no figuran en ARCA" vienen del servidor en otra lista (no_en_arca) y nada asegura que
 // estén también acá. Las que no están se cuentan con un enlace a su sección de la Conciliación (no se repiten).
 function mostrarCargaManual(items, noEnArca) {
@@ -3565,8 +3574,7 @@ function mostrarCargaManual(items, noEnArca) {
   if (!items || !items.length) { card.style.display = 'none'; return; }
   card.style.display = 'block';
   renderListaDetalle('listManual', items, 'b-cargar_manual', 'cargar manual', 'manual-note', 'Acción requerida: cargar a mano en Holistor.');
-  const enTarjeta = new Set(items.map(it => titNorm(_sinPrefijoCuit(it.pdf_nombre || it.pdf || ''))));
-  const faltan = (Array.isArray(noEnArca) ? noEnArca : []).filter(x => !enTarjeta.has(titNorm(_sinPrefijoCuit(x && x.pdf))));
+  const faltan = _noEnArcaFueraDeTarjeta(items, noEnArca);
   if (faltan.length) {
     document.getElementById('listManual').insertAdjacentHTML('beforeend',
       `<div class="manual-note" style="margin-top:8px;">${faltan.length === 1 ? 'Otra factura que no figura en ARCA también va' : `Otras ${faltan.length} facturas que no figuran en ARCA también van`} a mano: <a href="#" onclick="irASeccionNoEnArca();return false;" style="color:inherit;text-decoration:underline;">ver en Conciliación</a></div>`);

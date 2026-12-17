@@ -1,6 +1,8 @@
-/* Estilos compartidos por "Cargar resúmenes" (balances.html) y "Tabla de datos" (tabla-datos.html).
-   Acá viven los tokens (colores, fuentes, radio), la barra superior, las notas/mensajes y los chips de banco.
-   Lo propio de cada página queda en balances.css y tabla-datos.css. */
+/* Estilos compartidos por las 7 páginas del panel (Facturas index/index-test, balances, tabla-datos,
+   monitor, monitor-clientes y recibos).
+   Acá viven los tokens (colores, fuentes, radio), la barra superior, las notas/mensajes, las tarjetas de aviso
+   y los chips de banco. Lo propio de cada página queda en su CSS (balances.css, monitor.css, …) o, en Facturas,
+   en su <style>. Se carga con versión (?v=…): al cambiar este archivo, subir la marca en todas las páginas. */
 
 /* ---------- Tokens: todo color sale de estas variables. El modo oscuro las redefine. ---------- */
 
@@ -267,6 +269,26 @@ body {
   }
 }
 
+/* Foco con teclado: el mismo anillo que botones y campos. Dentro del desplegable va hacia
+   adentro (offset negativo) para que el recorte de la caja (overflow: hidden) no lo corte. */
+.balances-nav a:focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.balances-nav-dropdown-caja a:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Celular táctil: solo queda abierto el submenú de la sección actual (con los tres abiertos la
+   barra ocupaba casi un tercio de la pantalla). Las otras secciones se tocan y llevan a su primera página. */
+@media (hover: none) and (max-width: 480px) {
+  .balances-nav-item:not(:has(> a[aria-current])) .balances-nav-dropdown {
+    display: none;
+  }
+}
+
 /* ---------- Enlace "Ir al contenido" (solo se ve con el teclado) ---------- */
 
 .saltar {
@@ -299,30 +321,32 @@ body {
   margin: 0;
 }
 
+/* 17/12/2026: mismo criterio que las tarjetas de aviso de Facturas: fondo normal, franja de 3px
+   con el color del tono a la izquierda y texto en el color normal (antes: fondo y texto de color). */
 .balances-mensaje {
   border-radius: 8px;
   padding: 0.85rem 1rem;
   font-size: 0.9rem;
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  border: 1px solid var(--balances-color-borde);
+  border-left: 3px solid var(--mensaje-tono, var(--balances-color-borde));
 }
 
 .balances-mensaje-exito {
-  background: var(--balances-color-exito-fondo);
-  color: var(--balances-color-exito);
+  --mensaje-tono: var(--balances-color-exito);
 }
 
 .balances-mensaje-alerta {
-  background: var(--balances-color-alerta-fondo);
-  color: var(--balances-color-alerta);
+  --mensaje-tono: var(--balances-color-alerta);
 }
 
 .balances-mensaje-error {
-  background: var(--balances-color-error-fondo);
-  color: var(--balances-color-error);
+  --mensaje-tono: var(--balances-color-error);
 }
 
 .balances-mensaje-info {
-  background: var(--balances-color-info-fondo);
-  color: var(--balances-color-info);
+  --mensaje-tono: var(--balances-color-info);
 }
 
 /* ---------- Tarjetas de aviso (patrón de Facturas, 17/12/2026) ----------

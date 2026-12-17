@@ -408,11 +408,12 @@ monitorClientesEl.form.addEventListener('submit', async e => {
     const deBaja = monitorClientesBajas.find(c => String(c.cuit) === cuit);
     if (deBaja) {
       monitorClientesDialogoMensaje(
-        `<strong>${monitorClientesEscapar(deBaja.cliente)}</strong> está dado de baja con ese CUIT. <button type="button" class="monitor-clientes-reactivar-dialogo" data-cuit="${monitorClientesEscapar(deBaja.cuit)}">Reactivar</button>`,
+        `<strong>${monitorClientesEscapar(deBaja.cliente)}</strong> está dado de baja con ese CUIT. Se reactiva con sus datos anteriores. <button type="button" class="monitor-clientes-reactivar-dialogo" data-cuit="${monitorClientesEscapar(deBaja.cuit)}">Reactivar</button>`,
         { html: true },
       );
+      // El foco queda en el CUIT, no en "Reactivar": un segundo Enter no tiene que reactivar sin decidirlo.
       monitorClientesMarcar([monitorClientesEl.cuit]);
-      monitorClientesEl.mensaje.querySelector('button').focus();
+      monitorClientesEl.cuit.focus();
       return;
     }
   }

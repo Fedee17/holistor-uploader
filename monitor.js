@@ -1087,9 +1087,8 @@ monitorEl.avisos.addEventListener('focusout', e => { monitorAvisosFoco = monitor
 
 function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
   const e = monitorEscapar;
-  let sub = monitorCuit(c.cuit);
-  if (u) sub += ` · ${monitorMes(u.desde)} a ${monitorMes(u.hasta)}`;
-  let debajo = `<div class="monitor-sub">${e(sub)}</div>`;
+  // El CUIT no se parte en el guion.
+  let debajo = `<div class="monitor-sub"><span class="monitor-sin-cortar">${e(monitorCuit(c.cuit))}</span>${u ? e(` · ${monitorMes(u.desde)} a ${monitorMes(u.hasta)}`) : ''}</div>`;
   const ultimoPeriodo = monitorUltimoPeriodo(c);
   if (!u && ultimoPeriodo) {
     debajo += `<div class="monitor-sub">Último cálculo: ${e(monitorMes(ultimoPeriodo))}</div>`;
@@ -1130,14 +1129,17 @@ function monitorFilaHtml({ c, u, estado, tope, porcentaje }) {
     }
   }
 
+  // En el celular, el estado y "Le corresponde" van debajo del cliente (sus columnas no se muestran): se ven al abrir.
+  const celular = `<div class="monitor-solo-celular"><span class="monitor-estado monitor-tono-${estado.tono}">${e(estado.texto)}</span>${corresponde !== '—' ? `<div class="monitor-sub">Le corresponde: ${corresponde}</div>` : ''}</div>`;
+
   return `<tr data-cuit="${e(c.cuit)}">
-    <td class="monitor-col-cliente"><div class="monitor-nombre">${e(c.cliente)}</div>${debajo}</td>
+    <td class="monitor-col-cliente"><div class="monitor-nombre">${e(c.cliente)}</div>${debajo}${celular}</td>
     <td>${categoria}</td>
     <td class="monitor-num">${facturado}</td>
     <td class="monitor-num">${e(monitorPesos(tope))}</td>
     <td>${pct}</td>
     <td>${corresponde}</td>
-    <td><span class="monitor-estado monitor-tono-${estado.tono}">${e(estado.texto)}</span>${corresponde !== '—' ? `<div class="monitor-sub monitor-solo-celular">Le corresponde: ${corresponde}</div>` : ''}</td>
+    <td><span class="monitor-estado monitor-tono-${estado.tono}">${e(estado.texto)}</span></td>
   </tr>`;
 }
 

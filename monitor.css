@@ -546,7 +546,6 @@
 .monitor-card .mn-head .badge {
   padding: 0.1rem 0.55rem;
   border-radius: 999px;
-  font-family: var(--tabla-fuente-mono);
   font-size: 0.8rem;
   letter-spacing: 0;
 }
@@ -859,11 +858,11 @@
 }
 
 /* Anchos fijos: no se mueven cuando cambia lo que se muestra */
-.monitor-tabla th:nth-child(1) { width: 20%; }
-.monitor-tabla th:nth-child(2) { width: 9%; }
+.monitor-tabla th:nth-child(1) { width: 22%; }
+.monitor-tabla th:nth-child(2) { width: 8%; }
 .monitor-tabla th:nth-child(3) { width: 15%; }
 .monitor-tabla th:nth-child(4) { width: 14%; }
-.monitor-tabla th:nth-child(5) { width: 12%; }
+.monitor-tabla th:nth-child(5) { width: 11%; }
 .monitor-tabla th:nth-child(6) { width: 13%; }
 .monitor-tabla th:nth-child(7) { width: 17%; }
 
@@ -1154,6 +1153,10 @@
   overflow-wrap: anywhere;
 }
 
+.monitor-sin-cortar {
+  white-space: nowrap;
+}
+
 .monitor-dialogo-texto strong {
   color: var(--balances-color-texto);
   white-space: nowrap;
@@ -1219,32 +1222,33 @@
   /* Más angosta, para que al lado se vea el resto de la fila */
   .monitor-tabla th:nth-child(1) { width: 18%; }
 
-  /* Control de topes: sin Tope ni "Le corresponde" (va debajo del estado), así entran el % y el estado */
+  /* Control de topes: sin Tope, "Le corresponde" ni Estado (estos dos van debajo del cliente y se ven al abrir) */
   .monitor-tabla.monitor-tabla-topes {
-    min-width: 600px;
+    min-width: 520px;
   }
 
-  .monitor-tabla-topes th:nth-child(1) { width: 20%; }
-  .monitor-tabla-topes th:nth-child(2) { width: 12%; }
-  .monitor-tabla-topes th:nth-child(3) { width: 26%; }
-  .monitor-tabla-topes th:nth-child(5) { width: 20%; }
-  .monitor-tabla-topes th:nth-child(7) { width: 22%; }
-
-  /* Un estado largo ("Anualizado supera K") pasa a dos líneas en vez de salirse de su columna */
-  .monitor-tabla-topes .monitor-estado {
-    white-space: normal;
-  }
+  .monitor-tabla-topes th:nth-child(1) { width: 31%; }
+  .monitor-tabla-topes th:nth-child(2) { width: 14%; }
+  .monitor-tabla-topes th:nth-child(3) { width: 33%; }
+  .monitor-tabla-topes th:nth-child(5) { width: 22%; }
 
   .monitor-tabla-topes th:nth-child(4),
   .monitor-tabla-topes td:nth-child(4),
   .monitor-tabla-topes th:nth-child(6),
-  .monitor-tabla-topes td:nth-child(6) {
+  .monitor-tabla-topes td:nth-child(6),
+  .monitor-tabla-topes th:nth-child(7),
+  .monitor-tabla-topes td:nth-child(7) {
     display: none;
   }
 
   .monitor-tabla-topes .monitor-solo-celular {
     display: block;
-    margin-top: 0.3rem;
+    margin-top: 0.35rem;
+  }
+
+  /* Un estado largo ("Anualizado supera K") pasa a dos líneas en vez de salirse de la columna */
+  .monitor-tabla-topes .monitor-solo-celular .monitor-estado {
+    white-space: normal;
   }
 }
 

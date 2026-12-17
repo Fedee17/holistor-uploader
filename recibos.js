@@ -12,11 +12,11 @@ const recibosEl = {
   btnElegir: document.getElementById('recibos-btn-elegir'),
   inputArchivos: document.getElementById('recibos-input-archivos'),
   chips: document.getElementById('recibos-chips'),
+  chipsMas: document.getElementById('recibos-chips-mas'),
   contador: document.getElementById('recibos-contador'),
   mensaje: document.getElementById('recibos-mensaje'),
   btnImprimir: document.getElementById('recibos-btn-imprimir'),
   descargar: document.getElementById('recibos-descargar'),
-  problemas: document.getElementById('recibos-problemas'),
   repetidos: document.getElementById('recibos-repetidos'),
   progreso: document.getElementById('recibos-progreso'),
   progresoPaso: document.getElementById('recibos-progreso-paso'),
@@ -28,8 +28,9 @@ const recibosEl = {
 let recibosArchivos = [];
 let recibosOcupado = false;
 const recibosSinLibreria = typeof PDFLib === 'undefined';
-let recibosPdf = null;        // { url } del PDF ya armado; se descarta cuando cambia la lista
+let recibosPdf = null;        // { url, hojas, nombre } del PDF ya armado; se descarta cuando cambia la lista
 let recibosMarco = null;      // <iframe> oculto para imprimir
+let recibosMarcoListo = false; // el marco ya cargó el PDF (llegó su "load")
 
 // ------------------------------------------------------------
 // Utilidades
@@ -153,7 +154,9 @@ function recibosListaCambio() {
 
 function recibosDibujar() {
   // Primero los que tienen error, como en el Monitor: un recibo con contraseña no queda escondido en el medio.
-  const enOrden = recibosArchivos.map((r, i) => ({ r, i })).sort((a, b) => Boolean(b.r.error) - Boolean(a.r.error) || a.i - b.i);
+  // Mientras se revisa, se deja el orden de carga para que las burbujas no salten bajo el dedo.
+  const ordenar = !recibosRevisando();
+  const enOrden = recibosArchivos.map((r, i) => ({ r, i })).sort((a, b) => (ordenar ? Boolean(b.r.error) - Boolean(a.r.error) : 0) || a.i - b.i);
   recibosEl.chips.innerHTML = enOrden.map(({ r, i }) => {
     const nombre = recibosEscapar(r.archivo.name);
     const texto = r.error ? `<span class="recibos-chip-archivo">${nombre}</span> ${recibosEscapar(r.error)}`
@@ -167,13 +170,19 @@ function recibosDibujar() {
 
   const validos = recibosValidos();
   const hojas = validos.reduce((s, r) => s + r.paginas, 0);
-  recibosEl.contador.hidden = !validos.length;
-  recibosEl.contador.textContent = validos.length
-    ? `${validos.length} ${validos.length === 1 ? 'archivo' : 'archivos'} · ${hojas} ${hojas === 1 ? 'hoja' : 'hojas'}`
-    : '';
-
-  const conError = recibosArchivos.filter(r => r.error).length;
-  recibosEl.problemas.textContent = conError ? `${conError} con problema, no se ${conError === 1 ? 'usa' : 'usan'}` : '';
+  // Una sola línea de estado: lo que sale y, si hay, cuántos tienen problema y qué hacer con ellos.
+  const conError = recibosArchivos.filter(r => r.error);
+  const partes = [];
+  if (validos.length) partes.push(`${validos.length} ${validos.length === 1 ? 'archivo' : 'archivos'} · ${hojas} ${hojas === 1 ? 'hoja' : 'hojas'}`);
+  if (conError.length) {
+    const uno = conError.length === 1;
+    const conClave = conError.some(r => r.error === 'tiene contraseña');
+    const que = validos.length ? `${conError.length} con problema` : `${conError.length} ${uno ? 'archivo' : 'archivos'} con problema`;
+    partes.push(`${que}: ${uno ? 'sacalo' : 'sacalos'}${conClave ? ` o ${uno ? 'reemplazalo' : 'reemplazalos'} por el PDF sin contraseña` : ''}`);
+  }
+  recibosEl.contador.hidden = !partes.length;
+  recibosEl.contador.textContent = partes.join(' · ');
+  recibosChipsMas();
 
   recibosEl.btnImprimir.disabled = recibosBloqueado() || recibosRevisando() || !validos.length;
   if (recibosRevisando()) {
@@ -184,6 +193,19 @@ function recibosDibujar() {
   recibosEl.btnElegir.disabled = recibosBloqueado();
   recibosEl.zonaDrop.classList.toggle('recibos-dropzone-bloqueada', recibosBloqueado());
 }
+
+// Con muchas burbujas la caja se desplaza: se avisa cuántas quedan abajo sin ver.
+function recibosChipsMas() {
+  const abajo = recibosEl.chips.getBoundingClientRect().bottom;
+  const n = [...recibosEl.chips.children].filter(li => {
+    const r = li.getBoundingClientRect();
+    return r.top + r.height / 2 > abajo;
+  }).length;
+  recibosEl.chipsMas.textContent = n ? `y ${n} más, desplazá la lista` : '';
+  recibosEl.chipsMas.hidden = !n;
+}
+recibosEl.chips.addEventListener('scroll', recibosChipsMas, { passive: true });
+window.addEventListener('resize', recibosChipsMas);
 
 recibosEl.chips.addEventListener('click', e => {
   const boton = e.target.closest('.recibos-chip-quitar');
@@ -205,6 +227,7 @@ function recibosDescartarPdf() {
     recibosMarco.remove();
     recibosMarco = null;
   }
+  recibosMarcoListo = false;
   if (recibosPdf) {
     URL.revokeObjectURL(recibosPdf.url);
     recibosPdf = null;
@@ -218,7 +241,7 @@ async function recibosArmar() {
   const validos = recibosValidos();
   const total = validos.reduce((s, r) => s + r.paginas, 0);
   recibosOcupado = true;
-  recibosMostrarProgreso('Duplicando y apaisando', 0, total);
+  recibosMostrarProgreso('Armando el PDF', 0, total);
   recibosMostrarMensaje('');
   recibosDibujar();
   try {
@@ -231,8 +254,6 @@ async function recibosArmar() {
     for (const origen of validos) {
       const paginas = await salida.embedPdf(origen.doc, origen.doc.getPageIndices());
       for (const p of paginas) {
-        hecho++;
-        recibosMostrarProgreso('Duplicando y apaisando', hecho, total);
         await new Promise(r => setTimeout(r));
         const hoja = salida.addPage([RECIBOS_ANCHO, RECIBOS_ALTO]);
         // Nunca se recorta ni se gira: solo se achica para que entre en la mitad.
@@ -247,10 +268,14 @@ async function recibosArmar() {
         });
         hoja.drawLine({ start: { x: RECIBOS_ANCHO / 2, y: 8 }, end: { x: RECIBOS_ANCHO / 2, y: RECIBOS_ALTO - 8 },
                         thickness: 0.5, dashArray: [3, 3], color: rgb(0.4, 0.4, 0.4) });
+        // El número sube cuando la hoja ya está armada, no antes.
+        hecho++;
+        recibosMostrarProgreso('Armando el PDF', hecho, total);
       }
     }
     const bytes = await salida.save();
-    recibosPdf = { url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), hojas: total };
+    recibosPdf = { url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), hojas: total,
+                   nombre: recibosNombreDescarga(validos[0].archivo.name) };
     return recibosPdf;
   } catch (e) {
     recibosMostrarProgreso('');
@@ -262,7 +287,15 @@ async function recibosArmar() {
   }
 }
 
-// Duplicar y apaisar: arma el PDF, lo carga en un <iframe> oculto y abre el diálogo de impresión.
+// Nombre del PDF bajado: fecha de hoy y el primer recibo, para no juntar "recibos-duplicados (1).pdf", "(2)"…
+function recibosNombreDescarga(primero) {
+  const hoy = new Date();
+  const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  const base = primero.replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 40);
+  return `recibos-duplicados-${fecha}${base ? `-${base}` : ''}.pdf`;
+}
+
+// Armar e imprimir: arma el PDF, lo carga en un <iframe> oculto y abre el diálogo de impresión.
 // Si eso falla, se abre el PDF en una pestaña nueva para imprimirlo desde ahí.
 recibosEl.btnImprimir.addEventListener('click', async () => {
   if (recibosBloqueado() || recibosRevisando()) return;
@@ -271,20 +304,35 @@ recibosEl.btnImprimir.addEventListener('click', async () => {
   if (!pdf) return;
   // El PDF armado también se puede bajar, para guardarlo o mandarlo sin pasar por la impresión.
   recibosEl.descargar.href = pdf.url;
+  recibosEl.descargar.download = pdf.nombre;
   recibosEl.descargar.hidden = false;
   recibosMostrarProgreso('Abriendo la impresión…', pdf.hojas, pdf.hojas);
-  if (recibosMarco) {
+  if (recibosMarco && recibosMarcoListo) {
     recibosImprimirMarco(pdf);
     return;
   }
-  recibosMarco = document.createElement('iframe');
-  recibosMarco.className = 'recibos-marco-impresion';
-  recibosMarco.title = 'PDF para imprimir';
-  recibosMarco.setAttribute('aria-hidden', 'true');
-  recibosMarco.tabIndex = -1;
-  recibosMarco.addEventListener('load', () => recibosImprimirMarco(pdf), { once: true });
-  recibosMarco.src = pdf.url;
-  document.body.appendChild(recibosMarco);
+  // Un marco que nunca terminó de cargar se descarta y se prueba de nuevo.
+  if (recibosMarco) recibosMarco.remove();
+  const marco = document.createElement('iframe');
+  recibosMarco = marco;
+  marco.className = 'recibos-marco-impresion';
+  marco.title = 'PDF para imprimir';
+  marco.setAttribute('aria-hidden', 'true');
+  marco.tabIndex = -1;
+  // Si el navegador no abre el PDF (lo descarga, o no tiene visor), el "load" no llega: a los 4 s se avisa.
+  // Si llega tarde, igual se imprime y el texto pasa a "Listo".
+  const plazo = setTimeout(() => {
+    if (recibosMarco === marco && !recibosMarcoListo) {
+      recibosMostrarProgreso('No se abrió la impresión: usá Descargar PDF', pdf.hojas, pdf.hojas, false);
+    }
+  }, 4000);
+  marco.addEventListener('load', () => {
+    clearTimeout(plazo);
+    recibosMarcoListo = true;
+    recibosImprimirMarco(pdf);
+  }, { once: true });
+  marco.src = pdf.url;
+  document.body.appendChild(marco);
 });
 
 function recibosImprimirMarco(pdf) {

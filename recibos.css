@@ -22,23 +22,11 @@
   min-width: 0;
 }
 
-/* Mismo título que las tarjetas del Monitor: "Cargar" chico arriba y el nombre en negrita */
+/* Título de la tarjeta en una sola línea: el nombre de la página ya está arriba */
 .recibos-card h2 {
   margin: 0 0 0.9rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--balances-color-texto-secundario);
-}
-
-.recibos-card h2 b {
-  display: block;
-  margin-top: 2px;
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
   color: var(--balances-color-texto);
 }
 
@@ -99,22 +87,13 @@
 }
 
 .recibos-mensaje[hidden],
-.recibos-contador[hidden] {
+.recibos-contador[hidden],
+.recibos-chips-mas[hidden] {
   display: none;
 }
 
 .recibos-contador {
   margin: 0.6rem 0 0;
-}
-
-/* "N con problema, no se usan", al lado del botón */
-.recibos-problemas {
-  color: var(--balances-color-error);
-  font-weight: 500;
-}
-
-.recibos-problemas:empty {
-  display: none;
 }
 
 /* "Descargar PDF": enlace secundario al lado del botón, solo con el PDF ya armado */
@@ -170,7 +149,8 @@
   font-size: 0.9rem;
 }
 
-/* Las burbujas se acomodan en varias líneas (primero las rojas), como en el Monitor; con muchas, la caja se desplaza hacia abajo */
+/* Las burbujas se acomodan en varias líneas (primero las rojas), como en el Monitor; con muchas, la caja se desplaza
+   hacia abajo y debajo aparece "y N más, desplazá la lista" */
 .recibos-chips {
   list-style: none;
   margin: 0.75rem 0 0;
@@ -178,7 +158,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  max-height: 6rem;
+  max-height: 12rem;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--balances-color-texto-secundario) 60%, transparent) transparent;
@@ -186,6 +166,10 @@
 
 .recibos-chips:empty {
   display: none;
+}
+
+.recibos-chips-mas {
+  margin: 0.35rem 0 0;
 }
 
 .recibos-chip {
@@ -255,6 +239,12 @@
   margin-bottom: 0.45rem;
   font-size: 0.9rem;
   font-weight: 500;
+}
+
+/* "1 de 1" no se parte aunque el paso sea largo */
+.recibos-progreso-texto > span:last-child {
+  flex: none;
+  white-space: nowrap;
 }
 
 .recibos-progreso-barra {

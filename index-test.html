@@ -144,6 +144,23 @@
   .b-cargar_manual { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
   .b-gemini_json_invalido { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
   .manual-note { font-size:12px; color:var(--balances-color-alerta); margin-top:3px; line-height:1.35; }
+  /* 17/12/2026: tarjeta "Facturas que requieren carga manual" — fondo normal con borde ámbar; cada fila: emisor e importe, motivo corto y Ver PDF. */
+  #cardManual { border-left: 3px solid var(--balances-color-alerta); }
+  .mn-head { display:flex; align-items:center; gap:8px; }
+  .mn-head .badge { margin-left:auto; background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
+  .mn-sub { font-size:13px; color:var(--balances-color-texto-secundario); margin:-4px 0 10px; }
+  .mn-fila { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:0.5px solid var(--balances-color-borde); }
+  .mn-fila > i { font-size:18px; color:var(--balances-color-texto-secundario); flex-shrink:0; }
+  .mn-cuerpo { flex:1; min-width:0; }
+  .mn-emisor { font-size:14px; font-weight:600; color:var(--balances-color-texto); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mn-det { display:flex; align-items:center; gap:8px; margin-top:3px; font-size:12px; color:var(--balances-color-texto-secundario); min-width:0; }
+  .mn-motivo { flex-shrink:0; padding:1px 8px; border-radius:6px; background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); font-weight:600; }
+  .mn-motivo.largo { flex-shrink:1; white-space:normal; }
+  .mn-archivo { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .mn-total { font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--balances-color-texto); }
+  .mn-fila .btn-s { padding:5px 12px; font-size:12px; white-space:nowrap; }
+  .mn-nota { font-size:12px; color:var(--balances-color-texto-secundario); padding-top:10px; border-top:0.5px solid var(--balances-color-borde); }
+  @media (max-width: 560px) { .mn-fila { flex-wrap:wrap; } .mn-cuerpo { flex-basis:calc(100% - 30px); } .mn-total { margin-left:30px; } .mn-fila .btn-s { margin-left:auto; } }
   .other-note { font-size:12px; color:var(--fac-lila); margin-top:3px; line-height:1.35; }
   .concil-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding: 2px 0; }
 
@@ -355,8 +372,9 @@
     </div>
   </div>
 
-  <div class="card" id="cardManual" style="display:none; border-color:var(--fac-borde-alerta); background:var(--balances-color-alerta-fondo);">
-    <div class="card-header" style="color:var(--balances-color-alerta);"><i class="ti ti-hand-click"></i> Facturas que requieren carga manual</div>
+  <div class="card" id="cardManual" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-hand-click" style="color:var(--balances-color-alerta);"></i> Facturas para cargar a mano<span class="badge" id="manualCuenta"></span></div>
+    <div class="mn-sub">No entraron al PRN: cargalas a mano en Holistor.</div>
     <div id="listManual"></div>
   </div>
   <div class="card" id="cardOtroCliente" style="display:none; border-color:var(--fac-borde-lila); background:var(--fac-lila-fondo);">
@@ -3573,12 +3591,32 @@ function mostrarCargaManual(items, noEnArca) {
   if (!card) return;
   if (!items || !items.length) { card.style.display = 'none'; return; }
   card.style.display = 'block';
-  renderListaDetalle('listManual', items, 'b-cargar_manual', 'cargar manual', 'manual-note', 'Acción requerida: cargar a mano en Holistor.');
+  // 17/12/2026: cada fila muestra emisor e importe (los trae la lista no_en_arca del servidor), un motivo corto y Ver PDF.
+  const _na = new Map((Array.isArray(noEnArca) ? noEnArca : []).map(x => [titNorm(_sinPrefijoCuit(x && x.pdf)), x]));
+  let hayNoArca = false;
+  const filas = items.map(it => {
+    const nom = it.pdf_nombre || it.pdf || it.nombre || String(it || '');
+    const extra = _na.get(titNorm(_sinPrefijoCuit(nom))) || {};
+    const esNoArca = it.tipo_error === 'no_en_arca' || !!_na.get(titNorm(_sinPrefijoCuit(nom)));
+    if (esNoArca) hayNoArca = true;
+    const emisor = it.emisor || it.denominacion_emisor || extra.emisor || '';
+    const total = it.total || it.total_extraido || extra.total || '';
+    const motivo = esNoArca ? 'No figura en ARCA' : (it.motivo || it.accion_requerida || it.accion || 'Revisar');
+    const url = _drivePorNombre(nom);
+    const archivo = _sinPrefijoCuit(nom);
+    return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
+      <div class="mn-cuerpo"><div class="mn-emisor" title="${escapeHtml(emisor || archivo)}">${escapeHtml(emisor || archivo)}</div>
+      <div class="mn-det"><span class="mn-motivo${motivo.length > 40 ? ' largo' : ''}">${escapeHtml(motivo)}</span>${emisor ? `<span class="mn-archivo" title="${escapeHtml(archivo)}">${escapeHtml(archivo)}</span>` : ''}</div></div>
+      ${total ? `<span class="mn-total">$ ${escapeHtml(formatoImporte(total))}</span>` : ''}
+      ${url ? `<a class="btn-s" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ver PDF</a>` : ''}</div>`;
+  }).join('');
   const faltan = _noEnArcaFueraDeTarjeta(items, noEnArca);
-  if (faltan.length) {
-    document.getElementById('listManual').insertAdjacentHTML('beforeend',
-      `<div class="manual-note" style="margin-top:8px;">${faltan.length === 1 ? 'Otra factura que no figura en ARCA también va' : `Otras ${faltan.length} facturas que no figuran en ARCA también van`} a mano: <a href="#" onclick="irASeccionNoEnArca();return false;" style="color:inherit;text-decoration:underline;">ver en Conciliación</a></div>`);
-  }
+  const notas = [];
+  if (hayNoArca) notas.push('Si alguna ya está en ARCA, subí el Excel actualizado y reprocesá.');
+  if (faltan.length) notas.push(`${faltan.length === 1 ? 'Otra factura que no figura en ARCA también va' : `Otras ${faltan.length} facturas que no figuran en ARCA también van`} a mano: <a href="#" onclick="irASeccionNoEnArca();return false;">ver en Conciliación</a>.`);
+  document.getElementById('listManual').innerHTML = filas + (notas.length ? `<div class="mn-nota">${notas.join(' ')}</div>` : '');
+  const cuenta = document.getElementById('manualCuenta');
+  if (cuenta) cuenta.textContent = String(items.length);
 }
 
 function mostrarOtroCliente(items) {

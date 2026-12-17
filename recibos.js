@@ -50,6 +50,7 @@ function recibosMostrarMensaje(texto) {
 // Bloque de progreso debajo del botón, como en monitor.js. paso vacío = se oculta; trabajando = brillo en la barra.
 function recibosMostrarProgreso(paso, listos = 0, total = 0, trabajando = true) {
   recibosEl.progreso.hidden = !paso;
+  recibosEl.progresoRelleno.classList.remove('recibos-progreso-aviso');
   recibosEl.progresoRelleno.classList.toggle('recibos-progreso-trabajando', Boolean(paso) && trabajando);
   if (!paso) return;
   recibosEl.progresoPaso.textContent = paso;
@@ -199,7 +200,7 @@ function recibosChipsMas() {
   const abajo = recibosEl.chips.getBoundingClientRect().bottom;
   const n = [...recibosEl.chips.children].filter(li => {
     const r = li.getBoundingClientRect();
-    return r.top + r.height / 2 > abajo;
+    return r.bottom > abajo + 1;   // cortada a medias también cuenta
   }).length;
   recibosEl.chipsMas.textContent = n ? `y ${n} más, desplazá la lista` : '';
   recibosEl.chipsMas.hidden = !n;
@@ -291,7 +292,9 @@ async function recibosArmar() {
 function recibosNombreDescarga(primero) {
   const hoy = new Date();
   const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
-  const base = primero.replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 40);
+  // Solo letras sin acento, números, guion y guion bajo: nada de espacios, controles ni emojis cortados.
+  const base = primero.replace(/\.pdf$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40).replace(/_+$/, '');
   return `recibos-duplicados-${fecha}${base ? `-${base}` : ''}.pdf`;
 }
 
@@ -324,10 +327,12 @@ recibosEl.btnImprimir.addEventListener('click', async () => {
   const plazo = setTimeout(() => {
     if (recibosMarco === marco && !recibosMarcoListo) {
       recibosMostrarProgreso('No se abrió la impresión: usá Descargar PDF', pdf.hojas, pdf.hojas, false);
+      recibosEl.progresoRelleno.classList.add('recibos-progreso-aviso');
     }
   }, 4000);
   marco.addEventListener('load', () => {
     clearTimeout(plazo);
+    if (recibosMarco !== marco) return;   // marco viejo, ya descartado
     recibosMarcoListo = true;
     recibosImprimirMarco(pdf);
   }, { once: true });

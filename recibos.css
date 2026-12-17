@@ -264,6 +264,11 @@
   transition: width 0.4s ease;
 }
 
+/* No se abrió la impresión: la barra en tono alerta, no como si hubiera salido bien */
+.recibos-progreso-relleno.recibos-progreso-aviso {
+  background: var(--balances-color-alerta);
+}
+
 /* Brillo suave que corre mientras trabaja */
 .recibos-progreso-relleno.recibos-progreso-trabajando::after {
   content: "";

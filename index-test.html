@@ -308,6 +308,11 @@
         <select id="selAnio" onchange="actualizarPeriodo()" class="select-standard" aria-label="Año"></select>
       </div>
     </div>
+    <!-- 18/12/2026: la compu no se entera sola de lo que se sube desde el celular: este botón vuelve a consultar.
+         Va acá (fuera de la lista de archivos, que se oculta cuando está vacía) para que siempre se vea. -->
+    <div class="form-row">
+      <button type="button" class="btn-secondary" id="btnBuscarEsperando" onclick="buscarEsperando()"><i class="ti ti-refresh" aria-hidden="true"></i> Buscar subidas del celular</button>
+    </div>
     <div id="prnListo" class="prn-listo" role="status"></div>
     <hr class="divider">
     <div class="form-row" style="margin-bottom:0.75rem;">
@@ -355,8 +360,6 @@
         <!-- 18/12/2026: sube a Drive sin procesar (sin Excel de ARCA): por ejemplo, desde el celular; se procesa después en la compu. -->
         <button class="btn-secondary" id="btnSoloSubir" onclick="subirSinProcesar()"><i class="ti ti-cloud-upload"></i> Solo subir (procesar en la compu)</button>
         <button class="btn-secondary" onclick="clearPending()">Quitar pendientes</button>
-        <!-- 18/12/2026: la compu no se entera sola de lo que se sube desde el celular: este botón vuelve a consultar. -->
-        <button class="btn-secondary" id="btnBuscarEsperando" onclick="buscarEsperando()"><i class="ti ti-refresh"></i> Buscar subidas del celular</button>
       </div>
     </div>
   </div>

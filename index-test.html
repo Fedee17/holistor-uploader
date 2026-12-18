@@ -131,7 +131,7 @@
   .cam-mini { position: relative; aspect-ratio: 3 / 4; border: 0.5px solid var(--balances-color-borde); border-radius: 8px; overflow: hidden; background: var(--tabla-superficie-2); }
   .cam-mini-ver { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
   .cam-mini-ver img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .cam-mini-quitar { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; border-radius: 50%; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); color: var(--balances-color-texto); font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .cam-mini-quitar { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border-radius: 50%; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); color: var(--balances-color-texto); font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
   .cam-vacia { text-align: center; color: var(--balances-color-texto-secundario); font-size: 13px; padding: 2rem 0; }
   .cam-pie { display: flex; gap: 10px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--balances-color-superficie); border-top: 0.5px solid var(--balances-color-borde); }
   .cam-pie button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -4060,9 +4060,11 @@ function verFotoGrande(i, k) {
 // ──────────────────────────────────────────────────────────────────────────────
 const CAM_LADO_IDEAL = 2560;   // px de ancho pedidos (después _fotoAHoja la deja en FOTO_LADO_MAX)
 const CAM_LADO_MIN = 1280;     // con menos, la del celular saca mejores fotos
-let _cam = null;               // { fondo, video, stream, fotos: [{ file, url }], modo: 'camara' | 'revision', error }
-let _camSinCamara = false;     // ya falló en esta sesión: se va directo a la del celular
+let _cam = null;               // { fondo, video, stream, fotos: [{ file, url, listo }], modo: 'camara' | 'revision', error, enHistorial }
+let _camSinCamara = false;     // sin permiso, sin cámara o con poca resolución: se va directo a la del celular
 let _camAvisada = false;       // el aviso de "se usa la del celular" sale una sola vez
+let _camEnviando = false;      // mientras se suman a la cola las fotos enviadas, la cámara no se vuelve a abrir
+let _camVolviendo = 0;         // hora del history.back() del cierre: hasta que llegue, no se abre otra (se llevaría su paso)
 
 function _camFotos(n) { return n === 1 ? '1 foto' : `${n} fotos`; }
 
@@ -4073,45 +4075,52 @@ function _camUsarDelCelular() {
 }
 
 function abrirCamara() {
-  if (_cam || _colaBloqueada()) return;
+  if (_cam || _camEnviando || _colaBloqueada() || Date.now() - _camVolviendo < 1000) return;
   if (_camSinCamara || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { _camUsarDelCelular(); return; }
   const fondo = document.createElement('div');
   fondo.className = 'cam-fondo';
   fondo.tabIndex = -1;
+  fondo.setAttribute('aria-label', 'Cámara');
   document.body.appendChild(fondo);
-  _cam = { fondo, video: null, stream: null, fotos: [], modo: 'camara', error: '' };
+  _cam = { fondo, video: null, stream: null, fotos: [], modo: 'camara', error: '', enHistorial: false };
+  // "Atrás" del navegador (o el gesto de Android) cierra la cámara como la X: se agrega un paso al historial.
+  try { history.pushState({ camara: 1 }, '', location.href); _cam.enHistorial = true; } catch (e) {}
   fondo.addEventListener('click', _camClic);
   prepararVentana(fondo, { describe: 'camContador', alEscape: _camCerrarPreguntando });
-  _camEncender(_cam).then(ok => {
-    if (ok || !_cam) return;
-    _camSinCamara = true;
+  const c = _cam;
+  _camEncender(c).then(r => {
+    if (r === 'ok' || _cam !== c) return;
+    // Sin permiso o sin resolución suficiente no se vuelve a probar; una falla pasajera, sí (en el próximo toque).
+    if (r === 'negada' || r === 'poca') _camSinCamara = true;
     _camCerrar();
     _camUsarDelCelular();
   });
 }
 
-// Prende la cámara de atrás y la muestra. Devuelve false si no hay permiso, falla o la resolución no alcanza.
+// Prende la cámara de atrás y la muestra. Devuelve 'ok', 'negada' (sin permiso), 'poca' (resolución) o 'falla'.
 async function _camEncender(c) {
   c.modo = 'camara'; c.error = '';
   _camRender();
   let stream = null;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: CAM_LADO_IDEAL }, height: { ideal: CAM_LADO_IDEAL * 3 / 4 } } });
-    if (_cam !== c || c.modo !== 'camara') { stream.getTracks().forEach(t => t.stop()); return true; }   // la cerraron mientras abría
+    if (_cam !== c || c.modo !== 'camara') { stream.getTracks().forEach(t => t.stop()); return 'ok'; }   // la cerraron mientras abría
     const v = c.video;
     v.srcObject = stream;
     c.stream = stream;
     await v.play();
     if (!v.videoWidth) await new Promise(r => v.addEventListener('loadedmetadata', r, { once: true }));
-    if (Math.max(v.videoWidth, v.videoHeight) < CAM_LADO_MIN) throw new Error('poca resolución');
-    // Si el celular corta la cámara (por ejemplo, al salir de la página), las fotos quedan en la revisión.
+    if (Math.max(v.videoWidth, v.videoHeight) < CAM_LADO_MIN) throw new Error('poca');
+    // Si el celular corta la cámara, las fotos quedan en la revisión.
     stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (_cam === c && c.modo === 'camara') _camListo(); }));
     if (_cam === c) _camRender();
-    return true;
+    return 'ok';
   } catch (e) {
     if (stream) stream.getTracks().forEach(t => t.stop());
     if (c.stream === stream) c.stream = null;
-    return false;
+    if (c.video) c.video.srcObject = null;
+    if (e && e.message === 'poca') return 'poca';
+    return (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) ? 'negada' : 'falla';
   }
 }
 
@@ -4126,8 +4135,10 @@ function _camCerrar() {
   if (!c) return;
   _cam = null;
   _camApagar(c);
-  c.fotos.forEach(f => URL.revokeObjectURL(f.url));
+  c.fotos.forEach(f => { f.descartada = true; if (f.url) URL.revokeObjectURL(f.url); });
   cerrarVentana(c.fondo);
+  // Se saca el paso que agregó la cámara (si sigue arriba), para que "Atrás" no quede sin efecto una vez.
+  if (c.enHistorial && history.state && history.state.camara) { _camVolviendo = Date.now(); history.back(); }
 }
 
 async function _camCerrarPreguntando() {
@@ -4135,14 +4146,29 @@ async function _camCerrarPreguntando() {
   if (!c || c.preguntando) return;
   if (c.fotos.length) {
     c.preguntando = true;
-    const si = await ventanaConfirmar(`¿Descartar ${_camFotos(c.fotos.length)}?`, 'Descartar', 'Volver');
+    const pr = ventanaConfirmar(`¿Descartar ${_camFotos(c.fotos.length)}?`, 'Descartar', 'Volver');
+    document.querySelectorAll('#ventanaConfirmarTexto ~ div [data-r]').forEach(b => { b.style.minHeight = '44px'; });
+    const si = await pr;
     c.preguntando = false;
     if (!si || _cam !== c) return;
   }
   _camCerrar();
 }
 
-function _camRender() {
+// "Atrás" con la cámara abierta: se vuelve a poner el paso (así otro "Atrás" no sale de la página) y se hace lo de la X.
+window.addEventListener('popstate', () => {
+  _camVolviendo = 0;
+  const c = _cam;
+  if (!c || !c.enHistorial || (history.state && history.state.camara)) return;
+  try { history.pushState({ camara: 1 }, '', location.href); } catch (e) { c.enHistorial = false; }
+  _camCerrarPreguntando();
+});
+// Al ocultar la página (otra app, otra pestaña, pantalla bloqueada) se apaga la cámara y las fotos quedan en la revisión.
+function _camAlOcultar(e) { if (_cam && _cam.modo === 'camara' && (document.hidden || e.type === 'pagehide')) _camListo(); }
+document.addEventListener('visibilitychange', _camAlOcultar);
+window.addEventListener('pagehide', _camAlOcultar);
+
+function _camRender(foco) {
   const c = _cam;
   if (!c) return;
   const n = c.fotos.length;
@@ -4153,7 +4179,7 @@ function _camRender() {
     const lista = !!c.stream;
     const ultima = c.fotos[n - 1];
     c.fondo.innerHTML = arriba(lista ? _camFotos(n) : 'Abriendo la cámara…') +
-      `<div class="cam-abajo"><button type="button" class="cam-ultima" data-cam="listo" aria-label="Revisar las fotos"${ultima ? '' : ' disabled'}>${ultima ? `<img src="${escapeHtml(ultima.url)}" alt="">` : ''}</button>
+      `<div class="cam-abajo"><button type="button" class="cam-ultima" data-cam="listo" aria-label="Revisar las fotos"${ultima && ultima.url ? '' : ' disabled'}>${ultima && ultima.url ? `<img src="${escapeHtml(ultima.url)}" alt="">` : ''}</button>
       <button type="button" class="cam-disparo" data-cam="disparar" aria-label="Sacar foto"${lista ? '' : ' disabled'}></button>
       <button type="button" class="btn-primary cam-listo" data-cam="listo">Listo</button></div>`;
     if (!c.video) {
@@ -4175,8 +4201,8 @@ function _camRender() {
       ${c.error ? `<div class="cam-vacia">${escapeHtml(c.error)}</div>` : ''}</div>
       <div class="cam-pie"><button type="button" class="btn-secondary" data-cam="mas"${_camSinCamara ? ' disabled' : ''}><i class="ti ti-camera" aria-hidden="true"></i> Sacar más</button>
       <button type="button" class="btn-primary" data-cam="enviar"${n ? '' : ' disabled'}><i class="ti ti-upload" aria-hidden="true"></i> Enviar facturas</button></div>`;
-    const foco = c.fondo.querySelector('[data-cam="enviar"]:not(:disabled)') || c.fondo.querySelector('[data-cam="mas"]:not(:disabled)') || c.fondo.querySelector('.cam-cerrar');
-    foco.focus({ preventScroll: true });
+    const el = (foco && c.fondo.querySelector(foco)) || c.fondo.querySelector('[data-cam="enviar"]:not(:disabled)') || c.fondo.querySelector('[data-cam="mas"]:not(:disabled)') || c.fondo.querySelector('.cam-cerrar');
+    el.focus({ preventScroll: true });
   }
 }
 
@@ -4193,13 +4219,15 @@ function _camClic(e) {
     case 'quitar': {
       const [f] = c.fotos.splice(i, 1);
       if (f) URL.revokeObjectURL(f.url);
-      _camRender();
+      // El foco queda en la X de la foto que pasó a ese lugar (o la anterior, si era la última).
+      const j = Math.min(i, c.fotos.length - 1);
+      _camRender(j >= 0 ? `.cam-mini-quitar[data-i="${j}"]` : '');
       break;
     }
     case 'mas':
-      _camEncender(c).then(ok => {
-        if (ok || _cam !== c) return;
-        _camSinCamara = true;
+      _camEncender(c).then(r => {
+        if (r === 'ok' || _cam !== c) return;
+        if (r === 'negada' || r === 'poca') _camSinCamara = true;
         c.modo = 'revision';
         c.error = 'No se pudo abrir la cámara.';
         _camRender();
@@ -4210,37 +4238,45 @@ function _camClic(e) {
 }
 
 // Saca el cuadro que se ve en ese momento. Se pueden sacar varias seguidas (cada toque toma su cuadro).
-async function _camDisparar() {
+// Se guarda solo el JPEG comprimido: el lienzo del cuadro se vacía apenas se arma (iPhone tiene poca memoria para lienzos).
+function _camDisparar() {
   const c = _cam;
   const v = c && c.video;
   if (!c || c.modo !== 'camara' || !c.stream || !v.videoWidth) return;
   const cv = document.createElement('canvas');
   cv.width = v.videoWidth; cv.height = v.videoHeight;
-  cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  ctx.drawImage(v, 0, 0, cv.width, cv.height);
   v.classList.add('destello');
   setTimeout(() => v.classList.remove('destello'), 60);
   const t = Date.now();
-  const foto = { file: null, url: '' };
+  const foto = { file: null, url: '', listo: null, descartada: false };
   c.fotos.push(foto);   // el lugar se toma ya: el orden es el de los toques
-  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
-  if (_cam !== c) return;
-  if (!blob) { c.fotos.splice(c.fotos.indexOf(foto), 1); return; }
-  foto.file = new File([blob], `camara_${t}.jpg`, { type: 'image/jpeg', lastModified: t });
-  foto.url = URL.createObjectURL(blob);
-  if (c.modo === 'camara') {
+  foto.listo = new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)).then(blob => {
+    cv.width = 0; cv.height = 0;
+    if (!blob || foto.descartada) { const k = c.fotos.indexOf(foto); if (k >= 0) c.fotos.splice(k, 1); return; }
+    foto.file = new File([blob], `camara_${t}.jpg`, { type: 'image/jpeg', lastModified: t });
+    foto.url = URL.createObjectURL(blob);
+    if (_cam !== c || c.modo !== 'camara') return;
     const cont = document.getElementById('camContador');
     if (cont) cont.textContent = _camFotos(c.fotos.filter(f => f.file).length);
     const ult = c.fondo.querySelector('.cam-ultima');
     if (ult && c.fotos[c.fotos.length - 1] === foto) { ult.disabled = false; ult.innerHTML = `<img src="${escapeHtml(foto.url)}" alt="">`; }
-  } else _camRender();
+  });
 }
 
-function _camListo() {
+// Espera a que se terminen de guardar los disparos (los que se tocaron justo antes de "Listo" o "Enviar").
+function _camEsperarDisparos(c) { return Promise.all(c.fotos.map(f => f.listo)); }
+
+async function _camListo() {
   const c = _cam;
-  if (!c) return;
+  if (!c || c.modo === 'revision') return;
+  c.modo = 'revision';   // ya no se dispara más
   _camApagar(c);
+  await _camEsperarDisparos(c);
+  if (_cam !== c) return;
   if (!c.fotos.length) { _camCerrar(); return; }
-  c.modo = 'revision';
   _camRender();
 }
 
@@ -4250,25 +4286,39 @@ function _camVerGrande(i) {
   const fondo = crearFondoVentana('camFotoGrandeFondo', 10001);
   fondo.innerHTML = `<div class="card foto-grande"><img src="${escapeHtml(f.url)}" alt="Foto ${i + 1}">
     <div class="foto-grande-pie"><span id="camFotoGrandeTexto" class="file-name">Foto ${i + 1} de ${_cam.fotos.length}</span>
-    <button type="button" class="btn-secondary" id="btnCamFotoGrandeCerrar">Cerrar</button></div></div>`;
+    <button type="button" class="btn-secondary" id="btnCamFotoGrandeCerrar" style="min-height:44px;">Cerrar</button></div></div>`;
   document.body.appendChild(fondo);
-  const cerrar = () => cerrarVentana(fondo);
+  const cerrar = () => {
+    cerrarVentana(fondo);
+    const b = _cam && _cam.fondo.querySelector(`.cam-mini-ver[data-i="${i}"]`);   // el foco vuelve a la miniatura
+    if (b) b.focus({ preventScroll: true });
+  };
   document.getElementById('btnCamFotoGrandeCerrar').addEventListener('click', cerrar);
   fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(); });
   prepararVentana(fondo, { describe: 'camFotoGrandeTexto', inicial: document.getElementById('btnCamFotoGrandeCerrar'), alEscape: cerrar });
 }
 
 // Las fotos van a la cola como si se hubieran elegido y arranca "Subir y procesar": si falta el cliente
-// o el Excel de ARCA, quedan en la lista y sale el mismo aviso de siempre.
+// o el Excel de ARCA, quedan en la lista y sale el mismo aviso de "Subir y procesar".
 async function _camEnviar() {
   const c = _cam;
-  if (!c) return;
+  if (!c || c.enviando) return;
+  c.enviando = true;
+  await _camEsperarDisparos(c);
+  if (_cam !== c) return;
   const nuevas = c.fotos.filter(f => f.file).map(f => f.file);
-  if (!nuevas.length) return;
+  if (!nuevas.length) { c.enviando = false; _camRender(); return; }
+  const btn = document.getElementById('btnSacarFoto');
+  _camEnviando = true;
+  btn.disabled = true;
   _camCerrar();
   const antes = new Set(files);
-  await addFiles(nuevas);
-  if (!files.some(f => !antes.has(f) && f._hojas) || _colaBloqueada()) return;
+  try { await addFiles(nuevas); }
+  finally { _camEnviando = false; btn.disabled = _colaBloqueada(); }
+  if (!files.some(f => !antes.has(f) && f._hojas)) return;
+  if (_colaBloqueada()) { showAlert('Las fotos quedaron en la lista: tocá "Subir y procesar" cuando termine.', 'info'); return; }
+  // Sin cliente sale un solo aviso (el de "Subir y procesar"), no además el cartel de la lista.
+  if (!clienteSeleccionado) document.getElementById('alert').style.display = 'none';
   handleSubir();
 }
 

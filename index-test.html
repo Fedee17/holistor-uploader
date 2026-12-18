@@ -355,6 +355,8 @@
         <!-- 18/12/2026: sube a Drive sin procesar (sin Excel de ARCA): por ejemplo, desde el celular; se procesa después en la compu. -->
         <button class="btn-secondary" id="btnSoloSubir" onclick="subirSinProcesar()"><i class="ti ti-cloud-upload"></i> Solo subir (procesar en la compu)</button>
         <button class="btn-secondary" onclick="clearPending()">Quitar pendientes</button>
+        <!-- 18/12/2026: la compu no se entera sola de lo que se sube desde el celular: este botón vuelve a consultar. -->
+        <button class="btn-secondary" id="btnBuscarEsperando" onclick="buscarEsperando()"><i class="ti ti-refresh"></i> Buscar subidas del celular</button>
       </div>
     </div>
   </div>
@@ -1133,9 +1135,9 @@ async function consultarEsperando() {
     const data = await jsonSeguro(res);
     // Llegó tarde (cambió el cliente/período) o hay una corrida en marcha: no se muestra.
     if (mi !== _esperandoSeq || uploading || pollingInterval || window.__holistorBucleTandas || _procesandoDrive) return;
-    if (data.ok !== true) { logProceso(`No se pudo consultar las facturas esperando en Drive (${data.mensaje || 'respuesta con error'}).`); return; }
+    if (data.ok !== true) { logProceso(`No se pudo consultar las facturas esperando en Drive (${data.mensaje || 'respuesta con error'}).`); return -1; }
     const archivos = Array.isArray(data.archivos) ? data.archivos.filter(a => a && a.nombre) : [];
-    if (!archivos.length) return;
+    if (!archivos.length) return 0;
     const per = periodoStr();
     let deOtroPeriodo = 0;
     document.getElementById('listEsperando').innerHTML = archivos.map(a => {
@@ -1155,8 +1157,38 @@ async function consultarEsperando() {
       : 'Se procesan todas juntas con el Excel de ARCA de este período.';
     card.style.display = '';
     mostrarBotonProcesarDrive(true);   // el mismo botón de siempre: "Procesar lo que ya está en Drive"
+    return archivos.length;
   } catch (err) {
     logProceso(`No se pudo consultar las facturas esperando en Drive (${err.message}).`);
+    return -1;
+  }
+}
+// 18/12/2026: botón "Buscar subidas del celular". Devuelve: cantidad (>= 0), -1 si falló, undefined si se descartó.
+let _buscandoEsperando = false;
+async function buscarEsperando() {
+  if (_buscandoEsperando) return;   // doble toque
+  if (!clienteSeleccionado) { avisoBloqueo('Elegí el cliente.'); return; }
+  if (uploading || pollingInterval || window.__holistorBucleTandas || _procesandoDrive) {
+    avisoBloqueo('Hay una corrida en curso: cuando termine, la lista se actualiza sola.');
+    return;
+  }
+  const btn = document.getElementById('btnBuscarEsperando');
+  const cliente = clienteSeleccionado.nombre || '';
+  _buscandoEsperando = true;
+  if (btn) btn.disabled = true;
+  try {
+    const n = await consultarEsperando();
+    if (n > 0) {
+      const card = document.getElementById('cardEsperando');
+      if (card) card.scrollIntoView({ behavior: _scrollSuave(), block: 'center' });
+    } else if (n === 0) {
+      showAlert(`No hay facturas esperando en Drive para ${escapeHtml(cliente)}.`, 'info');
+    } else if (n === -1 && !_claveRechazada) {
+      showAlert('No se pudo consultar Drive. Probá de nuevo en un momento.', 'error');
+    }
+  } finally {
+    _buscandoEsperando = false;
+    if (btn) btn.disabled = !!(window.__holistorBucleTandas || pollingInterval);
   }
 }
 
@@ -4694,7 +4726,7 @@ function clearPending() {
 // ──────────────────────────────────────────────────────────────────────────────
 function setUploadControlsDisabled(disabled) {
   if (!disabled && window.__holistorBucleTandas) return;   // 17/11/2026 (hallazgo 11): bloqueados hasta que termine el bucle de tandas
-    ['btnSubir', 'btnSoloSubir', 'btnProcesar', 'selCliente', 'selMes', 'selAnio', 'btnSacarFoto'].forEach(id => {   // 18/12/2026: "Sacar fotos" y "Solo subir" también (la cola está bloqueada)
+    ['btnSubir', 'btnSoloSubir', 'btnProcesar', 'selCliente', 'selMes', 'selAnio', 'btnSacarFoto', 'btnBuscarEsperando'].forEach(id => {   // 18/12/2026: "Sacar fotos" y "Solo subir" también (la cola está bloqueada)
     const el = document.getElementById(id);
     if (el) el.disabled = disabled;
   });

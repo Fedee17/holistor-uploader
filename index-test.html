@@ -92,22 +92,29 @@
   .btn-remove:hover { color: var(--balances-color-error); }
   /* 18/12/2026: fotos de facturas (cada foto se arma como PDF en la página). */
   .btn-foto { display: none; margin-top: 8px; width: 100%; justify-content: center; align-items: center; gap: 6px; }
-  @media (pointer: coarse) { .btn-foto { display: inline-flex; } }
-  .file-thumb { width: 36px; height: 36px; flex-shrink: 0; padding: 0; border: 0.5px solid var(--balances-color-borde); border-radius: 6px; background: var(--tabla-superficie-2); overflow: hidden; cursor: zoom-in; }
+  @media (pointer: coarse) { .btn-foto { display: inline-flex; min-height: 44px; } }
+  .queue { --foto-lado: 36px; }
+  .file-thumb { width: var(--foto-lado); height: var(--foto-lado); flex-shrink: 0; padding: 0; border: 0.5px solid var(--balances-color-borde); border-radius: 6px; background: var(--tabla-superficie-2); overflow: hidden; cursor: zoom-in; }
   .file-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .file-thumb.sin-foto { display: flex; align-items: center; justify-content: center; color: var(--balances-color-texto-secundario); font-size: 16px; cursor: default; }
   .file-unir { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--balances-color-texto-secundario); white-space: nowrap; cursor: pointer; }
   .file-unir input { margin: 0; width: 16px; height: 16px; accent-color: var(--balances-color-primario); }
   .file-item.hoja { margin-left: 24px; padding: 6px 12px; }
+  @media (pointer: coarse) {
+    .queue { --foto-lado: 44px; }
+    .file-unir { min-height: 40px; padding: 0 6px; margin: -8px 0; }
+    .file-unir input { width: 22px; height: 22px; }
+    .file-item .btn-remove { min-width: 40px; min-height: 40px; margin: -8px -8px -8px 0; }   /* misma altura de fila: el margen negativo compensa */
+  }
   .foto-grande { max-width: min(96vw, 900px); width: auto; padding: 0; margin: 0; overflow: hidden; display: flex; flex-direction: column; }
   .foto-grande img { display: block; max-width: 100%; max-height: calc(100vh - 9rem); object-fit: contain; background: var(--tabla-superficie-2); }
   .foto-grande-pie { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; }
   @media (max-width: 560px) {
     .file-item.es-foto:not(.hoja) { flex-wrap: wrap; row-gap: 6px; }
-    .file-item.es-foto:not(.hoja) .file-name { flex-basis: calc(100% - 46px); }
-    .file-item.es-foto:not(.hoja) .file-size { margin-left: 46px; }
+    .file-item.es-foto:not(.hoja) .file-name { flex-basis: calc(100% - var(--foto-lado) - 10px); }
+    .file-item.es-foto:not(.hoja) .file-size { margin-left: calc(var(--foto-lado) + 10px); }
     .file-item.es-foto:not(.hoja) .btn-remove { margin-left: auto; }
-    .file-item.es-foto:not(.hoja) .file-unir { order: 1; flex-basis: 100%; padding-left: 46px; }
+    .file-item.es-foto:not(.hoja) .file-unir { order: 1; flex-basis: 100%; padding-left: calc(var(--foto-lado) + 10px); }
   }
   .btn-row { display: flex; gap: 10px; margin-top: 1rem; flex-wrap: wrap; }
   .btn-primary { background: var(--balances-color-primario); color: var(--balances-color-superficie); border: none; border-radius: 8px; padding: 9px 20px; font-size: 14px; font-weight: 500; cursor: pointer; }
@@ -277,7 +284,7 @@
     <div id="prnListo" class="prn-listo" role="status"></div>
     <hr class="divider">
     <div class="form-row" style="margin-bottom:0.75rem;">
-      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:var(--balances-color-texto-secundario);font-size:14px;"></i> Facturas PDF</label>
+      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:var(--balances-color-texto-secundario);font-size:14px;"></i> Facturas (PDF o fotos)</label>
       <div class="drop-zone" id="dropZone" tabindex="0" role="button">
         <i class="ti ti-file-upload"></i>
         <p><strong>Arrastrá los PDF o fotos acá</strong> o hacé clic para elegirlos</p>
@@ -2158,7 +2165,8 @@ function actualizarBotonSubir() {
   if (!b) return;
   // ag1-06: también mientras se revisan los PDF recién agregados ("Verificando PDF…").
   const enRevision = (typeof files !== 'undefined') && files.some(f => f.status === 'verificando');
-  const texto = registroOcupado > 0 ? 'Cargando Excel…' : (enRevision ? 'Verificando PDF…' : '');
+  const conFotos = enRevision && files.some(f => f.status === 'verificando' && (f._hojas || f._preparando));
+  const texto = registroOcupado > 0 ? 'Cargando Excel…' : (enRevision ? (conFotos ? 'Preparando foto…' : 'Verificando PDF…') : '');
   if (texto) {
     if (!b.dataset.textoOriginal) b.dataset.textoOriginal = b.innerHTML;
     b.innerHTML = `<i class="ti ti-loader" style="animation:spin 1s linear infinite;"></i> ${texto}`;
@@ -2690,7 +2698,9 @@ function handleSubir() {
   // ag1-06: con PDF en revisión no se arranca (la corrida los dejaría afuera sin avisar).
   const nVerif = files.filter(f => f.status === 'verificando').length;
   if (nVerif > 0) {
-    avisoBloqueo(`Esperá: se ${nVerif === 1 ? 'está revisando 1 PDF' : `están revisando ${nVerif} PDF`}. Cuando termine, tocá "Subir y procesar".`);
+    // 18/12/2026: con fotos en la cola se cuentan "archivos" (con solo PDF, el texto de siempre).
+    const _u = files.some(f => f.status === 'verificando' && (f._hojas || f._preparando)) ? ['archivo', 'archivos'] : ['PDF', 'PDF'];
+    avisoBloqueo(`Esperá: se ${nVerif === 1 ? `está revisando 1 ${_u[0]}` : `están revisando ${nVerif} ${_u[1]}`}. Cuando termine, tocá "Subir y procesar".`);
     return;
   }
   // ag1-08: los que no se pudieron subir se vuelven a intentar (no los que el servidor rechazó por vacíos o no PDF).
@@ -3728,7 +3738,7 @@ function buildFileListHTML() {
       <span class="file-size">${f._hojas && f._hojas.length > 1 ? `${f._hojas.length} hojas · ` : ''}${f._preparando ? '' : `${(f.size/1024).toFixed(0)} KB`}</span>
       ${f._yaProcesadaAviso ? `<span class="badge b-ya_procesada" title="Parece que ya se procesó antes: al procesar se pregunta qué hacer">ya procesada</span>` : ''}
       <span class="badge b-${f.status}">${f._preparando ? 'preparando' : (ESTADO_LABELS[f.status]||f.status)}</span>
-      ${['pending','duplicate','error','verificando'].includes(f.status) && !f._preparando?`<button type="button" class="btn-remove" aria-label="Quitar ${escapeHtml(f.name)}" title="Quitar" onclick="removeFile(${i})"><i class="ti ti-x" aria-hidden="true"></i></button>`:''}
+      ${['pending','duplicate','error','verificando'].includes(f.status) && !_colaBloqueada()?`<button type="button" class="btn-remove" aria-label="Quitar ${escapeHtml(f.name)}" title="Quitar" onclick="removeFile(${i})"><i class="ti ti-x" aria-hidden="true"></i></button>`:''}
     </div>${f._hojas ? f._hojas.slice(1).map((h, k) => `
     <div class="file-item hoja es-foto">
       ${_miniaturaFoto(h, i, k + 1)}
@@ -3792,41 +3802,59 @@ async function addFilesInner(newFiles) {
   // cliente, para que los botones vuelvan a verse. Si hay un proceso en marcha no se toca nada.
   if (_resultadoYaMostrado === true && !pollingInterval) resetProcesoUX();
 
-  const _deFotos = fotos.length ? await _prepararFotos(fotos) : [];
-
+  // 18/12/2026: primero los PDF, igual que siempre (las fotos no los demoran); después las fotos.
   // 26/11/2026: copia en memoria de cada PDF al arrastrarlo. Antes la página leía el archivo de la carpeta
   // recién al subir su tanda: si la persona lo borraba o movía mientras corría la tanda anterior (o lo había
   // arrastrado desde un ZIP sin descomprimir), la tanda siguiente fallaba entera con "Failed to fetch".
   // Tope de 300 MB entre lo ya copiado y lo nuevo, para no llenar la memoria del navegador.
   const LIMITE_COPIA_BYTES = 300 * 1024 * 1024;
-  const _yaCopiado = files.reduce((s, x) => s + (x.file ? (Number(x.size) || 0) : 0), 0);
-  const _aCopiar = [...pdfs, ..._deFotos].reduce((s, f) => s + (Number(f.size) || 0), 0);
-  if (_yaCopiado + _aCopiar > LIMITE_COPIA_BYTES) {
-    showAlert(`Son demasiados PDF juntos (${Math.round((_yaCopiado + _aCopiar) / 1048576)} MB). Agregalos en dos veces: primero una parte y, cuando termine, el resto.`, 'error');
-    return;
+  const _copiado = () => files.reduce((s, x) => s + (x.file ? (Number(x.size) || 0) : 0), 0);
+  const _verificaciones = [];
+  let _agregados = 0;
+  if (pdfs.length) {
+    const _yaCopiado = _copiado();
+    const _aCopiar = pdfs.reduce((s, f) => s + (Number(f.size) || 0), 0);
+    if (_yaCopiado + _aCopiar > LIMITE_COPIA_BYTES) {
+      showAlert(`Son demasiados PDF juntos (${Math.round((_yaCopiado + _aCopiar) / 1048576)} MB). Agregalos en dos veces: primero una parte y, cuando termine, el resto.`, 'error');
+      return;
+    }
+    const _copias = [], _noLeidos = [];
+    for (const f of pdfs) {
+      try { _copias.push(new File([await f.arrayBuffer()], f.name, { type: 'application/pdf' })); }
+      catch (e) { _noLeidos.push(f.name); }
+    }
+    if (_noLeidos.length) {
+      showAlert(`No se pudo leer: ${_noLeidos.map(escapeHtml).join(', ')}. Volvé a arrastrarlo desde una carpeta (si estaba en un ZIP, descomprimilo primero).`, 'error');
+    }
+    // ag1-09: mientras se revisa si ya se procesaron, el estado es "verificando" (no "uploading", que es la subida).
+    const nuevosItems = _copias.map(f => ({ name: f.name, size: f.size, file: f, status: clienteSeleccionado ? 'verificando' : 'pending' }));
+    if (nuevosItems.length) {
+      nuevosItems.forEach(it => files.push(it));
+      _agregados += nuevosItems.length;
+      renderQueue();
+      if (clienteSeleccionado) _verificaciones.push(verificarItems(nuevosItems));
+    }
   }
-  const _copias = [], _noLeidos = [];
-  for (const f of pdfs) {
-    try { _copias.push(new File([await f.arrayBuffer()], f.name, { type: 'application/pdf' })); }
-    catch (e) { _noLeidos.push(f.name); }
+  if (fotos.length) {
+    const _deFotos = await _prepararFotos(fotos);
+    const _total = _copiado() + _deFotos.reduce((s, f) => s + (Number(f.size) || 0), 0);
+    if (_deFotos.length && _total > LIMITE_COPIA_BYTES) {
+      showAlert(`Son demasiados archivos juntos (${Math.round(_total / 1048576)} MB). Agregalos en dos veces: primero una parte y, cuando termine, el resto.`, 'error');
+    } else if (_deFotos.length) {
+      _deFotos.forEach(it => { it.status = clienteSeleccionado ? 'verificando' : 'pending'; files.push(it); });
+      _agregados += _deFotos.length;
+      renderQueue();
+      if (clienteSeleccionado) _verificaciones.push(verificarItems(_deFotos));
+    }
   }
-  if (_noLeidos.length) {
-    showAlert(`No se pudo leer: ${_noLeidos.map(escapeHtml).join(', ')}. Volvé a arrastrarlo desde una carpeta (si estaba en un ZIP, descomprimilo primero).`, 'error');
-  }
-  if (!_copias.length && !_deFotos.length) return;
-
-  // ag1-09: mientras se revisa si ya se procesaron, el estado es "verificando" (no "uploading", que es la subida).
-  const nuevosItems = _copias.map(f => ({ name: f.name, size: f.size, file: f, status: clienteSeleccionado ? 'verificando' : 'pending' }));
-  _deFotos.forEach(it => { it.status = clienteSeleccionado ? 'verificando' : 'pending'; nuevosItems.push(it); });
-  nuevosItems.forEach(it => files.push(it));
-  renderQueue();
+  if (!_agregados) return;
 
   if (!clienteSeleccionado) {
     // ag1-01: quedan en la lista y se revisan al elegir el cliente.
-    showAlert('Elegí el cliente: los PDF quedan en la lista y se revisan al elegirlo.', 'warn');
+    showAlert(`Elegí el cliente: los ${fotos.length ? 'archivos' : 'PDF'} quedan en la lista y se revisan al elegirlo.`, 'warn');
     return;
   }
-  await verificarItems(nuevosItems);
+  await Promise.all(_verificaciones);
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -3836,9 +3864,11 @@ async function addFilesInner(newFiles) {
 // "Unir con la anterior" pasa las hojas de una foto al PDF de la fila de arriba; destildar la hoja la separa de nuevo.
 // ──────────────────────────────────────────────────────────────────────────────
 const FOTO_LADO_MAX = 2000;      // px del lado mayor
-const FOTO_CALIDAD = 0.85;       // JPEG
+const FOTO_CALIDADES = [0.85, 0.7, 0.55];   // JPEG: si la hoja pasa de FOTO_TOPE_BYTES, se prueba la siguiente
+const FOTO_TOPE_BYTES = 1000 * 1000;
 const FOTO_PAGINA_LADO = 842;    // puntos del lado mayor de la hoja (el de una A4), proporcional a la foto
 const PDF_LIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+const PDF_LIB_ESPERA_MS = 20000;
 const PDF_LIB_SRI = 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI';   // la misma de recibos.html
 
 function _esFoto(f) {
@@ -3859,6 +3889,8 @@ function _cargarPdfLib() {
       s.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error('pdf-lib'));
       s.onerror = () => reject(new Error('pdf-lib'));
       document.head.appendChild(s);
+      // Si el sitio no responde, no se queda esperando para siempre (sale el aviso de conexión).
+      setTimeout(() => reject(new Error('pdf-lib: tiempo agotado')), PDF_LIB_ESPERA_MS);
     }).catch(e => { _pdfLibPromesa = null; throw e; });
   }
   return _pdfLibPromesa;
@@ -3891,7 +3923,11 @@ async function _fotoAHoja(file) {
     ctx.fillStyle = 'white';   // fondo blanco del papel (un PNG transparente quedaría negro en JPEG)
     ctx.fillRect(0, 0, cw, ch);
     ctx.drawImage(fuente, 0, 0, cw, ch);
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', FOTO_CALIDAD));
+    let blob = null;
+    for (const q of FOTO_CALIDADES) {
+      blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+      if (!blob || blob.size <= FOTO_TOPE_BYTES) break;
+    }
     if (!blob) throw new Error('foto ilegible');
     return { blob, url: URL.createObjectURL(blob), w: cw, h: ch };
   } finally { liberar(); }
@@ -3905,12 +3941,13 @@ function _nombreFotoBase(file) {
     .formatToParts(t).forEach(x => { p[x.type] = x.value; });
   return `Foto_${p.year}${p.month}${p.day}_${p.hour}${p.minute}${p.second}`;
 }
-// Con _2, _3… si el nombre ya está en la cola (o en `extra`).
-function _nombreFotoUnico(base, extra) {
-  const usados = new Set(files.map(x => x.name));
-  (extra || []).forEach(n => usados.add(n));
+// Con _2, _3… si el nombre ya está en la cola o ya se usó en esta sesión (aunque la foto se haya subido o quitado).
+const _nombresFotoUsados = new Set();
+function _nombreFotoUnico(base) {
+  const enCola = new Set(files.map(x => x.name));
   let n = `${base}.pdf`, k = 2;
-  while (usados.has(n)) n = `${base}_${k++}.pdf`;
+  while (enCola.has(n) || _nombresFotoUsados.has(n)) n = `${base}_${k++}.pdf`;
+  _nombresFotoUsados.add(n);
   return n;
 }
 
@@ -3936,14 +3973,24 @@ async function _prepararFotos(fotos) {
   try {
     for (const f of fotos) {
       let hoja;
-      try { hoja = await _fotoAHoja(f); } catch (e) { ilegibles.push(f.name); continue; }
-      hoja.nombre = _nombreFotoUnico(_nombreFotoBase(f), listos.map(x => x.name));
+      const sigue = () => files.includes(marcas[fotos.indexOf(f)]);   // false si la quitaron mientras se preparaba
+      try { hoja = await _fotoAHoja(f); } catch (e) { if (sigue()) ilegibles.push(f.name); continue; }
+      if (!sigue()) { URL.revokeObjectURL(hoja.url); continue; }
+      hoja.nombre = _nombreFotoUnico(_nombreFotoBase(f));
       try {
         const pdf = await _pdfDeHojas([hoja], hoja.nombre);
-        listos.push({ name: hoja.nombre, size: pdf.size, file: pdf, status: 'pending', _hojas: [hoja] });
-      } catch (e) { URL.revokeObjectURL(hoja.url); sinPdf = true; }
+        listos.push({ name: hoja.nombre, size: pdf.size, file: pdf, status: 'pending', _hojas: [hoja], _marca: marcas[fotos.indexOf(f)] });
+      } catch (e) {
+        URL.revokeObjectURL(hoja.url);
+        sinPdf = marcas.some(m => files.includes(m));   // queda alguna sin quitar
+        break;   // sin pdf-lib no sale ninguna: no se espera otra vez por cada foto
+      }
     }
   } finally {
+    for (let i = listos.length - 1; i >= 0; i--) {
+      if (!files.includes(listos[i]._marca)) { listos[i]._hojas.forEach(h => URL.revokeObjectURL(h.url)); listos.splice(i, 1); }
+      else delete listos[i]._marca;
+    }
     files = files.filter(x => !marcas.includes(x));
     renderQueue();
   }
@@ -3953,7 +4000,10 @@ async function _prepararFotos(fotos) {
   return listos;
 }
 
-function _fotoEditable(f) { return !!f && !!f._hojas && ['pending', 'duplicate', 'error'].includes(f.status); }
+// Solo filas que todavía no se mandaron (pendientes) y nunca mientras corre "Subir y procesar":
+// si no, una foto unida durante la subida se mandaba sola y además como hoja de la anterior.
+function _colaBloqueada() { return !!(uploading || window.__holistorBucleTandas); }
+function _fotoEditable(f) { return !!f && !!f._hojas && f.status === 'pending' && !_colaBloqueada(); }
 // "Unir con la anterior" va desde la segunda foto, si la fila de arriba también es una foto sin subir.
 function _puedeUnirFoto(i) { return i > 0 && _fotoEditable(files[i]) && _fotoEditable(files[i - 1]); }
 
@@ -4008,10 +4058,10 @@ async function separarHojaFoto(i, k) {
   if (!_fotoEditable(it) || !(k > 0 && k < it._hojas.length)) { renderQueue(); return; }
   const antes = it.status;
   const resto = it._hojas.splice(k);
-  // Vuelve con el nombre que tenía esa foto (sin el _2, _3… para no arrastrarlo si ya se liberó).
-  const m = String(resto[0].nombre || '').match(/^(.*?)(_\d{1,3})?\.pdf$/i);
-  const base = (m && /_\d{6}$/.test(m[1])) ? m[1] : (m ? `${m[1]}${m[2] || ''}` : _nombreFotoBase(null));
-  const nuevo = { name: _nombreFotoUnico(base), size: 0, file: null, status: 'pending', _hojas: resto };
+  // Vuelve con el nombre que tenía esa foto (es suyo: quedó reservado en la sesión), salvo que esté en la cola.
+  const propio = resto[0].nombre && !files.some(x => x.name === resto[0].nombre) ? resto[0].nombre : null;
+  const nombre = propio || _nombreFotoUnico(String(resto[0].nombre || _nombreFotoBase(null) + '.pdf').replace(/\.pdf$/i, ''));
+  const nuevo = { name: nombre, size: 0, file: null, status: 'pending', _hojas: resto };
   files.splice(i + 1, 0, nuevo);
   const pr = Promise.all([_rearmarPdfFoto(it, antes), _rearmarPdfFoto(nuevo, 'pending')]);
   renderQueue();
@@ -4244,6 +4294,7 @@ async function startUpload() {
   if (uploading || window.__holistorBucleTandas) return;
   window.__holistorBucleTandas = true;
   setUploadControlsDisabled(true);
+  renderQueue();   // 18/12/2026: la cola queda sin "Quitar" ni "Unir con la anterior" mientras corre
   try {
     await _startUploadTandas();
   } finally {
@@ -4338,6 +4389,7 @@ async function _startUploadTandas() {
     const SUBIDAS_A_LA_VEZ = 3;
     let _proxSubida = 0, _cortarSubida = false, _corteClave = false;
     const _subirItem = async (item) => {
+      if (!files.includes(item)) return;   // 18/12/2026: resguardo, ya no está en la cola (quitado o unido a otra foto)
       try {
         item.status = 'uploading';
         renderQueue();

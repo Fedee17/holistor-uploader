@@ -4201,6 +4201,7 @@ function incluirIgual(i) {
 
 // ag1-08: "Quitar pendientes" saca también los que no se pudieron subir.
 function clearPending() {
+ if (_colaBloqueada()) return;   // 18/12/2026: durante la subida la cola no se toca (evita el aviso falso de "no se pudo subir")
  files = files.filter(f => f.status !== 'pending' && f.status !== 'error');
  renderQueue();
 }

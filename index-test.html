@@ -133,8 +133,8 @@
   .cam-mini-ver img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .cam-mini-quitar { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border-radius: 50%; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); color: var(--balances-color-texto); font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
   .cam-vacia { text-align: center; color: var(--balances-color-texto-secundario); font-size: 13px; padding: 2rem 0; }
-  .cam-pie { display: flex; gap: 10px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--balances-color-superficie); border-top: 0.5px solid var(--balances-color-borde); }
-  .cam-pie button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .cam-pie { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--balances-color-superficie); border-top: 0.5px solid var(--balances-color-borde); }
+  .cam-pie button { flex: 1 1 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }   /* 18/12/2026: con 3 botones, si no entran bajan de renglón */
   @media (min-width: 700px) { .cam-pie { justify-content: flex-end; } .cam-pie button { flex: 0 0 auto; } }
   @media (max-width: 560px) {
     .file-item.es-foto:not(.hoja) { flex-wrap: wrap; row-gap: 6px; }
@@ -352,6 +352,8 @@
       <div id="avisoSubida" role="alert" style="display:none; font-size:13px; line-height:1.5; color:var(--balances-color-error); background:var(--balances-color-error-fondo); border:0.5px solid var(--fac-borde-error); border-radius:8px; padding:10px 12px; margin-bottom:8px;"></div>
       <div class="btn-row">
         <button class="btn-primary" id="btnSubir" onclick="handleSubir()"><i class="ti ti-upload"></i> Subir y procesar</button>
+        <!-- 18/12/2026: sube a Drive sin procesar (sin Excel de ARCA): por ejemplo, desde el celular; se procesa después en la compu. -->
+        <button class="btn-secondary" id="btnSoloSubir" onclick="subirSinProcesar()"><i class="ti ti-cloud-upload"></i> Solo subir (procesar en la compu)</button>
         <button class="btn-secondary" onclick="clearPending()">Quitar pendientes</button>
       </div>
     </div>
@@ -394,7 +396,15 @@
        "Estado del proceso", el recuadro azul de avance y "Ver detalle de las facturas" (al terminar la lista
        quedaba vacía y repetía lo que muestra "Conciliación de comprobantes"). -->
   <div id="estadoProceso" class="alert" style="display:none;" tabindex="-1"></div>
-  <!-- ag1-03: "Procesar lo que ya está en Drive" se ve solo cuando una tanda se cortó y los PDF quedaron en Drive. -->
+  <!-- 18/12/2026: facturas de este cliente que ya están en Drive sin procesar (por ejemplo, subidas desde el celular con
+       "Solo subir"). Se procesan con el botón de abajo ("Procesar lo que ya está en Drive"). -->
+  <div class="card card-aviso" id="cardEsperando" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-cloud"></i> Facturas esperando en Drive<span class="badge" id="esperandoCuenta"></span></div>
+    <div id="listEsperando" style="max-height:220px; overflow-y:auto;"></div>
+    <div class="mn-nota" id="esperandoNota"></div>
+  </div>
+  <!-- ag1-03: "Procesar lo que ya está en Drive" se ve solo cuando una tanda se cortó y los PDF quedaron en Drive
+       (18/12/2026: o cuando hay facturas esperando en Drive, tarjeta de arriba). -->
   <div id="procesarDrivePanel" style="display:none; margin-bottom:1rem;">
     <button class="btn-primary" id="btnProcesar" onclick="procesarAhoraConEspera()"><i class="ti ti-player-play"></i> Procesar lo que ya está en Drive</button>
   </div>
@@ -482,7 +492,9 @@ const WEBHOOK = {
   // 18/11/2026: pantalla "Clientes y proveedores" (flujo "Holistor Clientes y Proveedores - TEST").
   maestros:        () => BASE_WEBHOOK + '/holistor-maestros-test',
   maestrosGuardar: () => BASE_WEBHOOK + '/holistor-maestros-guardar-test',
-  prnDescargado:  () => BASE_WEBHOOK + '/holistor-prn-descargado-test'
+  prnDescargado:  () => BASE_WEBHOOK + '/holistor-prn-descargado-test',
+  // 18/12/2026: facturas del cliente que están en la carpeta de entrada esperando ser procesadas (solo lectura).
+  esperando: () => BASE_WEBHOOK + '/holistor-esperando-test',
 };
 
 const DRIVE_INDEX_DELAY_MS = 6000;
@@ -1086,6 +1098,65 @@ async function consultarUltimoPrn() {
     if (data.existe === true && data.terminado === true && data.descargado !== true) mostrarCartelPrn(data);
   } catch (err) {
     logProceso(`No se pudo consultar el último PRN (${err.message}).`);
+  }
+}
+
+// 18/12/2026: tarjeta "Facturas esperando en Drive": lo que este cliente tiene en la carpeta de entrada sin procesar
+// (por ejemplo, fotos subidas desde el celular con "Solo subir"). Solo lectura. _esperandoSeq descarta respuestas
+// viejas (cambió el cliente o el período, o arrancó una corrida). Si la consulta falla, la tarjeta queda oculta.
+let _esperandoSeq = 0;
+function ocultarEsperando() {
+  _esperandoSeq++;
+  const card = document.getElementById('cardEsperando');
+  if (card) card.style.display = 'none';
+}
+// "2026-12-18T14:30:00Z" -> "18/12 11:30" (hora de Argentina). Vacío si no viene o no se entiende.
+function _fechaHoraCortaAR(iso) {
+  const d = new Date(iso || '');
+  if (!iso || isNaN(d.getTime())) return '';
+  const p = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).forEach(x => { p[x.type] = x.value; });
+  return `${p.day}/${p.month} ${p.hour}:${p.minute}`;
+}
+async function consultarEsperando() {
+  const card = document.getElementById('cardEsperando');
+  const habia = !!card && card.style.display !== 'none';
+  ocultarEsperando();
+  if (habia) mostrarBotonProcesarDrive(false);   // el botón era de la tarjeta (por ejemplo, del cliente anterior)
+  const mi = _esperandoSeq;
+  const cuit = (clienteSeleccionado && clienteSeleccionado.cuit) || '';
+  if (!cuit) return;
+  try {
+    const res = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(cuit)}`, {}, 20000);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await jsonSeguro(res);
+    // Llegó tarde (cambió el cliente/período) o hay una corrida en marcha: no se muestra.
+    if (mi !== _esperandoSeq || uploading || pollingInterval || window.__holistorBucleTandas || _procesandoDrive) return;
+    if (data.ok !== true) { logProceso(`No se pudo consultar las facturas esperando en Drive (${data.mensaje || 'respuesta con error'}).`); return; }
+    const archivos = Array.isArray(data.archivos) ? data.archivos.filter(a => a && a.nombre) : [];
+    if (!archivos.length) return;
+    const per = periodoStr();
+    let deOtroPeriodo = 0;
+    document.getElementById('listEsperando').innerHTML = archivos.map(a => {
+      const otro = !!(a.periodo && per && a.periodo !== per);
+      if (otro) deOtroPeriodo++;
+      const hora = _fechaHoraCortaAR(a.subido);
+      const url = /^https:\/\//i.test(String(a.url || '')) ? String(a.url) : '';
+      const det = (otro || hora)
+        ? `<div class="mn-det">${otro ? `<span class="mn-motivo">Es de ${escapeHtml(periodoLegible(a.periodo))}</span>` : ''}${hora ? `<span class="mn-archivo">Subida ${escapeHtml(hora)}</span>` : ''}</div>` : '';
+      return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
+        <div class="mn-cuerpo"><div class="mn-emisor" title="${escapeHtml(a.nombre)}">${escapeHtml(a.nombre)}</div>${det}</div>
+        ${url ? `<a class="btn-s" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ver</a>` : ''}</div>`;
+    }).join('');
+    _ponerCuenta('esperandoCuenta', archivos.length);
+    document.getElementById('esperandoNota').textContent = deOtroPeriodo
+      ? 'Ojo: hay facturas de otro período; se van a procesar con el período elegido.'
+      : 'Se procesan todas juntas con el Excel de ARCA de este período.';
+    card.style.display = '';
+    mostrarBotonProcesarDrive(true);   // el mismo botón de siempre: "Procesar lo que ya está en Drive"
+  } catch (err) {
+    logProceso(`No se pudo consultar las facturas esperando en Drive (${err.message}).`);
   }
 }
 
@@ -1935,6 +2006,7 @@ function onClienteChange() {
   // Limpiar el resultado del cliente anterior al cambiar de cliente
   resetProcesoUX();
   consultarUltimoPrn(); // cartel "Tenés un PRN listo" (se oculta hasta que vuelva la consulta)
+  consultarEsperando();   // 18/12/2026: facturas que ya están en Drive (por ejemplo, subidas desde el celular)
   // ag1-01: los PDF que se soltaron sin cliente se revisan ahora ("ya procesada").
   if (sinClienteAntes && clienteSeleccionado) {
     const sinRevisar = files.filter(f => f.status === 'pending' && f.file && !f._verificado);
@@ -2750,6 +2822,116 @@ function handleSubir() {
   startUpload();
 }
 
+// 18/12/2026: "Solo subir" (el celular como extensión de la compu). Sube a Drive las facturas de la cola SIN procesar
+// y sin pedir el Excel de ARCA. Quedan en la carpeta de entrada del cliente y se procesan después desde cualquier
+// dispositivo que tenga el Excel: el servidor procesa todo lo del CUIT ("Procesar lo que ya está en Drive" o
+// "Subir y procesar"). Las fotos llevan el período en el nombre (Foto_AAAA-MM_…) para que la compu avise si son de otro.
+async function subirSinProcesar() {
+  if (uploading || window.__holistorBucleTandas) return;   // doble toque: la primera ya está subiendo
+  actualizarPeriodo(true);
+  if (!clienteSeleccionado) { avisoBloqueo('Elegí el cliente.'); return; }   // mismo aviso que "Subir y procesar"
+  if (!validarPrecondiciones()) return;
+  if (pollingInterval || _procesandoDrive) {
+    avisoBloqueo('Hay una corrida en curso: esperá a que termine y tocá de nuevo "Solo subir".');
+    return;
+  }
+  const nVerif = files.filter(f => f.status === 'verificando').length;
+  if (nVerif > 0) {
+    const _u = files.some(f => f.status === 'verificando' && (f._hojas || f._preparando)) ? ['archivo', 'archivos'] : ['PDF', 'PDF'];
+    avisoBloqueo(`Esperá: se ${nVerif === 1 ? `está revisando 1 ${_u[0]}` : `están revisando ${nVerif} ${_u[1]}`}. Cuando termine, tocá "Solo subir".`);
+    return;
+  }
+  // Igual que "Subir y procesar": los que no se pudieron subir se vuelven a intentar (no los rechazados por el servidor).
+  files.forEach(f => { if (f.status === 'error' && !f.rechazado && f.file) { f.status = 'pending'; delete f.error; } });
+  if (!files.some(f => f.status === 'pending')) {
+    const duplicates = files.filter(f => f.status === 'duplicate');
+    if (!duplicates.length) { avisoBloqueo('No hay archivos para subir: agregá los PDF o las fotos de las facturas.'); return; }
+    duplicates.forEach(f => { f.status = 'pending'; });
+  }
+  if (!asegurarToken()) return;   // se ve la pantalla de ingreso
+
+  // Se bloquea en el mismo toque (antes del primer await): un doble toque no sube dos veces.
+  window.__holistorBucleTandas = true;
+  setUploadControlsDisabled(true);
+  ocultarEsperando();
+  mostrarBotonProcesarDrive(false);   // si hay facturas esperando, consultarEsperando() lo vuelve a mostrar
+  mostrarAvisoSubida('');
+  renderQueue();
+  const cliente = clienteSeleccionado.nombre || '';
+  const per = periodoStr();
+  let subidas = 0, fallidas = 0;
+  try {
+    showAlert('Verificando que nadie más esté procesando este cliente…', 'info');
+    const candado = await consultarCandado();
+    if (_claveRechazada) {
+      showAlert('No se subió nada porque hubo que volver a ingresar la clave. Cuando entres, tocá de nuevo "Solo subir".', 'error', true);
+      return;
+    }
+    if (candado && candado.bloqueado === true) {
+      showAlert(`${candado.mensaje ? escapeHtml(candado.mensaje) + '<br><br>' : ''}No se subió ninguna factura: otra persona está procesando este cliente y período. Probá de nuevo cuando termine.`, 'error');
+      return;
+    }
+    const pendientes = files.filter(f => f.status === 'pending');
+    // Fotos: "Foto_20261218_113000.pdf" -> "Foto_2026-11_20261218_113000.pdf". En un reintento se reemplaza el
+    // período que ya tenía (por si se cambió el período antes de reintentar), nunca se agrega dos veces.
+    pendientes.forEach(item => {
+      if (!item._hojas || !item.file || !/^Foto_/.test(item.name)) return;
+      const nuevoNombre = item.name.replace(/^Foto_(\d{4}-\d{2}_)?/, `Foto_${per}_`);
+      if (nuevoNombre === item.name) return;
+      item.name = nuevoNombre;
+      item.file = new File([item.file], nuevoNombre, { type: 'application/pdf' });
+    });
+    uploading = true;
+    showAlert(`Subiendo ${pendientes.length} ${pluralizar(pendientes.length, 'factura')}…`, 'info');
+    // De a 3 a la vez, como "Subir y procesar". Si la clave vence, no arranca ninguna más.
+    let prox = 0;
+    const trabajador = async () => {
+      while (!_claveRechazada && prox < pendientes.length) {
+        const item = pendientes[prox++];
+        if (!files.includes(item)) continue;
+        item.status = 'uploading';
+        renderQueue();
+        try {
+          await subirUnPDF(item);
+          item.status = 'done';
+          item.file = null;   // ya está en Drive
+          subidas++;
+          historialSubidas.unshift({ name: item.name, ok: true, time: horaAR() });
+        } catch (err) {
+          item.status = 'error';
+          item.error = _claveRechazada ? 'no se subió: hubo que volver a ingresar la clave' : textoError(err);
+          item.rechazado = (err && err.rechazado === true);
+          fallidas++;
+          historialSubidas.unshift({ name: item.name, ok: false, time: horaAR() });
+          logProceso(`Error subiendo ${item.name}: ${err && err.message}`);
+        }
+        renderQueue();
+        renderHistory();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, pendientes.length) }, () => trabajador()));
+
+    const listo = `Listo: ${subidas} ${pluralizar(subidas, 'factura subida', 'facturas subidas')} para ${escapeHtml(cliente)} (${escapeHtml(periodoLegible(per))}).`;
+    if (_claveRechazada) {
+      showAlert(`Se cortó la subida porque hubo que volver a ingresar la clave${subidas ? ` (${subidas} ya ${subidas === 1 ? 'quedó subida' : 'quedaron subidas'})` : ''}. Cuando entres, tocá de nuevo "Solo subir": se sube solo lo que faltó.`, 'error', true);
+    } else if (!subidas) {
+      showAlert(`No se pudo subir ninguna factura. Quedan en la lista: tocá de nuevo "Solo subir" para reintentar.`, 'error');
+    } else if (fallidas) {
+      showAlert(`${listo} ${fallidas} no se ${fallidas === 1 ? 'pudo' : 'pudieron'} subir: ${fallidas === 1 ? 'queda' : 'quedan'} en la lista para reintentar.`, 'error', true);
+    } else {
+      showAlert(`${listo} Procesalas desde la compu: elegí el mismo cliente y período, subí el Excel de ARCA y tocá Procesar.`, 'success');
+    }
+  } finally {
+    uploading = false;
+    window.__holistorBucleTandas = false;
+    setUploadControlsDisabled(false);
+    actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre (si algo lo ocultó durante la subida)
+    renderQueue();
+    // Drive puede tardar unos segundos en listar lo recién subido (mismo margen que antes de procesar).
+    if (subidas) setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS); else consultarEsperando();
+  }
+}
+
 
 // ──────────────────────────────────────────────────────────────────────────────
 // UX DE PROCESO / ETAPAS
@@ -2796,7 +2978,8 @@ function resetProcesoUX() {
   const listD = document.getElementById('listDiscrepancias');
   if (listD) listD.innerHTML = '';
   _corridaEnPantalla = false;   // 26/11/2026
-  mostrarBotonProcesarDrive(false);   // ag1-03
+  // ag1-03. 18/12/2026: con facturas esperando en Drive, el botón queda (es el de esa tarjeta).
+  { const ce = document.getElementById('cardEsperando'); mostrarBotonProcesarDrive(!!ce && ce.style.display !== 'none'); }
   archivosFallidos = [];
   detenerCountdown();
   _procesoInicioTs = null;
@@ -4200,6 +4383,7 @@ function _camRender(foco) {
         : '<div class="cam-vacia">No quedan fotos.</div>'}
       ${c.error ? `<div class="cam-vacia">${escapeHtml(c.error)}</div>` : ''}</div>
       <div class="cam-pie"><button type="button" class="btn-secondary" data-cam="mas"${_camSinCamara ? ' disabled' : ''}><i class="ti ti-camera" aria-hidden="true"></i> Sacar más</button>
+      <button type="button" class="btn-secondary" data-cam="solosubir"${n ? '' : ' disabled'}><i class="ti ti-cloud-upload" aria-hidden="true"></i> Solo subir</button>
       <button type="button" class="btn-primary" data-cam="enviar"${n ? '' : ' disabled'}><i class="ti ti-upload" aria-hidden="true"></i> Enviar facturas</button></div>`;
     const el = (foco && c.fondo.querySelector(foco)) || c.fondo.querySelector('[data-cam="enviar"]:not(:disabled)') || c.fondo.querySelector('[data-cam="mas"]:not(:disabled)') || c.fondo.querySelector('.cam-cerrar');
     el.focus({ preventScroll: true });
@@ -4234,6 +4418,7 @@ function _camClic(e) {
       });
       break;
     case 'enviar': _camEnviar(); break;
+    case 'solosubir': _camEnviar(true); break;   // 18/12/2026
   }
 }
 
@@ -4300,7 +4485,8 @@ function _camVerGrande(i) {
 
 // Las fotos van a la cola como si se hubieran elegido y arranca "Subir y procesar": si falta el cliente
 // o el Excel de ARCA, quedan en la lista y sale el mismo aviso de "Subir y procesar".
-async function _camEnviar() {
+// 18/12/2026: con soloSubir arranca "Solo subir" (sin procesar ni pedir el Excel; se procesa después en la compu).
+async function _camEnviar(soloSubir) {
   const c = _cam;
   if (!c || c.enviando) return;
   c.enviando = true;
@@ -4316,10 +4502,10 @@ async function _camEnviar() {
   try { await addFiles(nuevas); }
   finally { _camEnviando = false; btn.disabled = _colaBloqueada(); }
   if (!files.some(f => !antes.has(f) && f._hojas)) return;
-  if (_colaBloqueada()) { showAlert('Las fotos quedaron en la lista: tocá "Subir y procesar" cuando termine.', 'info'); return; }
+  if (_colaBloqueada()) { showAlert(`Las fotos quedaron en la lista: tocá "${soloSubir ? 'Solo subir' : 'Subir y procesar'}" cuando termine.`, 'info'); return; }
   // Sin cliente sale un solo aviso (el de "Subir y procesar"), no además el cartel de la lista.
   if (!clienteSeleccionado) document.getElementById('alert').style.display = 'none';
-  handleSubir();
+  if (soloSubir === true) subirSinProcesar(); else handleSubir();
 }
 
 // Rearma el PDF de una fila de fotos después de unir o separar hojas. Mientras tanto la fila
@@ -4508,7 +4694,7 @@ function clearPending() {
 // ──────────────────────────────────────────────────────────────────────────────
 function setUploadControlsDisabled(disabled) {
   if (!disabled && window.__holistorBucleTandas) return;   // 17/11/2026 (hallazgo 11): bloqueados hasta que termine el bucle de tandas
-    ['btnSubir', 'btnProcesar', 'selCliente', 'selMes', 'selAnio', 'btnSacarFoto'].forEach(id => {   // 18/12/2026: "Sacar fotos" también (la cola está bloqueada)
+    ['btnSubir', 'btnSoloSubir', 'btnProcesar', 'selCliente', 'selMes', 'selAnio', 'btnSacarFoto'].forEach(id => {   // 18/12/2026: "Sacar fotos" y "Solo subir" también (la cola está bloqueada)
     const el = document.getElementById(id);
     if (el) el.disabled = disabled;
   });
@@ -4592,6 +4778,7 @@ async function startUpload() {
   if (uploading || window.__holistorBucleTandas) return;
   window.__holistorBucleTandas = true;
   setUploadControlsDisabled(true);
+  ocultarEsperando();   // 18/12/2026: la corrida procesa también las que estaban esperando en Drive
   renderQueue();   // 18/12/2026: la cola queda sin "Quitar" ni "Unir con la anterior" mientras corre
   try {
     await _startUploadTandas();
@@ -4601,6 +4788,7 @@ async function startUpload() {
     if (!pollingInterval) detenerCountdown();
     actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre
     mostrarColaSiQuedan();   // ag1-08
+    setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
   }
 }
 
@@ -5163,6 +5351,7 @@ async function procesarAhoraConEspera() {
   }
   _otraSesionActiva = false;
   mostrarBotonProcesarDrive(false);
+  ocultarEsperando();   // 18/12/2026
   _procesandoDrive = true;
   _contextoN = null;
   _corridaVencida = false;
@@ -5183,6 +5372,7 @@ async function procesarAhoraConEspera() {
     _procesandoDrive = false;
     if (!pollingInterval) detenerCountdown();
     actualizarModoProceso();   // el bloque vuelve siempre
+    setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
   }
   if (ok) return;
   // No terminó bien: el botón vuelve con lo que hay que hacer (nunca se reintenta solo).
@@ -5229,6 +5419,7 @@ function actualizarPeriodo(sinConsultaPrn) {
     // 17/11/2026 (hallazgo 31): cambiar el período a mano limpia el resultado del período anterior.
     if (sinConsultaPrn !== true && !uploading && !pollingInterval) resetProcesoUX();
     if (sinConsultaPrn !== true) consultarUltimoPrn(); // cartel "Tenés un PRN listo"
+    if (sinConsultaPrn !== true) consultarEsperando();   // 18/12/2026: vuelve a marcar las que son de otro período
   }
 }
 
@@ -5384,7 +5575,7 @@ console.log('[TEST] Holistor uploader inline JS cargado OK');
   function periodoActual(){ const mes=qs('selMes')?.value||''; const anio=qs('selAnio')?.value||''; return anio && mes ? `${anio}-${String(mes).padStart(2,'0')}` : ''; }
   function clienteActual(){ return qs('selCliente')?.value || ''; }
   function keyActual(body){ return String(body?.cliente_cuit || clienteActual() || '') + '|' + String(body?.periodo || periodoActual() || ''); }
-  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled; }); }
+  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnSoloSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled; }); }
   function jsonResponse(obj){ return new Response(JSON.stringify(obj), { status:200, headers:{'Content-Type':'application/json'} }); }
   // Hook para que el timeout de iniciarPolling() (definido en el otro bloque
   // <script>, fuera de esta IIFE, sin acceso a `state`) pueda liberar el

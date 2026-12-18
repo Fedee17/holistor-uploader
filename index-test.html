@@ -1155,16 +1155,27 @@ async function consultarEsperando() {
         ${url ? `<a class="btn-s" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ver</a>` : ''}</div>`;
     }).join('');
     _ponerCuenta('esperandoCuenta', archivos.length);
-    document.getElementById('esperandoNota').textContent = deOtroPeriodo
-      ? 'Ojo: hay facturas de otro período; se van a procesar con el período elegido.'
-      : 'Se procesan todas juntas con el Excel de ARCA de este período.';
+    _esperandoDeOtroPeriodo = deOtroPeriodo;
     card.style.display = '';
-    mostrarBotonProcesarDrive(true);   // el mismo botón de siempre: "Procesar lo que ya está en Drive"
+    _actualizarProcesarEsperando();   // nota y botón "Procesar lo que ya está en Drive" (solo con el Excel cargado)
     return archivos.length;
   } catch (err) {
     logProceso(`No se pudo consultar las facturas esperando en Drive (${err.message}).`);
     return -1;
   }
+}
+// 18/12/2026: con la tarjeta a la vista, el botón "Procesar lo que ya está en Drive" se ve solo si el Excel de ARCA de
+// este período ya está guardado (registroVigente). Se llama al mostrar la tarjeta y cada vez que cambia el Excel.
+let _esperandoDeOtroPeriodo = 0;
+function _actualizarProcesarEsperando() {
+  const card = document.getElementById('cardEsperando');
+  if (!card || card.style.display === 'none') return;
+  const listo = registroVigente();
+  mostrarBotonProcesarDrive(listo);
+  const aviso = _esperandoDeOtroPeriodo ? 'Ojo: hay facturas de otro período; se van a procesar con el período elegido.' : '';
+  document.getElementById('esperandoNota').textContent = listo
+    ? (aviso || 'Se procesan todas juntas con el Excel de ARCA de este período.')
+    : 'Subí el Excel de ARCA de este período para procesarlas.' + (aviso ? ' ' + aviso : '');
 }
 // 18/12/2026: botón "Buscar subidas del celular". Devuelve: cantidad (>= 0), -1 si falló, undefined si se descartó.
 let _buscandoEsperando = false;
@@ -2156,6 +2167,7 @@ function resetRegistro() {
   registroSubido = false;
   _registroPeriodoGuardado = '';
   _registroCantidadGuardada = 0;
+  _actualizarProcesarEsperando();   // 18/12/2026: sin Excel, el botón de la tarjeta "esperando" se oculta
   const zone = document.getElementById('excelZone');
   zone.classList.remove('loaded','highlight','otro-periodo');
   const xBtn = zone.querySelector('.ez-remove');
@@ -2230,7 +2242,7 @@ function mostrarCargando(zone, file) {
 async function guardarRegistroEnN8n(zone, registros, receptorCuit) {
   registroOcupado++; actualizarBotonSubir();
   try { return await _guardarRegistroEnN8n(zone, registros, receptorCuit); }
-  finally { registroOcupado--; actualizarBotonSubir(); }
+  finally { registroOcupado--; actualizarBotonSubir(); _actualizarProcesarEsperando(); }   // 18/12/2026
 }
 
 async function _guardarRegistroEnN8n(zone, registros, receptorCuit) {
@@ -2288,7 +2300,7 @@ async function _guardarRegistroEnN8n(zone, registros, receptorCuit) {
 async function handleExcelFile(file) {
   registroOcupado++; actualizarBotonSubir();
   try { return await _handleExcelFile(file); }
-  finally { registroOcupado--; actualizarBotonSubir(); }
+  finally { registroOcupado--; actualizarBotonSubir(); _actualizarProcesarEsperando(); }   // 18/12/2026
 }
 
 // 13/11/2026: mientras se carga el Excel de ARCA, el botón lo dice ("Cargando Excel…"). Antes el

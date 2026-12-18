@@ -93,6 +93,8 @@
   /* 18/12/2026: fotos de facturas (cada foto se arma como PDF en la página). */
   .btn-foto { display: none; margin-top: 8px; width: 100%; justify-content: center; align-items: center; gap: 6px; }
   @media (pointer: coarse) { .btn-foto { display: inline-flex; min-height: 44px; } }
+  /* 18/12/2026: "Buscar subidas del celular" es para la compu; en pantallas táctiles no se muestra. */
+  @media (pointer: coarse) { #btnBuscarEsperandoFila { display: none; } }
   .queue { --foto-lado: 36px; }
   .file-thumb { width: var(--foto-lado); height: var(--foto-lado); flex-shrink: 0; padding: 0; border: 0.5px solid var(--balances-color-borde); border-radius: 6px; background: var(--tabla-superficie-2); overflow: hidden; cursor: zoom-in; }
   .file-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -310,7 +312,7 @@
     </div>
     <!-- 18/12/2026: la compu no se entera sola de lo que se sube desde el celular: este botón vuelve a consultar.
          Va acá (fuera de la lista de archivos, que se oculta cuando está vacía) para que siempre se vea. -->
-    <div class="form-row">
+    <div class="form-row" id="btnBuscarEsperandoFila">
       <button type="button" class="btn-secondary" id="btnBuscarEsperando" onclick="buscarEsperando()"><i class="ti ti-refresh" aria-hidden="true"></i> Buscar subidas del celular</button>
     </div>
     <div id="prnListo" class="prn-listo" role="status"></div>

@@ -2829,6 +2829,7 @@ function handleSubir() {
 async function subirSinProcesar() {
   if (uploading || window.__holistorBucleTandas) return;   // doble toque: la primera ya está subiendo
   actualizarPeriodo(true);
+  if (!clienteSeleccionado) { avisoBloqueo('Elegí el cliente.'); return; }   // mismo aviso que "Subir y procesar"
   if (!validarPrecondiciones()) return;
   if (pollingInterval || _procesandoDrive) {
     avisoBloqueo('Hay una corrida en curso: esperá a que termine y tocá de nuevo "Solo subir".');
@@ -2853,6 +2854,7 @@ async function subirSinProcesar() {
   window.__holistorBucleTandas = true;
   setUploadControlsDisabled(true);
   ocultarEsperando();
+  mostrarBotonProcesarDrive(false);   // si hay facturas esperando, consultarEsperando() lo vuelve a mostrar
   mostrarAvisoSubida('');
   renderQueue();
   const cliente = clienteSeleccionado.nombre || '';
@@ -2870,10 +2872,12 @@ async function subirSinProcesar() {
       return;
     }
     const pendientes = files.filter(f => f.status === 'pending');
-    // Fotos: "Foto_20261218_113000.pdf" -> "Foto_2026-11_20261218_113000.pdf" (una sola vez: en un reintento ya lo tiene).
+    // Fotos: "Foto_20261218_113000.pdf" -> "Foto_2026-11_20261218_113000.pdf". En un reintento se reemplaza el
+    // período que ya tenía (por si se cambió el período antes de reintentar), nunca se agrega dos veces.
     pendientes.forEach(item => {
-      if (!item._hojas || !item.file || !/^Foto_/.test(item.name) || /^Foto_\d{4}-\d{2}_/.test(item.name)) return;
-      const nuevoNombre = `Foto_${per}_${item.name.slice('Foto_'.length)}`;
+      if (!item._hojas || !item.file || !/^Foto_/.test(item.name)) return;
+      const nuevoNombre = item.name.replace(/^Foto_(\d{4}-\d{2}_)?/, `Foto_${per}_`);
+      if (nuevoNombre === item.name) return;
       item.name = nuevoNombre;
       item.file = new File([item.file], nuevoNombre, { type: 'application/pdf' });
     });
@@ -2921,6 +2925,7 @@ async function subirSinProcesar() {
     uploading = false;
     window.__holistorBucleTandas = false;
     setUploadControlsDisabled(false);
+    actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre (si algo lo ocultó durante la subida)
     renderQueue();
     // Drive puede tardar unos segundos en listar lo recién subido (mismo margen que antes de procesar).
     if (subidas) setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS); else consultarEsperando();
@@ -4783,7 +4788,7 @@ async function startUpload() {
     if (!pollingInterval) detenerCountdown();
     actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre
     mostrarColaSiQuedan();   // ag1-08
-    consultarEsperando();   // 18/12/2026: las ya procesadas salen de la tarjeta
+    setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
   }
 }
 
@@ -5367,7 +5372,7 @@ async function procesarAhoraConEspera() {
     _procesandoDrive = false;
     if (!pollingInterval) detenerCountdown();
     actualizarModoProceso();   // el bloque vuelve siempre
-    consultarEsperando();   // 18/12/2026: las ya procesadas salen de la tarjeta
+    setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
   }
   if (ok) return;
   // No terminó bien: el botón vuelve con lo que hay que hacer (nunca se reintenta solo).
@@ -5570,7 +5575,7 @@ console.log('[TEST] Holistor uploader inline JS cargado OK');
   function periodoActual(){ const mes=qs('selMes')?.value||''; const anio=qs('selAnio')?.value||''; return anio && mes ? `${anio}-${String(mes).padStart(2,'0')}` : ''; }
   function clienteActual(){ return qs('selCliente')?.value || ''; }
   function keyActual(body){ return String(body?.cliente_cuit || clienteActual() || '') + '|' + String(body?.periodo || periodoActual() || ''); }
-  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled; }); }
+  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnSoloSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled; }); }
   function jsonResponse(obj){ return new Response(JSON.stringify(obj), { status:200, headers:{'Content-Type':'application/json'} }); }
   // Hook para que el timeout de iniciarPolling() (definido en el otro bloque
   // <script>, fuera de esta IIFE, sin acceso a `state`) pueda liberar el

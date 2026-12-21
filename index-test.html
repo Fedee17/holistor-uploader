@@ -133,6 +133,10 @@
   .cam-mini { position: relative; aspect-ratio: 3 / 4; border: 0.5px solid var(--balances-color-borde); border-radius: 8px; overflow: hidden; background: var(--tabla-superficie-2); }
   .cam-mini-ver { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
   .cam-mini-ver img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* 21/12/2026: número de cada foto en el orden en que se sacó (arriba a la izquierda; la ✕ queda a la derecha). */
+  .cam-mini-num { position: absolute; top: 6px; left: 6px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; font-weight: 600; line-height: 26px; text-align: center; pointer-events: none; }
+  /* 21/12/2026: número de orden en la lista de archivos (el mismo orden en que se suben). */
+  .file-num { flex-shrink: 0; min-width: 20px; font-size: 12px; font-weight: 600; color: var(--balances-color-texto-secundario); text-align: right; font-variant-numeric: tabular-nums; }
   .cam-mini-quitar { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border-radius: 50%; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); color: var(--balances-color-texto); font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
   .cam-vacia { text-align: center; color: var(--balances-color-texto-secundario); font-size: 13px; padding: 2rem 0; }
   .cam-pie { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--balances-color-superficie); border-top: 0.5px solid var(--balances-color-borde); }
@@ -4147,6 +4151,7 @@ function mostrarAvisoSubida(texto, tipo) {
 function buildFileListHTML() {
   return files.map((f,i) => `
     <div class="file-item${f._hojas || f._preparando ? ' es-foto' : ''}">
+      ${files.length > 1 ? `<span class="file-num" aria-hidden="true">${i + 1}</span>` : ''}
       ${f._hojas ? _miniaturaFoto(f._hojas[0], i, 0)
         : f._preparando ? `<span class="file-thumb sin-foto" aria-hidden="true"><i class="ti ti-photo"></i></span>`
         : `<i class="ti ti-file-type-pdf" style="font-size:16px;color:var(--balances-color-texto-secundario);flex-shrink:0;"></i>`}
@@ -4588,6 +4593,7 @@ function _camRender(foco) {
     c.fondo.innerHTML = arriba(n ? _camFotos(n) : 'Sin fotos') +
       `<div class="cam-revision">${n ? `<div class="cam-grilla">${c.fotos.map((f, i) => `<div class="cam-mini">
         <button type="button" class="cam-mini-ver" data-cam="ver" data-i="${i}" aria-label="Ver la foto ${i + 1} en grande"><img src="${escapeHtml(f.url)}" alt=""></button>
+        <span class="cam-mini-num" aria-hidden="true">${i + 1}</span>
         <button type="button" class="cam-mini-quitar" data-cam="quitar" data-i="${i}" aria-label="Descartar la foto ${i + 1}"><i class="ti ti-x" aria-hidden="true"></i></button></div>`).join('')}</div>`
         : '<div class="cam-vacia">No quedan fotos.</div>'}
       ${c.error ? `<div class="cam-vacia">${escapeHtml(c.error)}</div>` : ''}</div>

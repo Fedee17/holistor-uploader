@@ -3682,7 +3682,7 @@ function mostrarEstadoProceso(estado, fallidos, prnReal, naCount, prnFileId, prn
           ' Si querés rehacerlas, volvé a subirlas y elegí "Sí, reprocesar".';
       } else if (naCount && naCount > 0) {
         // 21/12/2026: el PRN no sale porque no había facturas nuevas que entren, no porque estas lo bloqueen.
-        const _nTal = (manuales || []).filter(m => m && m.tipo_error === 'talonario').length;
+        const _nTal = (manuales || []).filter(m => m && (m.tipo_error === 'talonario' || m.talonario === true)).length;
         const _nOtras = Math.max(0, naCount - _nTal);
         const _partes = [_nYa > 0
           ? `No había facturas nuevas para el PRN: ${_nYa === 1 ? 'la ya procesada sigue' : `las ${_nYa} ya procesadas siguen`} en el PRN donde se cargaron.`
@@ -3923,7 +3923,9 @@ function splitNombreMotivo(v) {
     accion_requerida: v.accion_requerida || '',
     estado: v.estado || '',
     cargar_manual: v.cargar_manual === true,
-    otro_cliente: v.otro_cliente === true
+    otro_cliente: v.otro_cliente === true,
+    tipo_error: v.tipo_error || '',          // 21/12/2026: para distinguir las de talonario (C.A.I.)
+    talonario: v.talonario === true
   };
 }
 
@@ -4058,7 +4060,7 @@ function mostrarCargaManual(items, noEnArca) {
     const nom = it.pdf_nombre || it.pdf || it.nombre || String(it || '');
     const extra = _na.get(titNorm(_sinPrefijoCuit(nom)));
     // 21/12/2026: las de talonario (C.A.I.) nunca figuran en Mis Comprobantes: se rechazan con ese motivo.
-    const esTalonario = it.tipo_error === 'talonario' || !!(extra && extra.talonario);
+    const esTalonario = it.tipo_error === 'talonario' || it.talonario === true || !!(extra && extra.talonario);
     if (esTalonario) {
       return {
         archivo: nom,

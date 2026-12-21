@@ -3680,10 +3680,22 @@ function mostrarEstadoProceso(estado, fallidos, prnReal, naCount, prnFileId, prn
           `No había nada nuevo para procesar: ${_nYa === 1 ? 'la factura de este lote ya estaba procesada y se dejó como estaba' : `las ${_nYa} facturas de este lote ya estaban procesadas y se dejaron como estaban`}, por eso no se generó un PRN nuevo.` +
           (_nDup > 0 ? ` ${_nDup === 1 ? 'Una copia repetida del mismo archivo se descartó' : `${_nDup} copias repetidas del mismo archivo se descartaron`}.` : '') +
           ' Si querés rehacerlas, volvé a subirlas y elegí "Sí, reprocesar".';
+      } else if (naCount && naCount > 0) {
+        // 21/12/2026: el PRN no sale porque no había facturas nuevas que entren, no porque estas lo bloqueen.
+        const _nTal = (manuales || []).filter(m => m && m.tipo_error === 'talonario').length;
+        const _nOtras = Math.max(0, naCount - _nTal);
+        const _partes = [_nYa > 0
+          ? `No había facturas nuevas para el PRN: ${_nYa === 1 ? 'la ya procesada sigue' : `las ${_nYa} ya procesadas siguen`} en el PRN donde se cargaron.`
+          : 'No se generó PRN: ninguna factura de esta corrida pudo entrar.'];
+        if (_nTal) _partes.push(_nTal === 1
+          ? '1 es de talonario (C.A.I.): no figura en ARCA, cargala a mano en Holistor.'
+          : `${_nTal} son de talonario (C.A.I.): no figuran en ARCA, cargalas a mano en Holistor.`);
+        if (_nOtras) _partes.push(_nOtras === 1
+          ? '1 no figura en ARCA: cargala a mano, o si ya figura, subí el Excel actualizado y reprocesá.'
+          : `${_nOtras} no figuran en ARCA: cargalas a mano, o si ya figuran, subí el Excel actualizado y reprocesá.`);
+        document.getElementById('_epMsg').textContent = _partes.join(' ');
       } else
-      document.getElementById('_epMsg').textContent = (naCount && naCount > 0)
-        ? `No se generó PRN: ${naCount} factura(s) no figuran en ARCA. Cargalas a mano en Holistor, o si ya figuran en ARCA, subí de nuevo el Excel actualizado y reprocesá.`
-        : 'No se generó ningún PRN en esta corrida. Revisá el detalle o Drive.';
+      document.getElementById('_epMsg').textContent = 'No se generó ningún PRN en esta corrida. Revisá el detalle o Drive.';
     } else {
       // 27/11/2026: mismo estilo que el cartel "Tenés un PRN listo" (.prn-listo); el botón va en _epBtns.
       el.className = 'prn-listo';
@@ -4045,6 +4057,17 @@ function mostrarCargaManual(items, noEnArca) {
   const filas = renderFilasFactura(items.map(it => {
     const nom = it.pdf_nombre || it.pdf || it.nombre || String(it || '');
     const extra = _na.get(titNorm(_sinPrefijoCuit(nom)));
+    // 21/12/2026: las de talonario (C.A.I.) nunca figuran en Mis Comprobantes: se rechazan con ese motivo.
+    const esTalonario = it.tipo_error === 'talonario' || !!(extra && extra.talonario);
+    if (esTalonario) {
+      return {
+        archivo: nom,
+        emisor: it.emisor || it.denominacion_emisor || (extra && extra.emisor) || '',
+        total: it.total || it.total_extraido || (extra && extra.total) || '',
+        etiqueta: 'De talonario (C.A.I.)',
+        texto: 'Las de talonario no figuran en ARCA y no se cargan desde la foto: cargala a mano.'
+      };
+    }
     const esNoArca = it.tipo_error === 'no_en_arca' || !!extra;
     if (esNoArca) hayNoArca = true;
     const motivo = String(it.motivo || it.accion_requerida || it.accion || '');

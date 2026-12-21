@@ -248,6 +248,19 @@
   .mae-falta { color: var(--balances-color-alerta); }
   .mae-aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9999; padding: 10px 16px; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.2); display: none; }
   @media (max-width: 520px) { .mae-chip { white-space: normal; text-align: right; max-width: 45%; } .mae-filtro { margin-left: 0; flex-basis: 100%; } }
+  /* 21/12/2026: provincia y rubro "fijo o varía" en Proveedores */
+  .mae-nota { color: var(--balances-color-texto-secundario); font-size: 12px; margin: -4px 2px 12px; display: flex; align-items: center; gap: 6px; }
+  .mae-nota i { font-size: 14px; }
+  .mae-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+  .mae-chip.mae-varia { color: var(--balances-color-texto-secundario); }
+  .mae-sug { font-size: 12px; color: var(--balances-color-texto-secundario); margin-top: 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .mae-sug .btn-l { padding: 0 4px; }
+  @media (max-width: 520px) {
+    .mae-chips .mae-chip { white-space: nowrap; max-width: none; }
+    .mae-fila { flex-direction: column; align-items: stretch; gap: 6px; }
+    .mae-chips { max-width: 100%; justify-content: flex-start; }
+    .nom-largo { display: none; }
+  }
   /* ag6-11: con "reducir movimiento" no late ni gira nada */
   @media (prefers-reduced-motion: reduce) { .b-procesando, .excel-zone.highlight, .ti-loader { animation: none !important; } .excel-zone, .drop-zone, .concil-toggle { transition: none; } }
 </style>
@@ -466,6 +479,7 @@
         <button type="button" id="tabMaeProveedores" class="mae-tab" onclick="elegirPestanaMaestros('proveedores')">Proveedores</button>
         <button type="button" id="btnMaeFaltan" class="mae-filtro" aria-pressed="false" onclick="alternarSoloFaltan()">Solo sin actividad</button>
       </div>
+      <div id="maeNota" class="mae-nota" style="display:none;"><i class="ti ti-info-circle"></i> El rubro varía según cada factura. Solo queda fijo si elegís uno.</div>
       <label class="field-label" for="buscarMaestros">Buscar</label>
       <input id="buscarMaestros" class="mae-buscar" type="search" placeholder="Nombre o CUIT" oninput="renderMaestros(true)" autocomplete="off">
       <div id="cuentaMaestros" class="mae-cuenta"></div>
@@ -1649,15 +1663,17 @@ function mostrarAlertaPopupMultiple(items) {
 
 // ──────────────────────────────────────────────────────────────────────────────
 // CLIENTES Y PROVEEDORES (18/11/2026): ver y corregir la actividad de cada cliente y el rubro de
-// cada proveedor. Se lee y se guarda por n8n; las reglas (rubros válidos, "usar siempre" solo con
-// rubro elegido, largo de la actividad) las vuelve a controlar la base al guardar.
+// cada proveedor. Se lee y se guarda por n8n; las reglas (rubros válidos, provincias válidas, largo
+// de la actividad) las vuelve a controlar la base al guardar.
+// 21/12/2026: el proveedor suma la provincia, y el rubro "varía según cada factura" salvo que se
+// elija uno fijo (un rubro elegido es siempre fijo; la base lo marca sola al guardar).
 // La pantalla tiene su propia dirección (#clientes-y-proveedores): "Atrás" del navegador vuelve a
 // "Subir facturas" sin salir de la página, y al recargar se queda donde estaba.
 // ──────────────────────────────────────────────────────────────────────────────
 const MAESTROS_HASH = '#clientes-y-proveedores';
 let _maestros = null;              // { clientes: [...], proveedores: [...] } como lo manda el servidor
 let _pestanaMaestros = 'clientes';
-let _soloFaltan = false;           // "Solo sin actividad" / "Solo sin rubro"
+let _soloFaltan = false;           // "Solo sin actividad" / "Solo sin provincia"
 let _cargandoMaestros = false;
 let _avisoMaestrosTimer = null;
 const _tituloFacturas = document.title;
@@ -1742,6 +1758,7 @@ function elegirPestanaMaestros(p) {
   _pestanaMaestros = p;
   document.getElementById('tabMaeClientes').classList.toggle('on', p === 'clientes');
   document.getElementById('tabMaeProveedores').classList.toggle('on', p === 'proveedores');
+  document.getElementById('maeNota').style.display = p === 'proveedores' ? '' : 'none';
   pintarFiltroMaestros();
   document.getElementById('buscarMaestros').value = '';   // cada pestaña arranca sin búsqueda
   renderMaestros(true);
@@ -1756,16 +1773,26 @@ function pintarFiltroMaestros() {
   const b = document.getElementById('btnMaeFaltan');
   b.classList.toggle('on', _soloFaltan);
   b.setAttribute('aria-pressed', _soloFaltan ? 'true' : 'false');
-  b.textContent = (_soloFaltan ? '✓ ' : '') + (_pestanaMaestros === 'clientes' ? 'Solo sin actividad' : 'Solo sin rubro');
+  b.textContent = (_soloFaltan ? '✓ ' : '') + (_pestanaMaestros === 'clientes' ? 'Solo sin actividad' : 'Solo sin provincia');
 }
+
+// 21/12/2026: códigos de provincia de Holistor (el 15 no existe). '' = sin provincia.
+const PROVINCIAS_OPCIONES = [
+  ['00','CABA'], ['01','Buenos Aires'], ['02','Catamarca'], ['03','Córdoba'], ['04','Corrientes'],
+  ['05','Entre Ríos'], ['06','Jujuy'], ['07','Mendoza'], ['08','La Rioja'], ['09','Salta'],
+  ['10','San Juan'], ['11','San Luis'], ['12','Santa Fe'], ['13','Santiago del Estero'], ['14','Tucumán'],
+  ['16','Chaco'], ['17','Chubut'], ['18','Formosa'], ['19','Misiones'], ['20','Neuquén'],
+  ['21','La Pampa'], ['22','Río Negro'], ['23','Santa Cruz'], ['24','Tierra del Fuego'], ['90','Indeterminada']
+];
+function _nombreProvincia(cod) {
+  const r = PROVINCIAS_OPCIONES.find(([c]) => c === cod);
+  return r ? r[1] : cod;
+}
+const _rubroFijo = p => p.forzar_rubro === 'SI' && !!p.cod_neto;
 
 function _cuitConGuiones(c) {
   const d = String(c || '').replace(/[^0-9]/g, '');
   return d.length === 11 ? `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}` : d;
-}
-function _nombreRubro(cod) {
-  const r = RUBROS_OPCIONES.find(([c]) => c === cod);
-  return r ? `${cod} — ${r[1]}` : cod;
 }
 // Para buscar sin importar mayúsculas ni tildes ("garcia" encuentra "GARCÍA").
 function _sinTildes(t) {
@@ -1780,7 +1807,7 @@ function renderMaestros(volverArriba) {
   const coincide = (nombre, cuit) => !q || _sinTildes(nombre).includes(q) || (qDig.length >= 3 && String(cuit || '').includes(qDig));
   const esCli = _pestanaMaestros === 'clientes';
   const todos = esCli ? _maestros.clientes : _maestros.proveedores;
-  const falta = esCli ? (c => !c.actividad) : (p => !p.cod_neto);
+  const falta = esCli ? (c => !c.actividad) : (p => !p.pcia_pr);
   const lista = todos.filter(x => coincide(esCli ? x.nombre : x.denominacion, x.cuit) && (!_soloFaltan || falta(x)));
   const nFaltan = todos.filter(falta).length;
   const fila = (id, nombre, cuit, derecha) => `<div class="mae-fila" id="maeFila${id}" tabindex="0" role="button"
@@ -1791,18 +1818,20 @@ function renderMaestros(volverArriba) {
     ? fila(Number(x.id), x.nombre, x.cuit, x.actividad   // ag2-05: el faltante va en un chip, que en el celular no se corta
         ? `<div class="mae-gris mae-der" title="${escapeHtml(x.actividad)}">${escapeHtml(x.actividad)}</div>`
         : `<span class="mae-chip mae-falta">Sin actividad</span>`)
-    : fila(Number(x.id), x.denominacion, x.cuit, x.cod_neto
-        ? `<span class="mae-chip${x.forzar_rubro === 'SI' ? ' siempre' : ''}">${escapeHtml(_nombreRubro(x.cod_neto))}${x.forzar_rubro === 'SI' ? ' · siempre' : ''}</span>`
-        : `<span class="mae-chip mae-falta">Sin rubro</span>`)
+    : fila(Number(x.id), x.denominacion, x.cuit, `<div class="mae-chips">${x.pcia_pr
+          ? `<span class="mae-chip">${escapeHtml(_nombreProvincia(x.pcia_pr))}</span>`
+          : `<span class="mae-chip mae-falta">Sin provincia</span>`}${_rubroFijo(x)
+          ? `<span class="mae-chip siempre">${escapeHtml(x.cod_neto)}${RUBROS_OPCIONES.some(([c]) => c === x.cod_neto) ? `<span class="nom-largo"> — ${escapeHtml(RUBROS_OPCIONES.find(([c]) => c === x.cod_neto)[1])}</span>` : ''} · siempre</span>`
+          : `<span class="mae-chip mae-varia">Varía</span>`}</div>`)
   ).join('');
   // ag5-11: mismo texto que el Monitor.
   const _qVisible = document.getElementById('buscarMaestros').value.trim();
   let vacio = `<div class="empty"><i class="ti ti-search"></i>${_qVisible ? `Ningún ${esCli ? 'cliente' : 'proveedor'} coincide con «${escapeHtml(_qVisible)}».` : `Ningún ${esCli ? 'cliente' : 'proveedor'} coincide con el filtro.`}</div>`;
   if (!todos.length) vacio = `<div class="empty"><i class="ti ti-inbox"></i>No hay ${esCli ? 'clientes' : 'proveedores'} cargados</div>`;
-  else if (_soloFaltan && !nFaltan) vacio = `<div class="empty"><i class="ti ti-circle-check"></i>${esCli ? 'Todos los clientes tienen actividad' : 'Todos los proveedores tienen rubro'}</div>`;
+  else if (_soloFaltan && !nFaltan) vacio = `<div class="empty"><i class="ti ti-circle-check"></i>${esCli ? 'Todos los clientes tienen actividad' : 'Todos los proveedores tienen provincia'}</div>`;
   cont.innerHTML = html || vacio;
   const nombreTotal = `${todos.length} ${esCli ? pluralizar(todos.length, 'cliente') : pluralizar(todos.length, 'proveedor', 'proveedores')}`;
-  const faltanTxt = `${nFaltan} ${esCli ? 'sin actividad' : 'sin rubro'}`;
+  const faltanTxt = `${nFaltan} ${esCli ? 'sin actividad' : 'sin provincia'}`;
   document.getElementById('cuentaMaestros').textContent =
     (lista.length !== todos.length ? `${lista.length} de ${nombreTotal}` : nombreTotal) + ' · ' + faltanTxt;
   if (volverArriba) cont.scrollTop = 0;
@@ -1923,33 +1952,46 @@ function abrirEditarCliente(id) {
 function abrirEditarProveedor(id) {
   const p = _maestros && _maestros.proveedores.find(x => Number(x.id) === id);
   if (!p) return;
-  const opciones = RUBROS_OPCIONES.map(([c, t]) => `<option value="${c}">${c} — ${escapeHtml(t)}</option>`).join('');
+  const estiloSel = 'width:100%;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;background:var(--balances-color-superficie);color:var(--balances-color-texto);font-size:14px;';
+  const optProv = PROVINCIAS_OPCIONES.map(([c, t]) => `<option value="${c}">${c} — ${escapeHtml(t)}</option>`).join('');
+  const optRubro = RUBROS_OPCIONES.map(([c, t]) => `<option value="${c}">${c} — ${escapeHtml(t)} (fijo)</option>`).join('');
+  // 21/12/2026: rubros que salieron en sus facturas de los últimos 12 meses (el más frecuente primero).
+  const usados = Array.isArray(p.rubros_facturas) ? p.rubros_facturas.filter(r => r && r.rubro) : [];
+  const sugerencia = usados.length
+    ? `En sus facturas: ${usados.map((r, i) => `${i === 0 ? `<strong>${escapeHtml(r.rubro)}</strong>` : escapeHtml(r.rubro)} ${Number(r.n) || 0}`).join(' · ')}` +
+      (RUBROS_OPCIONES.some(([c]) => c === usados[0].rubro) ? ` <button type="button" id="btnUsarRubro" class="btn-l">Usar ${escapeHtml(usados[0].rubro)}</button>` : '')
+    : 'Todavía no tiene facturas procesadas.';
   const fijarInicial = _ventanaMaestro(p.denominacion, p.cuit,
-    `<label class="field-label" for="selRubroMaestro" style="margin-top:14px;display:block;">Rubro</label>
-     <select id="selRubroMaestro" style="width:100%;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;background:var(--balances-color-superficie);color:var(--balances-color-texto);font-size:14px;"><option value="">Sin rubro</option>${opciones}</select>
-     <label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14px;cursor:pointer;"><input type="checkbox" id="chkRubroSiempre" style="width:16px;height:16px;"> Usar siempre este rubro</label>`,
+    `<label class="field-label" for="selProvMaestro" style="margin-top:14px;display:block;">Provincia</label>
+     <select id="selProvMaestro" style="${estiloSel}">${p.pcia_pr ? '' : '<option value="">Elegir provincia…</option>'}${optProv}</select>
+     <label class="field-label" for="selRubroMaestro" style="margin-top:14px;display:block;">Rubro</label>
+     <select id="selRubroMaestro" style="${estiloSel}"><option value="">Varía según cada factura</option>${optRubro}</select>
+     <div class="mae-sug">${sugerencia}</div>`,
     {
-      datos: () => {
-        const rubro = document.getElementById('selRubroMaestro').value;
-        return { tipo: 'proveedor', id: p.id, cod_neto: rubro, forzar_rubro: (rubro && document.getElementById('chkRubroSiempre').checked) ? 'SI' : '' };
-      },
-      listo: (fila) => { p.cod_neto = String(fila.cod_neto || ''); p.forzar_rubro = String(fila.forzar_rubro || ''); }
+      datos: () => ({ tipo: 'proveedor', id: p.id, pcia_pr: document.getElementById('selProvMaestro').value, cod_neto: document.getElementById('selRubroMaestro').value }),
+      listo: (fila) => { p.pcia_pr = String(fila.pcia_pr || ''); p.cod_neto = String(fila.cod_neto || ''); p.forzar_rubro = String(fila.forzar_rubro || ''); }
     });
+  const selP = document.getElementById('selProvMaestro');
   const sel = document.getElementById('selRubroMaestro');
-  const chk = document.getElementById('chkRubroSiempre');
-  // Un rubro que no está en la lista de la página se muestra igual, para no borrarlo sin querer.
-  if (p.cod_neto && !RUBROS_OPCIONES.some(([c]) => c === p.cod_neto)) {
-    const o = document.createElement('option'); o.value = p.cod_neto; o.textContent = p.cod_neto; sel.appendChild(o);
+  // Un código que no está en la lista de la página se muestra igual, para no borrarlo sin querer.
+  if (p.pcia_pr && !PROVINCIAS_OPCIONES.some(([c]) => c === p.pcia_pr)) {
+    const o = document.createElement('option'); o.value = p.pcia_pr; o.textContent = p.pcia_pr; selP.appendChild(o);
   }
-  sel.value = p.cod_neto || '';
-  chk.checked = p.forzar_rubro === 'SI';
-  const sincronizar = () => {
-    chk.disabled = !sel.value;
-    if (!sel.value) chk.checked = false;
-    chk.parentElement.style.opacity = sel.value ? '1' : '.45';
-  };
-  sel.addEventListener('change', sincronizar);
-  sincronizar();
+  selP.value = p.pcia_pr || '';
+  const marcarProv = () => { selP.style.borderColor = selP.value ? '' : 'var(--balances-color-alerta)'; };
+  selP.addEventListener('change', marcarProv);
+  marcarProv();
+  // Un rubro guardado sin "siempre" ya no se usa: la lista abre en "Varía".
+  const fijo = _rubroFijo(p);
+  if (fijo && !RUBROS_OPCIONES.some(([c]) => c === p.cod_neto)) {
+    const o = document.createElement('option'); o.value = p.cod_neto; o.textContent = p.cod_neto + ' (fijo)'; sel.appendChild(o);
+  }
+  sel.value = fijo ? p.cod_neto : '';
+  const btnUsar = document.getElementById('btnUsarRubro');
+  const pintarUsar = () => { if (btnUsar) btnUsar.style.display = sel.value === usados[0].rubro ? 'none' : ''; };
+  if (btnUsar) btnUsar.addEventListener('click', () => { sel.value = usados[0].rubro; pintarUsar(); sel.focus(); });
+  sel.addEventListener('change', pintarUsar);
+  pintarUsar();
   fijarInicial();
   sel.focus();
 }

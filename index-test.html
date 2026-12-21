@@ -330,7 +330,7 @@
       <input type="file" id="fotoInput" accept="image/*" capture="environment" />
     </div>
     <div>
-      <label class="field-label"><i class="ti ti-table" style="color:var(--balances-color-exito);font-size:14px;"></i> Registro ARCA — Mis Comprobantes Recibidos (.xlsx o .csv)</label>
+      <label class="field-label"><i class="ti ti-table" style="color:var(--balances-color-exito);font-size:14px;"></i> Registro ARCA — Mis Comprobantes Recibidos (.xlsx, .csv o .zip)</label>
       <div class="excel-zone" id="excelZone" tabindex="0" role="button">
         <i class="ti ti-file-spreadsheet ez-icon"></i>
         <div class="ez-text">
@@ -339,7 +339,7 @@
         </div>
         <span class="ez-action" id="ezAction">Elegir</span>
       </div>
-      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" />
+      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv,.zip" />
       <div class="registry-warn" id="registryWarn">
         <div class="registry-warn-head" style="margin-bottom:0;flex-wrap:wrap;"><i class="ti ti-alert-triangle" style="font-size:14px;"></i> Falta el Excel de ARCA
           <button class="rw-btn-a" style="margin-left:auto;" onclick="focusExcelZone()"><i class="ti ti-table" style="font-size:11px;"></i> Subir el Excel de ARCA</button>
@@ -2224,7 +2224,7 @@ function focusExcelZone() {
 
 function validarArchivoExcel(file) {
   if (!file || !/\.(xlsx|xls|csv)$/i.test(file.name)) {
-    showAlert('El registro debe ser el Excel (.xlsx) o el CSV de comprobantes recibidos de ARCA', 'error');
+    showAlert('El registro debe ser el Excel (.xlsx), el CSV o el ZIP de comprobantes recibidos de ARCA', 'error');
     return false;
   }
   return true;
@@ -2340,7 +2340,49 @@ function avisoBloqueo(msg, accion) {
   mostrarAlertaPopup(msg, accion);
 }
 
+// 21/12/2026: ARCA entrega la consulta de comprobantes recibidos como ZIP con un CSV adentro. Se abre en el
+// navegador (DecompressionStream, sin librerías) y se sigue con el CSV como si se hubiera subido suelto.
+// Lee el directorio central del ZIP (los tamaños del encabezado local pueden venir en 0).
+async function extraerCsvDeZip(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error('El archivo no es un ZIP válido.');
+  const n = dv.getUint16(eocd + 10, true);
+  let pos = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder('utf-8');
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(pos, true) !== 0x02014b50) break;
+    const metodo = dv.getUint16(pos + 10, true);
+    const tamComp = dv.getUint32(pos + 20, true);
+    const largoNom = dv.getUint16(pos + 28, true), largoExtra = dv.getUint16(pos + 30, true), largoCom = dv.getUint16(pos + 32, true);
+    const offLocal = dv.getUint32(pos + 42, true);
+    const nombre = dec.decode(buf.subarray(pos + 46, pos + 46 + largoNom));
+    pos += 46 + largoNom + largoExtra + largoCom;
+    if (!/\.csv$/i.test(nombre)) continue;
+    const ini = offLocal + 30 + dv.getUint16(offLocal + 26, true) + dv.getUint16(offLocal + 28, true);
+    const datos = buf.subarray(ini, ini + tamComp);
+    let bytes;
+    if (metodo === 0) bytes = datos;
+    else if (metodo === 8) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no puede abrir el ZIP.');
+      const ds = new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      bytes = new Uint8Array(await new Response(ds).arrayBuffer());
+    } else throw new Error('El ZIP usa una compresión que el navegador no abre.');
+    return new File([bytes], nombre.split('/').pop(), { type: 'text/csv' });
+  }
+  throw new Error('El ZIP no trae ningún CSV.');
+}
+
 async function _handleExcelFile(file) {
+  if (file && /\.zip$/i.test(file.name)) {
+    try { file = await extraerCsvDeZip(file); }
+    catch (err) {
+      showAlert(`No se pudo abrir el ZIP de ARCA (${escapeHtml(textoError(err))}). Descomprimilo y subí el CSV que trae adentro.`, 'error');
+      return;
+    }
+  }
   if (!validarArchivoExcel(file)) return;
 
   if (!clienteSeleccionado) {
@@ -3669,19 +3711,27 @@ function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEn
   const _mostrarFuera = _fueraLista.length > 0 || (Number(hayVerif && verif.resumen ? verif.resumen.fuera_de_arca : 0) > 0);
   if (hayVerif) {
     const r = verif.resumen || {};
+    // 21/12/2026: con un Excel de varios meses, "Falta procesar" muestra solo las del mes elegido (las de meses
+    // anteriores entran al PRN si llegan, pero no se listan como faltantes). Sin fecha legible, se muestran.
+    const _perElegido = periodoStr();
+    const _perDeFecha = (f) => { const t = String(f || ''); let m = t.match(/^(\d{4})-(\d{2})/); if (m) return `${m[1]}-${m[2]}`; m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}` : ''; };
+    const _faltaTodas = verif.falta_procesar || [];
+    const _faltaLista = _faltaTodas.filter(x => { const pf = _perDeFecha(x.fecha); return !pf || pf === _perElegido; });
+    const _faltaOtrosMeses = _faltaTodas.length - _faltaLista.length;
+    const _faltaCount = _faltaLista.length;
+    const _faltaNum = _faltaOtrosMeses > 0 ? _faltaCount : (Number(r.falta_procesar) || 0);
     // ag1-12: los contadores en 0 no se muestran.
     html += `<div class="concil-summary">`
       + ((Number(r.conciliadas) || 0) > 0 ? `<span class="concil-badge cb-ok">✓ ${r.conciliadas} conciliadas</span>` : '')
       + ((Number(r.total_a_revisar) || 0) > 0 ? `<span class="concil-badge cb-warn">⚠ ${r.total_a_revisar} total a revisar</span>` : '')
-      + ((Number(r.falta_procesar) || 0) > 0 ? `<span class="concil-badge cb-err">✗ ${r.falta_procesar} falta procesar</span>` : '')
+      + (_faltaNum > 0 ? `<span class="concil-badge cb-err">✗ ${_faltaNum} falta procesar</span>` : '')
       + ((Number(r.procesadas_antes) || 0) > 0 ? `<span class="concil-badge cb-ok">↺ ${Number(r.procesadas_antes)} procesadas en corridas anteriores</span>` : '')   // 17/11/2026 (hallazgo 14)
       + (_mostrarFuera ? `<span class="concil-badge cb-warn">↗ ${r.fuera_de_arca||0} en el PRN sin figurar en ARCA</span>` : '')
       + `</div>`;
     html += buildConcilSection('circle-check', 'Conciliadas — clave y total OK', (verif.conciliadas || []).map(x => ({ clave:x.clave, total:x.total })), 'ok');
     html += buildRevisarSection(verif.total_a_revisar || []);
-    const _faltaCount = (verif.falta_procesar || []).length;
     const _faltaLabel = 'Falta procesar — en ARCA, no en el PRN' + (_faltaCount > 0 ? ' <span style="font-size:11px;font-weight:400;color:var(--balances-color-texto-secundario);">(PDF no subidos en esta corrida o con error)</span>' : '');
-    html += buildConcilSection('circle-x', _faltaLabel, (verif.falta_procesar || []).map(x => ({ clave:x.clave, denominacion:x.denominacion, total:x.total_registro })), 'err');
+    html += buildConcilSection('circle-x', _faltaLabel, _faltaLista.map(x => ({ clave:x.clave, denominacion:x.denominacion, total:x.total_registro })), 'err');
     if (_mostrarFuera) {
       if (_conExcel) {
         const _srvVacio = Number.isFinite(_enRegSrv) && _enRegSrv === 0;

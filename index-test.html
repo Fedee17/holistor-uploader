@@ -1225,6 +1225,7 @@ let _archivoExcelPendiente = null;
 let _ultimoExcelParseado = null;  // { zone, registros, receptorCuit, periodoPrincipal } del último Excel leído, para poder revalidar sin releer el archivo si el usuario cambia el período después
 let registroSubido = false;
 let _registroPeriodoGuardado = '';  // período (AAAA-MM) del Excel de ARCA que se guardó en esta sesión; vacío si no hay
+let _registroRangoTexto = '';   // 21/12/2026: " (Mayo 2026 a Junio 2026)" si el Excel abarca varios meses
 let _registroCantidadGuardada = 0;  // comprobantes del Excel guardado (para volver a mostrar "Registro guardado ✓")
 let _registroEnviadoUltimo = null;  // valor de tiene_registro que se MANDÓ en el último pedido de procesar (la conciliación se decide con este, no con el estado de la página al mostrarla)
 // FIX 08/10/2026: cuenta los pasos del Excel de ARCA que están en marcha (leerlo y guardarlo).
@@ -2175,6 +2176,7 @@ async function resetProceso() {
 function resetRegistro() {
   registroSubido = false;
   _registroPeriodoGuardado = '';
+  _registroRangoTexto = '';
   _registroCantidadGuardada = 0;
   _actualizarProcesarEsperando();   // 18/12/2026: sin Excel, el botón de la tarjeta "esperando" se oculta
   const zone = document.getElementById('excelZone');
@@ -2287,7 +2289,7 @@ async function _guardarRegistroEnN8n(zone, registros, receptorCuit) {
       _registroPeriodoGuardado = periodoStr;  // (acá periodoStr es el texto AAAA-MM calculado arriba, no la función)
       _registroCantidadGuardada = registros.length;
       const estadoTexto = 'Registro guardado ✓';
-      ezCache.ezSub.textContent = `${registros.length} comprobantes · ${estadoTexto}`;
+      ezCache.ezSub.textContent = `${registros.length} comprobantes${_registroRangoTexto} · ${estadoTexto}`;
       showAlert(`${registros.length} ${pluralizar(registros.length, 'comprobante', 'comprobantes')} guardados.`, 'success');
       logProceso(`Registro ARCA guardado: ${registros.length} comprobantes.`);
     } else {
@@ -2357,9 +2359,9 @@ async function _handleExcelFile(file) {
   const zone = document.getElementById('excelZone');
   mostrarCargando(zone, file);
 
-  let registros, receptorCuit, periodoPrincipal, totalFechas;
+  let registros, receptorCuit, periodoPrincipal, totalFechas, periodoContador;
   try {
-    ({ registros, receptorCuit, periodoPrincipal, totalFechas } = await parsearRegistroARCA(file));
+    ({ registros, receptorCuit, periodoPrincipal, totalFechas, periodoContador } = await parsearRegistroARCA(file));
   } catch(err) {
     ezCache.ezSub.textContent = 'Error: ' + err.message;
     showAlert('Error al leer el registro: ' + err.message, 'error');
@@ -2390,7 +2392,9 @@ async function _handleExcelFile(file) {
   // Guardamos el Excel ya parseado para poder revalidarlo sin releer el
   // archivo si el usuario cambia el período después de ver el aviso de
   // "no coincide" (ver validarPeriodoYGuardarExcel / actualizarPeriodo).
-  _ultimoExcelParseado = { zone, registros, receptorCuit, periodoPrincipal, totalFechas };
+  // 21/12/2026: meses que trae el Excel (un Excel de ARCA puede abarcar varios: se aceptan facturas de meses anteriores).
+  const periodosExcel = Object.keys(periodoContador || {}).sort();
+  _ultimoExcelParseado = { zone, registros, receptorCuit, periodoPrincipal, totalFechas, periodosExcel };
 
   await validarPeriodoYGuardarExcel();
 }
@@ -2407,14 +2411,19 @@ async function validarPeriodoYGuardarExcel() {
   const _mesActual = parseInt(document.getElementById('selMes').value);
   const _anioActual = parseInt(document.getElementById('selAnio').value);
   if (_mesActual && _anioActual) periodo = { mes: _mesActual, anio: _anioActual };
-  const { zone, registros, receptorCuit, periodoPrincipal } = _ultimoExcelParseado;
+  const { zone, registros, receptorCuit, periodoPrincipal, periodosExcel } = _ultimoExcelParseado;
 
   // Validar que el período del Excel coincida con el período seleccionado en la página.
   // Si no coinciden, el backend va a cargar comprobantes del mes equivocado → todas
   // las facturas quedan como "no está en ARCA" → proceso zombie o PRN vacío.
   if (periodoPrincipal && periodo) {
     const periodoSeleccionado = `${periodo.anio}-${String(periodo.mes).padStart(2,'0')}`;
-    if (periodoPrincipal !== periodoSeleccionado) {
+    // 21/12/2026: el período lo elige la persona. El Excel sirve si trae ALGUNA factura de ese período (puede abarcar
+    // meses anteriores, que se incluyen en el Libro IVA Compras). Se rechaza solo si no trae ninguna.
+    const _trae = Array.isArray(periodosExcel) && periodosExcel.length
+      ? periodosExcel.includes(periodoSeleccionado)
+      : periodoPrincipal === periodoSeleccionado;
+    if (!_trae) {
       // Formatear ambos períodos de forma legible
       const excelLegible    = periodoLegible(periodoPrincipal);
       const selecLegible    = periodoLegible(periodoSeleccionado);
@@ -2435,6 +2444,8 @@ async function validarPeriodoYGuardarExcel() {
     }
   }
 
+  _registroRangoTexto = (Array.isArray(periodosExcel) && periodosExcel.length > 1)
+    ? ` (${periodoLegible(periodosExcel[0])} a ${periodoLegible(periodosExcel[periodosExcel.length - 1])})` : '';
   // El período ya coincide (o el Excel no tiene un período detectable):
   // limpiamos cualquier aviso de mismatch que hubiera quedado de un intento
   // anterior y guardamos el registro.
@@ -5527,7 +5538,7 @@ function pintarZonaExcelSegunPeriodo() {
   } else {
     zone.classList.remove('otro-periodo');
     zone.classList.add('loaded');
-    ezCache.ezSub.textContent = `${_registroCantidadGuardada} comprobantes · Registro guardado ✓`;
+    ezCache.ezSub.textContent = `${_registroCantidadGuardada} comprobantes${_registroRangoTexto} · Registro guardado ✓`;
     ezCache.ezAction.textContent = '';
   }
 }

@@ -90,6 +90,65 @@
   @keyframes pulse-badge { 0%,100%{opacity:1} 50%{opacity:.6} }
   .btn-remove { background: none; border: none; cursor: pointer; color: var(--tabla-texto-3); font-size: 16px; padding: 4px; min-width: 24px; min-height: 24px; line-height: 1; }
   .btn-remove:hover { color: var(--balances-color-error); }
+  /* 18/12/2026: fotos de facturas (cada foto se arma como PDF en la página). */
+  .btn-foto { display: none; margin-top: 8px; width: 100%; justify-content: center; align-items: center; gap: 6px; }
+  @media (pointer: coarse) { .btn-foto { display: inline-flex; min-height: 44px; } }
+  /* 18/12/2026: "Buscar subidas del celular" es para la compu; en pantallas táctiles no se muestra. */
+  @media (pointer: coarse) { #btnBuscarEsperandoFila { display: none; } }
+  .queue { --foto-lado: 36px; }
+  .file-thumb { width: var(--foto-lado); height: var(--foto-lado); flex-shrink: 0; padding: 0; border: 0.5px solid var(--balances-color-borde); border-radius: 6px; background: var(--tabla-superficie-2); overflow: hidden; cursor: zoom-in; }
+  .file-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .file-thumb.sin-foto { display: flex; align-items: center; justify-content: center; color: var(--balances-color-texto-secundario); font-size: 16px; cursor: default; }
+  .file-unir { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--balances-color-texto-secundario); white-space: nowrap; cursor: pointer; }
+  .file-unir input { margin: 0; width: 16px; height: 16px; accent-color: var(--balances-color-primario); }
+  .file-item.hoja { margin-left: 24px; padding: 6px 12px; }
+  @media (pointer: coarse) {
+    .queue { --foto-lado: 44px; }
+    .file-unir { min-height: 40px; padding: 0 6px; margin: -8px 0; }
+    .file-unir input { width: 22px; height: 22px; }
+    .file-item .btn-remove { min-width: 40px; min-height: 40px; margin: -8px -8px -8px 0; }   /* misma altura de fila: el margen negativo compensa */
+  }
+  .foto-grande { max-width: min(96vw, 900px); width: auto; padding: 0; margin: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .foto-grande img { display: block; max-width: 100%; max-height: calc(100vh - 9rem); object-fit: contain; background: var(--tabla-superficie-2); }
+  .foto-grande-pie { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; }
+  /* 18/12/2026: cámara dentro de la página (todas las facturas seguidas) y revisión en miniaturas. */
+  .cam-fondo { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; background: var(--balances-color-fondo); color: var(--balances-color-texto); outline: none; }
+  .cam-video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: var(--balances-color-fondo); transition: opacity .15s; }
+  .cam-video.destello { opacity: .15; transition: none; }
+  .cam-arriba { position: absolute; top: 0; left: 0; right: 0; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; z-index: 1; }
+  .cam-fondo.revision .cam-arriba { position: static; border-bottom: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); }
+  .cam-cerrar { width: 44px; height: 44px; border-radius: 50%; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); color: var(--balances-color-texto); font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .cam-contador { justify-self: center; padding: 4px 12px; border-radius: 999px; background: var(--balances-color-superficie); font-size: 13px; white-space: nowrap; }
+  .cam-fondo.revision .cam-contador { padding: 0; font-size: 15px; font-weight: 500; }
+  .cam-abajo { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 14px 16px max(14px, env(safe-area-inset-bottom)); background: var(--balances-color-superficie); border-top: 0.5px solid var(--balances-color-borde); }
+  .cam-ultima { justify-self: start; width: 52px; height: 52px; padding: 0; border: 0.5px solid var(--balances-color-borde); border-radius: 8px; background: var(--tabla-superficie-2); overflow: hidden; cursor: pointer; }
+  .cam-ultima img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-ultima:disabled { visibility: hidden; }
+  .cam-disparo { width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--balances-color-texto); background: var(--balances-color-primario); cursor: pointer; padding: 0; }
+  .cam-disparo:active { transform: scale(.94); }
+  .cam-disparo:disabled { opacity: .4; cursor: not-allowed; }
+  .cam-listo { justify-self: end; min-height: 44px; }
+  .cam-revision { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+  .cam-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; max-width: 960px; margin: 0 auto; }
+  .cam-mini { position: relative; aspect-ratio: 3 / 4; border: 0.5px solid var(--balances-color-borde); border-radius: 8px; overflow: hidden; background: var(--tabla-superficie-2); }
+  .cam-mini-ver { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .cam-mini-ver img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* 21/12/2026: número de cada foto en el orden en que se sacó (arriba a la izquierda; la ✕ queda a la derecha). */
+  .cam-mini-num { position: absolute; top: 6px; left: 6px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; font-weight: 600; line-height: 26px; text-align: center; pointer-events: none; }
+  /* 21/12/2026: número de orden en la lista de archivos (el mismo orden en que se suben). */
+  .file-num { flex-shrink: 0; min-width: 20px; font-size: 12px; font-weight: 600; color: var(--balances-color-texto-secundario); text-align: right; font-variant-numeric: tabular-nums; }
+  .cam-mini-quitar { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border-radius: 50%; border: 0.5px solid var(--balances-color-borde); background: var(--balances-color-superficie); color: var(--balances-color-texto); font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .cam-vacia { text-align: center; color: var(--balances-color-texto-secundario); font-size: 13px; padding: 2rem 0; }
+  .cam-pie { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--balances-color-superficie); border-top: 0.5px solid var(--balances-color-borde); }
+  .cam-pie button { flex: 1 1 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }   /* 18/12/2026: con 3 botones, si no entran bajan de renglón */
+  @media (min-width: 700px) { .cam-pie { justify-content: flex-end; } .cam-pie button { flex: 0 0 auto; } }
+  @media (max-width: 560px) {
+    .file-item.es-foto:not(.hoja) { flex-wrap: wrap; row-gap: 6px; }
+    .file-item.es-foto:not(.hoja) .file-name { flex-basis: calc(100% - var(--foto-lado) - 10px); }
+    .file-item.es-foto:not(.hoja) .file-size { margin-left: calc(var(--foto-lado) + 10px); }
+    .file-item.es-foto:not(.hoja) .btn-remove { margin-left: auto; }
+    .file-item.es-foto:not(.hoja) .file-unir { order: 1; flex-basis: 100%; padding-left: calc(var(--foto-lado) + 10px); }
+  }
   .btn-row { display: flex; gap: 10px; margin-top: 1rem; flex-wrap: wrap; }
   .btn-primary { background: var(--balances-color-primario); color: var(--balances-color-superficie); border: none; border-radius: 8px; padding: 9px 20px; font-size: 14px; font-weight: 500; cursor: pointer; }
   .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -252,19 +311,27 @@
         <select id="selAnio" onchange="actualizarPeriodo()" class="select-standard" aria-label="Año"></select>
       </div>
     </div>
+    <!-- 18/12/2026: la compu no se entera sola de lo que se sube desde el celular: este botón vuelve a consultar.
+         Va acá (fuera de la lista de archivos, que se oculta cuando está vacía) para que siempre se vea. -->
+    <div class="form-row" id="btnBuscarEsperandoFila">
+      <button type="button" class="btn-secondary" id="btnBuscarEsperando" onclick="buscarEsperando()"><i class="ti ti-refresh" aria-hidden="true"></i> Buscar subidas del celular</button>
+    </div>
     <div id="prnListo" class="prn-listo" role="status"></div>
     <hr class="divider">
     <div class="form-row" style="margin-bottom:0.75rem;">
-      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:var(--balances-color-texto-secundario);font-size:14px;"></i> Facturas PDF</label>
+      <label class="field-label"><i class="ti ti-file-type-pdf" style="color:var(--balances-color-texto-secundario);font-size:14px;"></i> Facturas (PDF o fotos)</label>
       <div class="drop-zone" id="dropZone" tabindex="0" role="button">
         <i class="ti ti-file-upload"></i>
-        <p><strong>Arrastrá los PDF acá</strong> o hacé clic para elegirlos</p>
-        <p>Solo archivos PDF · Podés elegir varios</p>
+        <p><strong>Arrastrá los PDF o fotos acá</strong> o hacé clic para elegirlos</p>
+        <p>PDF o fotos (JPG, PNG) · Podés elegir varios</p>
       </div>
-      <input type="file" id="fileInput" accept=".pdf" multiple />
+      <input type="file" id="fileInput" accept=".pdf,application/pdf,image/jpeg,image/png,image/heic,image/heif,image/webp,.jpg,.jpeg,.png,.heic,.heif,.webp" multiple />
+      <!-- 18/12/2026: solo en celulares y tablets (pantalla táctil): abre la cámara de atrás. -->
+      <button type="button" class="btn-secondary btn-foto" id="btnSacarFoto"><i class="ti ti-camera" aria-hidden="true"></i> Sacar fotos</button>
+      <input type="file" id="fotoInput" accept="image/*" capture="environment" />
     </div>
     <div>
-      <label class="field-label"><i class="ti ti-table" style="color:var(--balances-color-exito);font-size:14px;"></i> Registro ARCA — Mis Comprobantes Recibidos (.xlsx o .csv)</label>
+      <label class="field-label"><i class="ti ti-table" style="color:var(--balances-color-exito);font-size:14px;"></i> Registro ARCA — Mis Comprobantes Recibidos (.xlsx, .csv o .zip)</label>
       <div class="excel-zone" id="excelZone" tabindex="0" role="button">
         <i class="ti ti-file-spreadsheet ez-icon"></i>
         <div class="ez-text">
@@ -273,7 +340,7 @@
         </div>
         <span class="ez-action" id="ezAction">Elegir</span>
       </div>
-      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" />
+      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv,.zip" />
       <div class="registry-warn" id="registryWarn">
         <div class="registry-warn-head" style="margin-bottom:0;flex-wrap:wrap;"><i class="ti ti-alert-triangle" style="font-size:14px;"></i> Falta el Excel de ARCA
           <button class="rw-btn-a" style="margin-left:auto;" onclick="focusExcelZone()"><i class="ti ti-table" style="font-size:11px;"></i> Subir el Excel de ARCA</button>
@@ -293,6 +360,8 @@
       <div id="avisoSubida" role="alert" style="display:none; font-size:13px; line-height:1.5; color:var(--balances-color-error); background:var(--balances-color-error-fondo); border:0.5px solid var(--fac-borde-error); border-radius:8px; padding:10px 12px; margin-bottom:8px;"></div>
       <div class="btn-row">
         <button class="btn-primary" id="btnSubir" onclick="handleSubir()"><i class="ti ti-upload"></i> Subir y procesar</button>
+        <!-- 18/12/2026: sube a Drive sin procesar (sin Excel de ARCA): por ejemplo, desde el celular; se procesa después en la compu. -->
+        <button class="btn-secondary" id="btnSoloSubir" onclick="subirSinProcesar()"><i class="ti ti-cloud-upload"></i> Solo subir (procesar en la compu)</button>
         <button class="btn-secondary" onclick="clearPending()">Quitar pendientes</button>
       </div>
     </div>
@@ -335,7 +404,15 @@
        "Estado del proceso", el recuadro azul de avance y "Ver detalle de las facturas" (al terminar la lista
        quedaba vacía y repetía lo que muestra "Conciliación de comprobantes"). -->
   <div id="estadoProceso" class="alert" style="display:none;" tabindex="-1"></div>
-  <!-- ag1-03: "Procesar lo que ya está en Drive" se ve solo cuando una tanda se cortó y los PDF quedaron en Drive. -->
+  <!-- 18/12/2026: facturas de este cliente que ya están en Drive sin procesar (por ejemplo, subidas desde el celular con
+       "Solo subir"). Se procesan con el botón de abajo ("Procesar lo que ya está en Drive"). -->
+  <div class="card card-aviso" id="cardEsperando" style="display:none;">
+    <div class="card-header mn-head"><i class="ti ti-cloud"></i> Facturas esperando en Drive<span class="badge" id="esperandoCuenta"></span></div>
+    <div id="listEsperando" style="max-height:220px; overflow-y:auto;"></div>
+    <div class="mn-nota" id="esperandoNota"></div>
+  </div>
+  <!-- ag1-03: "Procesar lo que ya está en Drive" se ve solo cuando una tanda se cortó y los PDF quedaron en Drive
+       (18/12/2026: o cuando hay facturas esperando en Drive, tarjeta de arriba). -->
   <div id="procesarDrivePanel" style="display:none; margin-bottom:1rem;">
     <button class="btn-primary" id="btnProcesar" onclick="procesarAhoraConEspera()"><i class="ti ti-player-play"></i> Procesar lo que ya está en Drive</button>
   </div>
@@ -421,7 +498,9 @@ const WEBHOOK = {
   // 18/11/2026: pantalla "Clientes y proveedores" (flujo "Holistor Clientes y Proveedores").
   maestros:        () => BASE_WEBHOOK + '/holistor-maestros',
   maestrosGuardar: () => BASE_WEBHOOK + '/holistor-maestros-guardar',
-  prnDescargado:  () => BASE_WEBHOOK + '/holistor-prn-descargado'
+  prnDescargado:  () => BASE_WEBHOOK + '/holistor-prn-descargado',
+  // 18/12/2026: facturas del cliente que están en la carpeta de entrada esperando ser procesadas (solo lectura).
+  esperando: () => BASE_WEBHOOK + '/holistor-esperando',
 };
 
 const DRIVE_INDEX_DELAY_MS = 6000;
@@ -1028,6 +1107,113 @@ async function consultarUltimoPrn() {
   }
 }
 
+// 18/12/2026: tarjeta "Facturas esperando en Drive": lo que este cliente tiene en la carpeta de entrada sin procesar
+// (por ejemplo, fotos subidas desde el celular con "Solo subir"). Solo lectura. _esperandoSeq descarta respuestas
+// viejas (cambió el cliente o el período, o arrancó una corrida). Si la consulta falla, la tarjeta queda oculta.
+let _esperandoSeq = 0;
+function ocultarEsperando() {
+  _esperandoSeq++;
+  const card = document.getElementById('cardEsperando');
+  if (card) card.style.display = 'none';
+}
+// "2026-12-18T14:30:00Z" -> "18/12 11:30" (hora de Argentina). Vacío si no viene o no se entiende.
+function _fechaHoraCortaAR(iso) {
+  const d = new Date(iso || '');
+  if (!iso || isNaN(d.getTime())) return '';
+  const p = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).forEach(x => { p[x.type] = x.value; });
+  return `${p.day}/${p.month} ${p.hour}:${p.minute}`;
+}
+async function consultarEsperando() {
+  const card = document.getElementById('cardEsperando');
+  const habia = !!card && card.style.display !== 'none';
+  ocultarEsperando();
+  if (habia) mostrarBotonProcesarDrive(false);   // el botón era de la tarjeta (por ejemplo, del cliente anterior)
+  const mi = _esperandoSeq;
+  const cuit = (clienteSeleccionado && clienteSeleccionado.cuit) || '';
+  if (!cuit) return;
+  try {
+    const res = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(cuit)}`, {}, 20000);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await jsonSeguro(res);
+    // Llegó tarde (cambió el cliente/período) o hay una corrida en marcha: no se muestra.
+    if (mi !== _esperandoSeq || uploading || pollingInterval || window.__holistorBucleTandas || _procesandoDrive) return;
+    if (data.ok !== true) { logProceso(`No se pudo consultar las facturas esperando en Drive (${data.mensaje || 'respuesta con error'}).`); return -1; }
+    const archivos = Array.isArray(data.archivos) ? data.archivos.filter(a => a && a.nombre) : [];
+    if (!archivos.length) return 0;
+    const per = periodoStr();
+    let deOtroPeriodo = 0;
+    document.getElementById('listEsperando').innerHTML = archivos.map(a => {
+      const otro = !!(a.periodo && per && a.periodo !== per);
+      if (otro) deOtroPeriodo++;
+      const hora = _fechaHoraCortaAR(a.subido);
+      const url = /^https:\/\//i.test(String(a.url || '')) ? String(a.url) : '';
+      const det = (otro || hora)
+        ? `<div class="mn-det">${otro ? `<span class="mn-motivo">Es de ${escapeHtml(periodoLegible(a.periodo))} · no se procesa</span>` : ''}${hora ? `<span class="mn-archivo">Subida ${escapeHtml(hora)}</span>` : ''}</div>` : '';
+      return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
+        <div class="mn-cuerpo"><div class="mn-emisor" title="${escapeHtml(a.nombre)}">${escapeHtml(a.nombre)}</div>${det}</div>
+        ${url ? `<a class="btn-s" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ver</a>` : ''}</div>`;
+    }).join('');
+    _ponerCuenta('esperandoCuenta', archivos.length);
+    _esperandoDeOtroPeriodo = deOtroPeriodo;
+    _esperandoTotal = archivos.length;
+    card.style.display = '';
+    _actualizarProcesarEsperando();   // nota y botón "Procesar lo que ya está en Drive" (solo con el Excel cargado)
+    return archivos.length;
+  } catch (err) {
+    logProceso(`No se pudo consultar las facturas esperando en Drive (${err.message}).`);
+    return -1;
+  }
+}
+// 18/12/2026: con la tarjeta a la vista, el botón "Procesar lo que ya está en Drive" se ve solo si el Excel de ARCA de
+// este período ya está guardado (registroVigente). Se llama al mostrar la tarjeta y cada vez que cambia el Excel.
+// 21/12/2026: las fotos de otro período NO se procesan (n8n las deja esperando en Drive); la tarjeta lo avisa.
+let _esperandoDeOtroPeriodo = 0, _esperandoTotal = 0;
+function _actualizarProcesarEsperando() {
+  const card = document.getElementById('cardEsperando');
+  if (!card || card.style.display === 'none') return;
+  const delPeriodo = _esperandoTotal - _esperandoDeOtroPeriodo;
+  const listo = registroVigente() && delPeriodo > 0;
+  mostrarBotonProcesarDrive(listo);
+  const aviso = _esperandoDeOtroPeriodo
+    ? `${_esperandoDeOtroPeriodo === 1 ? 'La de otro período no se procesa' : 'Las de otro período no se procesan'}: elegí su período para procesarlas.`
+    : '';
+  let nota;
+  if (!delPeriodo) nota = aviso;
+  else if (!registroVigente()) nota = 'Subí el Excel de ARCA de este período para procesarlas.' + (aviso ? ' ' + aviso : '');
+  else nota = aviso || 'Se procesan todas juntas con el Excel de ARCA de este período.';
+  document.getElementById('esperandoNota').textContent = nota;
+}
+// 18/12/2026: botón "Buscar subidas del celular". Devuelve: cantidad (>= 0), -1 si falló, undefined si se descartó.
+let _buscandoEsperando = false;
+async function buscarEsperando() {
+  if (_buscandoEsperando) return;   // doble toque
+  if (!clienteSeleccionado) { avisoBloqueo('Elegí el cliente.'); return; }
+  if (uploading || pollingInterval || window.__holistorBucleTandas || _procesandoDrive) {
+    avisoBloqueo('Hay una corrida en curso: cuando termine, la lista se actualiza sola.');
+    return;
+  }
+  const btn = document.getElementById('btnBuscarEsperando');
+  const cliente = clienteSeleccionado.nombre || '';
+  _buscandoEsperando = true;
+  if (btn) btn.disabled = true;
+  try {
+    const n = await consultarEsperando();
+    if (n > 0) {
+      const card = document.getElementById('cardEsperando');
+      if (card) card.scrollIntoView({ behavior: _scrollSuave(), block: 'center' });
+    } else if (n === 0) {
+      showAlert(`No hay facturas esperando en Drive para ${escapeHtml(cliente)}.`, 'info');
+    } else if (n === -1 && !_claveRechazada) {
+      showAlert('No se pudo consultar Drive. Probá de nuevo en un momento.', 'error');
+    }
+  } finally {
+    _buscandoEsperando = false;
+    if (btn) btn.disabled = !!(window.__holistorBucleTandas || pollingInterval);
+  }
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // STATE
 // ──────────────────────────────────────────────────────────────────────────────
@@ -1038,6 +1224,7 @@ let _archivoExcelPendiente = null;
 let _ultimoExcelParseado = null;  // { zone, registros, receptorCuit, periodoPrincipal } del último Excel leído, para poder revalidar sin releer el archivo si el usuario cambia el período después
 let registroSubido = false;
 let _registroPeriodoGuardado = '';  // período (AAAA-MM) del Excel de ARCA que se guardó en esta sesión; vacío si no hay
+let _registroRangoTexto = '';   // 21/12/2026: " (Mayo 2026 a Junio 2026)" si el Excel abarca varios meses
 let _registroCantidadGuardada = 0;  // comprobantes del Excel guardado (para volver a mostrar "Registro guardado ✓")
 let _registroEnviadoUltimo = null;  // valor de tiene_registro que se MANDÓ en el último pedido de procesar (la conciliación se decide con este, no con el estado de la página al mostrarla)
 // FIX 08/10/2026: cuenta los pasos del Excel de ARCA que están en marcha (leerlo y guardarlo).
@@ -1084,6 +1271,7 @@ function crearResumenTandasVacio() {
     bajaConfianza: [],
     noEnArca: [],
     yaProcesadas: [],
+    yaEnOtroPeriodo: [],   // 21/12/2026: facturas del Excel que ya estaban en el PRN de otro período (no se cargaron)
     duplicadosEnLote: [],
     // Líneas del PRN de todas las tandas (resultados_por_pdf, estado al_prn) para armar el .prn en la página.
     lineasPrn: [],
@@ -1874,6 +2062,7 @@ function onClienteChange() {
   // Limpiar el resultado del cliente anterior al cambiar de cliente
   resetProcesoUX();
   consultarUltimoPrn(); // cartel "Tenés un PRN listo" (se oculta hasta que vuelva la consulta)
+  consultarEsperando();   // 18/12/2026: facturas que ya están en Drive (por ejemplo, subidas desde el celular)
   // ag1-01: los PDF que se soltaron sin cliente se revisan ahora ("ya procesada").
   if (sinClienteAntes && clienteSeleccionado) {
     const sinRevisar = files.filter(f => f.status === 'pending' && f.file && !f._verificado);
@@ -1987,7 +2176,9 @@ async function resetProceso() {
 function resetRegistro() {
   registroSubido = false;
   _registroPeriodoGuardado = '';
+  _registroRangoTexto = '';
   _registroCantidadGuardada = 0;
+  _actualizarProcesarEsperando();   // 18/12/2026: sin Excel, el botón de la tarjeta "esperando" se oculta
   const zone = document.getElementById('excelZone');
   zone.classList.remove('loaded','highlight','otro-periodo');
   const xBtn = zone.querySelector('.ez-remove');
@@ -2033,7 +2224,7 @@ function focusExcelZone() {
 
 function validarArchivoExcel(file) {
   if (!file || !/\.(xlsx|xls|csv)$/i.test(file.name)) {
-    showAlert('El registro debe ser el Excel (.xlsx) o el CSV de comprobantes recibidos de ARCA', 'error');
+    showAlert('El registro debe ser el Excel (.xlsx), el CSV o el ZIP de comprobantes recibidos de ARCA', 'error');
     return false;
   }
   return true;
@@ -2062,7 +2253,7 @@ function mostrarCargando(zone, file) {
 async function guardarRegistroEnN8n(zone, registros, receptorCuit) {
   registroOcupado++; actualizarBotonSubir();
   try { return await _guardarRegistroEnN8n(zone, registros, receptorCuit); }
-  finally { registroOcupado--; actualizarBotonSubir(); }
+  finally { registroOcupado--; actualizarBotonSubir(); _actualizarProcesarEsperando(); }   // 18/12/2026
 }
 
 async function _guardarRegistroEnN8n(zone, registros, receptorCuit) {
@@ -2098,7 +2289,7 @@ async function _guardarRegistroEnN8n(zone, registros, receptorCuit) {
       _registroPeriodoGuardado = periodoStr;  // (acá periodoStr es el texto AAAA-MM calculado arriba, no la función)
       _registroCantidadGuardada = registros.length;
       const estadoTexto = 'Registro guardado ✓';
-      ezCache.ezSub.textContent = `${registros.length} comprobantes · ${estadoTexto}`;
+      ezCache.ezSub.textContent = `${registros.length} comprobantes${_registroRangoTexto} · ${estadoTexto}`;
       showAlert(`${registros.length} ${pluralizar(registros.length, 'comprobante', 'comprobantes')} guardados.`, 'success');
       logProceso(`Registro ARCA guardado: ${registros.length} comprobantes.`);
     } else {
@@ -2120,7 +2311,7 @@ async function _guardarRegistroEnN8n(zone, registros, receptorCuit) {
 async function handleExcelFile(file) {
   registroOcupado++; actualizarBotonSubir();
   try { return await _handleExcelFile(file); }
-  finally { registroOcupado--; actualizarBotonSubir(); }
+  finally { registroOcupado--; actualizarBotonSubir(); _actualizarProcesarEsperando(); }   // 18/12/2026
 }
 
 // 13/11/2026: mientras se carga el Excel de ARCA, el botón lo dice ("Cargando Excel…"). Antes el
@@ -2131,7 +2322,8 @@ function actualizarBotonSubir() {
   if (!b) return;
   // ag1-06: también mientras se revisan los PDF recién agregados ("Verificando PDF…").
   const enRevision = (typeof files !== 'undefined') && files.some(f => f.status === 'verificando');
-  const texto = registroOcupado > 0 ? 'Cargando Excel…' : (enRevision ? 'Verificando PDF…' : '');
+  const conFotos = enRevision && files.some(f => f.status === 'verificando' && (f._hojas || f._preparando));
+  const texto = registroOcupado > 0 ? 'Cargando Excel…' : (enRevision ? (conFotos ? 'Preparando foto…' : 'Verificando PDF…') : '');
   if (texto) {
     if (!b.dataset.textoOriginal) b.dataset.textoOriginal = b.innerHTML;
     b.innerHTML = `<i class="ti ti-loader" style="animation:spin 1s linear infinite;"></i> ${texto}`;
@@ -2148,7 +2340,49 @@ function avisoBloqueo(msg, accion) {
   mostrarAlertaPopup(msg, accion);
 }
 
+// 21/12/2026: ARCA entrega la consulta de comprobantes recibidos como ZIP con un CSV adentro. Se abre en el
+// navegador (DecompressionStream, sin librerías) y se sigue con el CSV como si se hubiera subido suelto.
+// Lee el directorio central del ZIP (los tamaños del encabezado local pueden venir en 0).
+async function extraerCsvDeZip(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error('El archivo no es un ZIP válido.');
+  const n = dv.getUint16(eocd + 10, true);
+  let pos = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder('utf-8');
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(pos, true) !== 0x02014b50) break;
+    const metodo = dv.getUint16(pos + 10, true);
+    const tamComp = dv.getUint32(pos + 20, true);
+    const largoNom = dv.getUint16(pos + 28, true), largoExtra = dv.getUint16(pos + 30, true), largoCom = dv.getUint16(pos + 32, true);
+    const offLocal = dv.getUint32(pos + 42, true);
+    const nombre = dec.decode(buf.subarray(pos + 46, pos + 46 + largoNom));
+    pos += 46 + largoNom + largoExtra + largoCom;
+    if (!/\.csv$/i.test(nombre)) continue;
+    const ini = offLocal + 30 + dv.getUint16(offLocal + 26, true) + dv.getUint16(offLocal + 28, true);
+    const datos = buf.subarray(ini, ini + tamComp);
+    let bytes;
+    if (metodo === 0) bytes = datos;
+    else if (metodo === 8) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no puede abrir el ZIP.');
+      const ds = new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      bytes = new Uint8Array(await new Response(ds).arrayBuffer());
+    } else throw new Error('El ZIP usa una compresión que el navegador no abre.');
+    return new File([bytes], nombre.split('/').pop(), { type: 'text/csv' });
+  }
+  throw new Error('El ZIP no trae ningún CSV.');
+}
+
 async function _handleExcelFile(file) {
+  if (file && /\.zip$/i.test(file.name)) {
+    try { file = await extraerCsvDeZip(file); }
+    catch (err) {
+      showAlert(`No se pudo abrir el ZIP de ARCA (${escapeHtml(textoError(err))}). Descomprimilo y subí el CSV que trae adentro.`, 'error');
+      return;
+    }
+  }
   if (!validarArchivoExcel(file)) return;
 
   if (!clienteSeleccionado) {
@@ -2167,9 +2401,9 @@ async function _handleExcelFile(file) {
   const zone = document.getElementById('excelZone');
   mostrarCargando(zone, file);
 
-  let registros, receptorCuit, periodoPrincipal, totalFechas;
+  let registros, receptorCuit, periodoPrincipal, totalFechas, periodoContador;
   try {
-    ({ registros, receptorCuit, periodoPrincipal, totalFechas } = await parsearRegistroARCA(file));
+    ({ registros, receptorCuit, periodoPrincipal, totalFechas, periodoContador } = await parsearRegistroARCA(file));
   } catch(err) {
     ezCache.ezSub.textContent = 'Error: ' + err.message;
     showAlert('Error al leer el registro: ' + err.message, 'error');
@@ -2200,7 +2434,9 @@ async function _handleExcelFile(file) {
   // Guardamos el Excel ya parseado para poder revalidarlo sin releer el
   // archivo si el usuario cambia el período después de ver el aviso de
   // "no coincide" (ver validarPeriodoYGuardarExcel / actualizarPeriodo).
-  _ultimoExcelParseado = { zone, registros, receptorCuit, periodoPrincipal, totalFechas };
+  // 21/12/2026: meses que trae el Excel (un Excel de ARCA puede abarcar varios: se aceptan facturas de meses anteriores).
+  const periodosExcel = Object.keys(periodoContador || {}).sort();
+  _ultimoExcelParseado = { zone, registros, receptorCuit, periodoPrincipal, totalFechas, periodosExcel };
 
   await validarPeriodoYGuardarExcel();
 }
@@ -2217,14 +2453,19 @@ async function validarPeriodoYGuardarExcel() {
   const _mesActual = parseInt(document.getElementById('selMes').value);
   const _anioActual = parseInt(document.getElementById('selAnio').value);
   if (_mesActual && _anioActual) periodo = { mes: _mesActual, anio: _anioActual };
-  const { zone, registros, receptorCuit, periodoPrincipal } = _ultimoExcelParseado;
+  const { zone, registros, receptorCuit, periodoPrincipal, periodosExcel } = _ultimoExcelParseado;
 
   // Validar que el período del Excel coincida con el período seleccionado en la página.
   // Si no coinciden, el backend va a cargar comprobantes del mes equivocado → todas
   // las facturas quedan como "no está en ARCA" → proceso zombie o PRN vacío.
   if (periodoPrincipal && periodo) {
     const periodoSeleccionado = `${periodo.anio}-${String(periodo.mes).padStart(2,'0')}`;
-    if (periodoPrincipal !== periodoSeleccionado) {
+    // 21/12/2026: el período lo elige la persona. El Excel sirve si trae ALGUNA factura de ese período (puede abarcar
+    // meses anteriores, que se incluyen en el Libro IVA Compras). Se rechaza solo si no trae ninguna.
+    const _trae = Array.isArray(periodosExcel) && periodosExcel.length
+      ? periodosExcel.includes(periodoSeleccionado)
+      : periodoPrincipal === periodoSeleccionado;
+    if (!_trae) {
       // Formatear ambos períodos de forma legible
       const excelLegible    = periodoLegible(periodoPrincipal);
       const selecLegible    = periodoLegible(periodoSeleccionado);
@@ -2245,6 +2486,8 @@ async function validarPeriodoYGuardarExcel() {
     }
   }
 
+  _registroRangoTexto = (Array.isArray(periodosExcel) && periodosExcel.length > 1)
+    ? ` (${periodoLegible(periodosExcel[0])} a ${periodoLegible(periodosExcel[periodosExcel.length - 1])})` : '';
   // El período ya coincide (o el Excel no tiene un período detectable):
   // limpiamos cualquier aviso de mismatch que hubiera quedado de un intento
   // anterior y guardamos el registro.
@@ -2591,7 +2834,9 @@ function parsearRegistroARCA(file) {
             // el formato de visualización de Excel puede esconder decimales. Si no es número, el de siempre.
             total: (rowsRaw[i] && typeof rowsRaw[i][29] === 'number' && isFinite(rowsRaw[i][29])) ? String(rowsRaw[i][29]) : String(r[29]||''),
             denominacion_emisor: String(r[8]||''),
-            fecha: String(r[0]||''),
+            // 21/12/2026: el CSV/ZIP de ARCA trae "2026-06-02"; se guarda "02/06/2026" como el Excel. Si no, recargar el
+            // mismo período con el otro formato duplicaba todas las filas del registro.
+            fecha: fechaFacturaAR(String(r[0]||'')),
             estado: 'pendiente',
             // col[11]=Tipo Cambio, col[12]=Moneda — necesarios para convertir USD→pesos en el PRN
             tipo_cambio: tipoCambioVal,
@@ -2663,7 +2908,9 @@ function handleSubir() {
   // ag1-06: con PDF en revisión no se arranca (la corrida los dejaría afuera sin avisar).
   const nVerif = files.filter(f => f.status === 'verificando').length;
   if (nVerif > 0) {
-    avisoBloqueo(`Esperá: se ${nVerif === 1 ? 'está revisando 1 PDF' : `están revisando ${nVerif} PDF`}. Cuando termine, tocá "Subir y procesar".`);
+    // 18/12/2026: con fotos en la cola se cuentan "archivos" (con solo PDF, el texto de siempre).
+    const _u = files.some(f => f.status === 'verificando' && (f._hojas || f._preparando)) ? ['archivo', 'archivos'] : ['PDF', 'PDF'];
+    avisoBloqueo(`Esperá: se ${nVerif === 1 ? `está revisando 1 ${_u[0]}` : `están revisando ${nVerif} ${_u[1]}`}. Cuando termine, tocá "Subir y procesar".`);
     return;
   }
   // ag1-08: los que no se pudieron subir se vuelven a intentar (no los que el servidor rechazó por vacíos o no PDF).
@@ -2684,6 +2931,131 @@ function handleSubir() {
   if (!exigirRegistro()) return;
 
   startUpload();
+}
+
+// 18/12/2026: "Solo subir" (el celular como extensión de la compu). Sube a Drive las facturas de la cola SIN procesar
+// y sin pedir el Excel de ARCA. Quedan en la carpeta de entrada del cliente y se procesan después desde cualquier
+// dispositivo que tenga el Excel: el servidor procesa todo lo del CUIT ("Procesar lo que ya está en Drive" o
+// "Subir y procesar"). Las fotos llevan el período en el nombre (Foto_AAAA-MM_…) para que la compu avise si son de otro.
+async function subirSinProcesar() {
+  if (uploading || window.__holistorBucleTandas) return;   // doble toque: la primera ya está subiendo
+  actualizarPeriodo(true);
+  if (!clienteSeleccionado) { avisoBloqueo('Elegí el cliente.'); return; }   // mismo aviso que "Subir y procesar"
+  if (!validarPrecondiciones()) return;
+  if (pollingInterval || _procesandoDrive) {
+    avisoBloqueo('Hay una corrida en curso: esperá a que termine y tocá de nuevo "Solo subir".');
+    return;
+  }
+  const nVerif = files.filter(f => f.status === 'verificando').length;
+  if (nVerif > 0) {
+    const _u = files.some(f => f.status === 'verificando' && (f._hojas || f._preparando)) ? ['archivo', 'archivos'] : ['PDF', 'PDF'];
+    avisoBloqueo(`Esperá: se ${nVerif === 1 ? `está revisando 1 ${_u[0]}` : `están revisando ${nVerif} ${_u[1]}`}. Cuando termine, tocá "Solo subir".`);
+    return;
+  }
+  // Igual que "Subir y procesar": los que no se pudieron subir se vuelven a intentar (no los rechazados por el servidor).
+  files.forEach(f => { if (f.status === 'error' && !f.rechazado && f.file) { f.status = 'pending'; delete f.error; } });
+  if (!files.some(f => f.status === 'pending')) {
+    const duplicates = files.filter(f => f.status === 'duplicate');
+    if (!duplicates.length) { avisoBloqueo('No hay archivos para subir: agregá los PDF o las fotos de las facturas.'); return; }
+    duplicates.forEach(f => { f.status = 'pending'; });
+  }
+  if (!asegurarToken()) return;   // se ve la pantalla de ingreso
+
+  // Se bloquea en el mismo toque (antes del primer await): un doble toque no sube dos veces.
+  window.__holistorBucleTandas = true;
+  setUploadControlsDisabled(true);
+  ocultarEsperando();
+  mostrarBotonProcesarDrive(false);   // si hay facturas esperando, consultarEsperando() lo vuelve a mostrar
+  mostrarAvisoSubida('');
+  renderQueue();
+  const cliente = clienteSeleccionado.nombre || '';
+  const per = periodoStr();
+  let subidas = 0, fallidas = 0;
+  try {
+    showAlert('Verificando que nadie más esté procesando este cliente…', 'info');
+    const candado = await consultarCandado();
+    if (_claveRechazada) {
+      showAlert('No se subió nada porque hubo que volver a ingresar la clave. Cuando entres, tocá de nuevo "Solo subir".', 'error', true);
+      return;
+    }
+    if (candado && candado.bloqueado === true) {
+      showAlert(`${candado.mensaje ? escapeHtml(candado.mensaje) + '<br><br>' : ''}No se subió ninguna factura: otra persona está procesando este cliente y período. Probá de nuevo cuando termine.`, 'error');
+      return;
+    }
+    const pendientes = files.filter(f => f.status === 'pending');
+    // 21/12/2026: tope. "Procesar lo que ya está en Drive" procesa todo lo que espera de este período en UNA corrida,
+    // y n8n corta cada corrida a los 40 minutos: lo que espera + lo que se sube no puede pasar de BATCH_FRONTEND_SIZE.
+    // Si la consulta falla se sube igual (no se frena el trabajo por una consulta).
+    let yaEsperan = 0;
+    try {
+      const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
+      const d = await jsonSeguro(r);
+      if (r.ok && d.ok === true && Array.isArray(d.archivos)) yaEsperan = d.archivos.filter(a => a && (!a.periodo || a.periodo === per)).length;
+    } catch (e) {}
+    if (yaEsperan + pendientes.length > BATCH_FRONTEND_SIZE) {
+      showAlert(`Ya hay ${yaEsperan} ${pluralizar(yaEsperan, 'factura esperando', 'facturas esperando')} en Drive y querés subir ${pendientes.length}: juntas pasan las ${BATCH_FRONTEND_SIZE} que entran en una corrida. Procesá primero las que esperan y después subí el resto.`, 'error', true);
+      return;
+    }
+    // Fotos: "Foto_20261218_113000.pdf" -> "Foto_2026-11_20261218_113000.pdf". En un reintento se reemplaza el
+    // período que ya tenía (por si se cambió el período antes de reintentar), nunca se agrega dos veces.
+    pendientes.forEach(item => {
+      if (!item._hojas || !item.file || !/^Foto_/.test(item.name)) return;
+      const nuevoNombre = item.name.replace(/^Foto_(\d{4}-\d{2}_)?/, `Foto_${per}_`);
+      if (nuevoNombre === item.name) return;
+      item.name = nuevoNombre;
+      item.file = new File([item.file], nuevoNombre, { type: 'application/pdf' });
+    });
+    uploading = true;
+    showAlert(`Subiendo ${pendientes.length} ${pluralizar(pendientes.length, 'factura')}…`, 'info');
+    // De a 3 a la vez, como "Subir y procesar". Si la clave vence, no arranca ninguna más.
+    let prox = 0;
+    const trabajador = async () => {
+      while (!_claveRechazada && prox < pendientes.length) {
+        const item = pendientes[prox++];
+        if (!files.includes(item)) continue;
+        item.status = 'uploading';
+        renderQueue();
+        try {
+          await subirUnPDF(item);
+          item.status = 'done';
+          item.file = null;   // ya está en Drive
+          subidas++;
+          historialSubidas.unshift({ name: item.name, ok: true, time: horaAR() });
+        } catch (err) {
+          item.status = 'error';
+          item.error = _claveRechazada ? 'no se subió: hubo que volver a ingresar la clave' : textoError(err);
+          item.rechazado = (err && err.rechazado === true);
+          fallidas++;
+          historialSubidas.unshift({ name: item.name, ok: false, time: horaAR() });
+          logProceso(`Error subiendo ${item.name}: ${err && err.message}`);
+        }
+        renderQueue();
+        renderHistory();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, pendientes.length) }, () => trabajador()));
+
+    const listo = `Listo: ${subidas} ${pluralizar(subidas, 'factura subida', 'facturas subidas')} para ${escapeHtml(cliente)} (${escapeHtml(periodoLegible(per))}).`;
+    if (_claveRechazada) {
+      showAlert(`Se cortó la subida porque hubo que volver a ingresar la clave${subidas ? ` (${subidas} ya ${subidas === 1 ? 'quedó subida' : 'quedaron subidas'})` : ''}. Cuando entres, tocá de nuevo "Solo subir": se sube solo lo que faltó.`, 'error', true);
+    } else if (!subidas) {
+      showAlert(`No se pudo subir ninguna factura. Quedan en la lista: tocá de nuevo "Solo subir" para reintentar.`, 'error');
+    } else if (fallidas) {
+      showAlert(`${listo} ${fallidas} no se ${fallidas === 1 ? 'pudo' : 'pudieron'} subir: ${fallidas === 1 ? 'queda' : 'quedan'} en la lista para reintentar.`, 'error', true);
+    } else {
+      showAlert(`${listo} Procesalas desde la compu: elegí el mismo cliente y período, subí el Excel de ARCA y tocá Procesar.`, 'success');
+      // 21/12/2026: en el celular el cartel de arriba queda fuera de la vista y se borra a los 6 s: se repite junto a la lista.
+      mostrarAvisoSubida(`${subidas} ${pluralizar(subidas, 'factura subida', 'facturas subidas')}. Procesalas desde la compu: mismo cliente y período, Excel de ARCA y Procesar.`, 'ok');
+    }
+  } finally {
+    uploading = false;
+    window.__holistorBucleTandas = false;
+    setUploadControlsDisabled(false);
+    actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre (si algo lo ocultó durante la subida)
+    renderQueue();
+    // Drive puede tardar unos segundos en listar lo recién subido (mismo margen que antes de procesar).
+    if (subidas) setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS); else consultarEsperando();
+  }
 }
 
 
@@ -2732,7 +3104,8 @@ function resetProcesoUX() {
   const listD = document.getElementById('listDiscrepancias');
   if (listD) listD.innerHTML = '';
   _corridaEnPantalla = false;   // 26/11/2026
-  mostrarBotonProcesarDrive(false);   // ag1-03
+  // ag1-03. 18/12/2026: con facturas esperando en Drive, el botón queda (es el de esa tarjeta).
+  { const ce = document.getElementById('cardEsperando'); mostrarBotonProcesarDrive(!!ce && ce.style.display !== 'none'); }
   archivosFallidos = [];
   detenerCountdown();
   _procesoInicioTs = null;
@@ -3087,6 +3460,11 @@ function iniciarPolling() {
         R.bajaConfianza = R.bajaConfianza.concat(Array.isArray(data.baja_confianza) ? data.baja_confianza : []);
         R.noEnArca = R.noEnArca.concat(Array.isArray(data.no_en_arca) ? data.no_en_arca : []);
         // 30/11/2026: las que quedaron en Entrada de una corrida anterior no se muestran (se descartan solas); quedan en la consola.
+        // 21/12/2026: facturas del Excel que ya estaban en el PRN de otro período (sin repetir entre tandas).
+        if (Array.isArray(data.ya_en_prn_otro_periodo)) {
+          const _vistas = new Set(R.yaEnOtroPeriodo.map(x => x.clave));
+          for (const x of data.ya_en_prn_otro_periodo) if (x && x.clave && !_vistas.has(x.clave)) { R.yaEnOtroPeriodo.push(x); _vistas.add(x.clave); }
+        }
         const _ypTanda = Array.isArray(data.ya_procesadas) ? data.ya_procesadas : [];
         const _ypDeAntes = _ypTanda.filter(_esDeAntes);
         if (_ypDeAntes.length) logProceso(`Resultado: ${_ypDeAntes.length} PDF de una corrida anterior descartado(s), no se muestran: ${_ypDeAntes.map(f => f.pdf).join(', ')}.`);
@@ -3210,11 +3588,19 @@ function mostrarDiagnostico(data) {
   // El error/incompleto (cortos, importantes) quedan siempre visibles. La lista
   // de advertencias técnicas crudas (puede ser larga) queda colapsada detrás de
   // un título con la cantidad, igual que el resto de los paneles largos.
-  const adv = Array.isArray(data.advertencias) ? data.advertencias.filter(Boolean) : [];
+  // 21/12/2026: la advertencia de "ya estaban en el PRN de otro período" sale como renglón propio, con un botón
+  // que abre la lista (no entre las advertencias técnicas).
+  const _esOtroPer = a => /^\[21\/12\] \d+ facturas? del Excel ya estaba/.test(String(a));
+  const adv = Array.isArray(data.advertencias) ? data.advertencias.filter(a => a && !_esOtroPer(a)) : [];
+  const nOtroPer = (_resumenTandas.yaEnOtroPeriodo || []).length;
   const err = String(data.error_critico || '').trim();
   const incompleto = data.prn_lineas_incompleto === true;
-  if (!err && !adv.length && !incompleto) return;
+  if (!err && !adv.length && !incompleto && !nOtroPer) return;
   let html = '';
+  if (nOtroPer) {
+    html += `<div style="margin-bottom:${adv.length || err || incompleto ? '6px' : '0'};">${nOtroPer} ${pluralizar(nOtroPer, 'factura del Excel ya estaba', 'facturas del Excel ya estaban')} en el PRN de otro período: no se vuelven a cargar. `
+      + `<button type="button" onclick="mostrarYaEnOtroPeriodo()" style="background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;">Ver cuáles</button></div>`;
+  }
   if (err) {
     html += `<div style="font-weight:600;margin-bottom:4px;">${escapeHtml(err)}</div>`;
   } else if (incompleto) {
@@ -3289,10 +3675,22 @@ function mostrarEstadoProceso(estado, fallidos, prnReal, naCount, prnFileId, prn
           `No había nada nuevo para procesar: ${_nYa === 1 ? 'la factura de este lote ya estaba procesada y se dejó como estaba' : `las ${_nYa} facturas de este lote ya estaban procesadas y se dejaron como estaban`}, por eso no se generó un PRN nuevo.` +
           (_nDup > 0 ? ` ${_nDup === 1 ? 'Una copia repetida del mismo archivo se descartó' : `${_nDup} copias repetidas del mismo archivo se descartaron`}.` : '') +
           ' Si querés rehacerlas, volvé a subirlas y elegí "Sí, reprocesar".';
+      } else if (naCount && naCount > 0) {
+        // 21/12/2026: el PRN no sale porque no había facturas nuevas que entren, no porque estas lo bloqueen.
+        const _nTal = (manuales || []).filter(m => m && (m.tipo_error === 'talonario' || m.talonario === true)).length;
+        const _nOtras = Math.max(0, naCount - _nTal);
+        const _partes = [_nYa > 0
+          ? `No había facturas nuevas para el PRN: ${_nYa === 1 ? 'la ya procesada sigue' : `las ${_nYa} ya procesadas siguen`} en el PRN donde se cargaron.`
+          : 'No se generó PRN: ninguna factura de esta corrida pudo entrar.'];
+        if (_nTal) _partes.push(_nTal === 1
+          ? '1 es de talonario (C.A.I.): no figura en ARCA, cargala a mano en Holistor.'
+          : `${_nTal} son de talonario (C.A.I.): no figuran en ARCA, cargalas a mano en Holistor.`);
+        if (_nOtras) _partes.push(_nOtras === 1
+          ? '1 no figura en ARCA: cargala a mano, o si ya figura, subí el Excel actualizado y reprocesá.'
+          : `${_nOtras} no figuran en ARCA: cargalas a mano, o si ya figuran, subí el Excel actualizado y reprocesá.`);
+        document.getElementById('_epMsg').textContent = _partes.join(' ');
       } else
-      document.getElementById('_epMsg').textContent = (naCount && naCount > 0)
-        ? `No se generó PRN: ${naCount} factura(s) no figuran en ARCA. Cargalas a mano en Holistor, o si ya figuran en ARCA, subí de nuevo el Excel actualizado y reprocesá.`
-        : 'No se generó ningún PRN en esta corrida. Revisá el detalle o Drive.';
+      document.getElementById('_epMsg').textContent = 'No se generó ningún PRN en esta corrida. Revisá el detalle o Drive.';
     } else {
       // 27/11/2026: mismo estilo que el cartel "Tenés un PRN listo" (.prn-listo); el botón va en _epBtns.
       el.className = 'prn-listo';
@@ -3340,19 +3738,27 @@ function mostrarConciliacion(verif, concil, noEnArca, yaProcesadas, duplicadosEn
   const _mostrarFuera = _fueraLista.length > 0 || (Number(hayVerif && verif.resumen ? verif.resumen.fuera_de_arca : 0) > 0);
   if (hayVerif) {
     const r = verif.resumen || {};
+    // 21/12/2026: con un Excel de varios meses, "Falta procesar" muestra solo las del mes elegido (las de meses
+    // anteriores entran al PRN si llegan, pero no se listan como faltantes). Sin fecha legible, se muestran.
+    const _perElegido = periodoStr();
+    const _perDeFecha = (f) => { const t = String(f || ''); let m = t.match(/^(\d{4})-(\d{2})/); if (m) return `${m[1]}-${m[2]}`; m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}` : ''; };
+    const _faltaTodas = verif.falta_procesar || [];
+    const _faltaLista = _faltaTodas.filter(x => { const pf = _perDeFecha(x.fecha); return !pf || pf === _perElegido; });
+    const _faltaOtrosMeses = _faltaTodas.length - _faltaLista.length;
+    const _faltaCount = _faltaLista.length;
+    const _faltaNum = _faltaOtrosMeses > 0 ? _faltaCount : (Number(r.falta_procesar) || 0);
     // ag1-12: los contadores en 0 no se muestran.
     html += `<div class="concil-summary">`
       + ((Number(r.conciliadas) || 0) > 0 ? `<span class="concil-badge cb-ok">✓ ${r.conciliadas} conciliadas</span>` : '')
       + ((Number(r.total_a_revisar) || 0) > 0 ? `<span class="concil-badge cb-warn">⚠ ${r.total_a_revisar} total a revisar</span>` : '')
-      + ((Number(r.falta_procesar) || 0) > 0 ? `<span class="concil-badge cb-err">✗ ${r.falta_procesar} falta procesar</span>` : '')
+      + (_faltaNum > 0 ? `<span class="concil-badge cb-err">✗ ${_faltaNum} falta procesar</span>` : '')
       + ((Number(r.procesadas_antes) || 0) > 0 ? `<span class="concil-badge cb-ok">↺ ${Number(r.procesadas_antes)} procesadas en corridas anteriores</span>` : '')   // 17/11/2026 (hallazgo 14)
       + (_mostrarFuera ? `<span class="concil-badge cb-warn">↗ ${r.fuera_de_arca||0} en el PRN sin figurar en ARCA</span>` : '')
       + `</div>`;
     html += buildConcilSection('circle-check', 'Conciliadas — clave y total OK', (verif.conciliadas || []).map(x => ({ clave:x.clave, total:x.total })), 'ok');
     html += buildRevisarSection(verif.total_a_revisar || []);
-    const _faltaCount = (verif.falta_procesar || []).length;
     const _faltaLabel = 'Falta procesar — en ARCA, no en el PRN' + (_faltaCount > 0 ? ' <span style="font-size:11px;font-weight:400;color:var(--balances-color-texto-secundario);">(PDF no subidos en esta corrida o con error)</span>' : '');
-    html += buildConcilSection('circle-x', _faltaLabel, (verif.falta_procesar || []).map(x => ({ clave:x.clave, denominacion:x.denominacion, total:x.total_registro })), 'err');
+    html += buildConcilSection('circle-x', _faltaLabel, _faltaLista.map(x => ({ clave:x.clave, denominacion:x.denominacion, total:x.total_registro })), 'err');
     if (_mostrarFuera) {
       if (_conExcel) {
         const _srvVacio = Number.isFinite(_enRegSrv) && _enRegSrv === 0;
@@ -3427,7 +3833,7 @@ function buildNaSection(noEnArca) {
   const rows = noEnArca.slice(0,150).map(it => {
     const _url = _drivePorNombre(it.pdf || '');
     const _link = _url ? ` <a href="${escapeHtml(_url)}" target="_blank" rel="noopener" style="font-size:12px;white-space:nowrap;">Ver PDF</a>` : '';
-    return `<div class="concil-row"><span class="concil-denom">${escapeHtml(it.emisor||_sinPrefijoCuit(it.pdf||''))}</span><span class="concil-total">${escapeHtml(importeLegible(it.total))}</span>${_link}</div>`;
+    return `<div class="concil-row"><span class="concil-denom">${escapeHtml(it.emisor||_sinPrefijoCuit(it.pdf||''))}</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span>${_link}</div>`;
   }).join('');
   const _carpeta = (typeof CARPETA_NO_EN_ARCA_URL === 'string' && CARPETA_NO_EN_ARCA_URL) ? ` <a href="${escapeHtml(CARPETA_NO_EN_ARCA_URL)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="font-size:12px;font-weight:normal;white-space:nowrap;">Abrir carpeta en Drive</a>` : '';
   return `<div class="concil-section" id="concilNoEnArca"><div class="concil-head"><i class="ti ti-clock-pause concil-icon ci-warn"></i><span class="concil-title">Omitidas del PRN — no figuran en ARCA. Cargar a mano en Holistor${_carpeta}</span><span class="concil-badge cb-warn">${noEnArca.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${noEnArca.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
@@ -3435,13 +3841,13 @@ function buildNaSection(noEnArca) {
 
 function buildYpSection(yaProcesadas) {
   if (!yaProcesadas.length) return '';   // ag1-12
-  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">procesada el ${escapeHtml(it.procesada_en||'')}</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(_textoProcesadaEn(it))}</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span></div>`).join('');
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-history concil-icon ci-ok"></i><span class="concil-title">Salteadas en esta corrida — ya estaban procesadas</span><span class="concil-badge cb-ok">${yaProcesadas.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${yaProcesadas.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
 function buildDupSection(duplicadosEnLote) {
   if (!duplicadosEnLote.length) return '';   // ag1-12
-  const rows = duplicadosEnLote.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(it.pdf||'')} — mismo comprobante que otro archivo de este lote</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = duplicadosEnLote.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(it.pdf||'')} — mismo comprobante que otro archivo de este lote</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span></div>`).join('');
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-copy concil-icon ci-warn"></i><span class="concil-title">Duplicado dentro de este mismo lote</span><span class="concil-badge cb-warn">${duplicadosEnLote.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${duplicadosEnLote.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
@@ -3512,7 +3918,9 @@ function splitNombreMotivo(v) {
     accion_requerida: v.accion_requerida || '',
     estado: v.estado || '',
     cargar_manual: v.cargar_manual === true,
-    otro_cliente: v.otro_cliente === true
+    otro_cliente: v.otro_cliente === true,
+    tipo_error: v.tipo_error || '',          // 21/12/2026: para distinguir las de talonario (C.A.I.)
+    talonario: v.talonario === true
   };
 }
 
@@ -3548,7 +3956,7 @@ function renderFilasFactura(filas) {
     const archivo = _sinPrefijoCuit(f.archivo || '');
     const titulo = f.emisor || archivo || 'Sin nombre';
     const url = _drivePorNombre(f.archivo || '');
-    const total = importeLegible(f.total);
+    const total = _importeLegible(f.total);   // 21/12/2026: "8033792,00" -> "8.033.792,00"
     const det = (f.etiqueta || (f.emisor && archivo))
       ? `<div class="mn-det">${f.etiqueta ? `<span class="mn-motivo">${escapeHtml(f.etiqueta)}</span>` : ''}${f.emisor && archivo ? `<span class="mn-archivo" title="${escapeHtml(archivo)}">${escapeHtml(archivo)}</span>` : ''}</div>` : '';
     return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
@@ -3564,6 +3972,61 @@ function importeLegible(v) {
   const t = String(v == null ? '' : v).trim();
   if (/^-?\d+(\.\d{1,2})?$/.test(t)) return formatoImporte(Number(t));
   return t;
+}
+// 21/12/2026: fecha y hora de Argentina "21/12/2026 10:45" desde un ISO (acepta microsegundos, que Safari no lee).
+function fechaHoraAR(iso) {
+  if (!iso) return '';
+  const d = new Date(String(iso).replace(/(\.\d{3})\d+/, '$1'));
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '');
+}
+// 21/12/2026: importe del registro de ARCA ("266025.26" o "266.025,26") -> "266.025,26".
+function _importeLegible(v) { const c = _centavosImporte(v); return c === null ? String(v || '') : formatoImporte(c / 100); }
+// 21/12/2026: fecha de una factura ("2026-05-15" o "15/05/2026") -> "15/05/2026".
+function fechaFacturaAR(f) { const t = String(f || '').trim(); const m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : t; }
+// 21/12/2026: "procesada el 21/12/2026 10:45 · PRN de Mayo 2026" (el período solo si está en el PRN de otro período).
+function _textoProcesadaEn(it) {
+  const f = fechaHoraAR(it && it.procesada_en) || String((it && it.procesada_en) || '');
+  const per = periodoPrnDe(it && it.clave);
+  return (f ? `procesada el ${f}` : 'procesada antes') + (per ? ` · PRN de ${periodoLegible(per)}` : '');
+}
+// 21/12/2026: período del PRN donde ya estaba una factura (por clave), de la última corrida.
+function periodoPrnDe(clave) {
+  const x = (_resumenTandas.yaEnOtroPeriodo || []).find(y => y && y.clave === clave);
+  return x ? String(x.periodo_prn || '') : '';
+}
+// 21/12/2026: ventana con las facturas del Excel que ya estaban en el PRN de otro período. Se cierra con la ✕,
+// tocando afuera o con Escape.
+function mostrarYaEnOtroPeriodo() {
+  const lista = _resumenTandas.yaEnOtroPeriodo || [];
+  if (!lista.length) return;
+  const existente = document.getElementById('otroPeriodoFondo');
+  if (existente) cerrarVentana(existente);
+  const fondo = crearFondoVentana('otroPeriodoFondo', 10001);
+  const modal = document.createElement('div');
+  modal.className = 'card';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-labelledby', 'otroPeriodoTitulo');
+  modal.style.cssText = 'max-width:560px;width:100%;padding:0;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;max-height:85vh;';
+  const filas = lista.map(x => {
+    const c = claveLegible(x.clave);
+    const det = [x.fecha ? fechaFacturaAR(x.fecha) : '', x.periodo_prn ? `PRN de ${periodoLegible(x.periodo_prn)}` : '', x.cargada_en ? `cargada el ${fechaHoraAR(x.cargada_en)}` : ''].filter(Boolean).join(' · ');
+    return `<div class="concil-row" style="flex-wrap:wrap;row-gap:2px;"><span class="concil-key">${escapeHtml(c.cbte)}</span><span class="concil-denom">${escapeHtml(x.denominacion || '')}</span><span class="concil-total">${escapeHtml(_importeLegible(x.total))}</span><div style="flex-basis:100%;font-size:12px;color:var(--balances-color-texto-secundario);">${escapeHtml(det)}</div></div>`;
+  }).join('');
+  modal.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;padding:1rem 1.25rem;border-bottom:0.5px solid var(--balances-color-borde, rgba(127,127,127,.25));">
+      <i class="ti ti-history" aria-hidden="true" style="font-size:18px;color:var(--balances-color-texto-secundario);"></i>
+      <div id="otroPeriodoTitulo" style="font-weight:600;flex:1;">${lista.length} ${pluralizar(lista.length, 'factura ya estaba', 'facturas ya estaban')} en el PRN de otro período</div>
+      <button type="button" id="btnOtroPeriodoCerrar" class="btn-remove" aria-label="Cerrar" title="Cerrar" style="min-width:36px;min-height:36px;"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </div>
+    <div style="padding:.5rem 1.25rem 0;font-size:13px;color:var(--balances-color-texto-secundario);">Figuran en el Excel de ARCA pero ya se cargaron antes: no se vuelven a cargar.</div>
+    <div style="padding:.5rem 1.25rem 1rem;overflow-y:auto;">${filas}</div>`;
+  fondo.appendChild(modal);
+  document.body.appendChild(fondo);
+  const cerrar = () => cerrarVentana(fondo);
+  document.getElementById('btnOtroPeriodoCerrar').addEventListener('click', cerrar);
+  fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(); });
+  prepararVentana(fondo, { inicial: document.getElementById('btnOtroPeriodoCerrar'), alEscape: cerrar });
 }
 // 17/12/2026: clave "30990355521-1-62-3210" -> "Factura A 00062-00003210". Si el código no se conoce, queda la clave.
 const _TIPOS_CBTE = { 1:'Factura A', 2:'Nota de débito A', 3:'Nota de crédito A', 6:'Factura B', 7:'Nota de débito B', 8:'Nota de crédito B', 11:'Factura C', 12:'Nota de débito C', 13:'Nota de crédito C', 51:'Factura M', 52:'Nota de débito M', 53:'Nota de crédito M' };
@@ -3591,6 +4054,17 @@ function mostrarCargaManual(items, noEnArca) {
   const filas = renderFilasFactura(items.map(it => {
     const nom = it.pdf_nombre || it.pdf || it.nombre || String(it || '');
     const extra = _na.get(titNorm(_sinPrefijoCuit(nom)));
+    // 21/12/2026: las de talonario (C.A.I.) nunca figuran en Mis Comprobantes: se rechazan con ese motivo.
+    const esTalonario = it.tipo_error === 'talonario' || it.talonario === true || !!(extra && extra.talonario);
+    if (esTalonario) {
+      return {
+        archivo: nom,
+        emisor: it.emisor || it.denominacion_emisor || (extra && extra.emisor) || '',
+        total: it.total || it.total_extraido || (extra && extra.total) || '',
+        etiqueta: 'De talonario (C.A.I.)',
+        texto: 'Las de talonario no figuran en ARCA y no se cargan desde la foto: cargala a mano.'
+      };
+    }
     const esNoArca = it.tipo_error === 'no_en_arca' || !!extra;
     if (esNoArca) hayNoArca = true;
     const motivo = String(it.motivo || it.accion_requerida || it.accion || '');
@@ -3679,10 +4153,16 @@ const ESTADO_LABELS = {
 
 // FIX 08/10/2026: aviso fijo al lado de la lista de archivos y del botón "Subir y procesar"
 // (el cartel de arriba de todo quedaba fuera de la vista). Se borra al empezar otra subida.
-function mostrarAvisoSubida(texto) {
+function mostrarAvisoSubida(texto, tipo) {
   const el = document.getElementById('avisoSubida');
   if (!el) return;
   if (!texto) { el.style.display = 'none'; el.textContent = ''; return; }
+  // 21/12/2026: tipo 'ok' = mismo lugar, en verde (aviso de "Solo subir"); sin tipo, como siempre (error).
+  const ok = tipo === 'ok';
+  el.style.color = ok ? 'var(--balances-color-exito)' : 'var(--balances-color-error)';
+  el.style.background = ok ? 'var(--balances-color-exito-fondo)' : 'var(--balances-color-error-fondo)';
+  el.style.borderColor = ok ? 'var(--fac-borde-exito)' : 'var(--fac-borde-error)';
+  el.setAttribute('role', ok ? 'status' : 'alert');
   el.textContent = texto;
   el.style.display = 'block';
   try { el.scrollIntoView({ behavior: _scrollSuave(), block: 'center' }); } catch (e) {}
@@ -3690,16 +4170,25 @@ function mostrarAvisoSubida(texto) {
 
 function buildFileListHTML() {
   return files.map((f,i) => `
-    <div class="file-item">
-      <i class="ti ti-file-type-pdf" style="font-size:16px;color:var(--balances-color-texto-secundario);flex-shrink:0;"></i>
+    <div class="file-item${f._hojas || f._preparando ? ' es-foto' : ''}">
+      ${files.length > 1 ? `<span class="file-num" aria-hidden="true">${i + 1}</span>` : ''}
+      ${f._hojas ? _miniaturaFoto(f._hojas[0], i, 0)
+        : f._preparando ? `<span class="file-thumb sin-foto" aria-hidden="true"><i class="ti ti-photo"></i></span>`
+        : `<i class="ti ti-file-type-pdf" style="font-size:16px;color:var(--balances-color-texto-secundario);flex-shrink:0;"></i>`}
       ${(f.status === 'error' && f.error)
         ? `<div style="flex:1;min-width:0;"><span class="file-name" style="display:block;">${escapeHtml(f.name)}</span><span style="display:block;font-size:12px;color:var(--balances-color-error);line-height:1.4;">${escapeHtml(f.error)}</span></div>`
         : `<span class="file-name">${escapeHtml(f.name)}</span>`}
-      <span class="file-size">${(f.size/1024).toFixed(0)} KB</span>
+      ${_puedeUnirFoto(i) ? `<label class="file-unir"><input type="checkbox" onchange="unirFotoConAnterior(${i})"> Unir con la anterior</label>` : ''}
+      <span class="file-size">${f._hojas && f._hojas.length > 1 ? `${f._hojas.length} hojas · ` : ''}${f._preparando ? '' : `${(f.size/1024).toFixed(0)} KB`}</span>
       ${f._yaProcesadaAviso ? `<span class="badge b-ya_procesada" title="Parece que ya se procesó antes: al procesar se pregunta qué hacer">ya procesada</span>` : ''}
-      <span class="badge b-${f.status}">${ESTADO_LABELS[f.status]||f.status}</span>
-      ${['pending','duplicate','error','verificando'].includes(f.status)?`<button type="button" class="btn-remove" aria-label="Quitar ${escapeHtml(f.name)}" title="Quitar" onclick="removeFile(${i})"><i class="ti ti-x" aria-hidden="true"></i></button>`:''}
-    </div>`).join('');
+      <span class="badge b-${f.status}">${f._preparando ? 'preparando' : (ESTADO_LABELS[f.status]||f.status)}</span>
+      ${['pending','duplicate','error','verificando'].includes(f.status) && !_colaBloqueada()?`<button type="button" class="btn-remove" aria-label="Quitar ${escapeHtml(f.name)}" title="Quitar" onclick="removeFile(${i})"><i class="ti ti-x" aria-hidden="true"></i></button>`:''}
+    </div>${f._hojas ? f._hojas.slice(1).map((h, k) => `
+    <div class="file-item hoja es-foto">
+      ${_miniaturaFoto(h, i, k + 1)}
+      <span class="file-name">Hoja ${k + 2}</span>
+      ${_fotoEditable(f) ? `<label class="file-unir"><input type="checkbox" checked onchange="separarHojaFoto(${i}, ${k + 1})"> Unir con la anterior</label>` : ''}
+    </div>`).join('') : ''}`).join('');
 }
 
 function renderQueue() {
@@ -3743,8 +4232,11 @@ function renderHistory() {
 // ──────────────────────────────────────────────────────────────────────────────
 
 async function addFilesInner(newFiles) {
-  const pdfs = Array.from(newFiles).filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-  if (!pdfs.length) { showAlert('Solo se aceptan archivos PDF.', 'error'); return; }
+  const _lista = Array.from(newFiles);
+  const pdfs = _lista.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+  // 18/12/2026: las fotos (JPG, PNG; HEIC/WEBP si el navegador las lee) se arman como PDF acá mismo.
+  const fotos = _lista.filter(f => !pdfs.includes(f) && _esFoto(f));
+  if (!pdfs.length && !fotos.length) { showAlert('Solo se aceptan PDF o fotos (JPG, PNG).', 'error'); return; }
 
   // FIX 13/10/2026: después de una corrida terminada, el botón "Ver detalle de las facturas" queda
   // visible y renderQueue() lo toma como "hay un proceso en marcha": oculta la zona donde está
@@ -3754,38 +4246,545 @@ async function addFilesInner(newFiles) {
   // cliente, para que los botones vuelvan a verse. Si hay un proceso en marcha no se toca nada.
   if (_resultadoYaMostrado === true && !pollingInterval) resetProcesoUX();
 
+  // 18/12/2026: primero los PDF, igual que siempre (las fotos no los demoran); después las fotos.
   // 26/11/2026: copia en memoria de cada PDF al arrastrarlo. Antes la página leía el archivo de la carpeta
   // recién al subir su tanda: si la persona lo borraba o movía mientras corría la tanda anterior (o lo había
   // arrastrado desde un ZIP sin descomprimir), la tanda siguiente fallaba entera con "Failed to fetch".
   // Tope de 300 MB entre lo ya copiado y lo nuevo, para no llenar la memoria del navegador.
   const LIMITE_COPIA_BYTES = 300 * 1024 * 1024;
-  const _yaCopiado = files.reduce((s, x) => s + (x.file ? (Number(x.size) || 0) : 0), 0);
-  const _aCopiar = pdfs.reduce((s, f) => s + (Number(f.size) || 0), 0);
-  if (_yaCopiado + _aCopiar > LIMITE_COPIA_BYTES) {
-    showAlert(`Son demasiados PDF juntos (${Math.round((_yaCopiado + _aCopiar) / 1048576)} MB). Agregalos en dos veces: primero una parte y, cuando termine, el resto.`, 'error');
-    return;
+  const _copiado = () => files.reduce((s, x) => s + (x.file ? (Number(x.size) || 0) : 0), 0);
+  const _verificaciones = [];
+  let _agregados = 0;
+  if (pdfs.length) {
+    const _yaCopiado = _copiado();
+    const _aCopiar = pdfs.reduce((s, f) => s + (Number(f.size) || 0), 0);
+    if (_yaCopiado + _aCopiar > LIMITE_COPIA_BYTES) {
+      showAlert(`Son demasiados PDF juntos (${Math.round((_yaCopiado + _aCopiar) / 1048576)} MB). Agregalos en dos veces: primero una parte y, cuando termine, el resto.`, 'error');
+      return;
+    }
+    const _copias = [], _noLeidos = [];
+    for (const f of pdfs) {
+      try { _copias.push(new File([await f.arrayBuffer()], f.name, { type: 'application/pdf' })); }
+      catch (e) { _noLeidos.push(f.name); }
+    }
+    if (_noLeidos.length) {
+      showAlert(`No se pudo leer: ${_noLeidos.map(escapeHtml).join(', ')}. Volvé a arrastrarlo desde una carpeta (si estaba en un ZIP, descomprimilo primero).`, 'error');
+    }
+    // ag1-09: mientras se revisa si ya se procesaron, el estado es "verificando" (no "uploading", que es la subida).
+    const nuevosItems = _copias.map(f => ({ name: f.name, size: f.size, file: f, status: clienteSeleccionado ? 'verificando' : 'pending' }));
+    if (nuevosItems.length) {
+      nuevosItems.forEach(it => files.push(it));
+      _agregados += nuevosItems.length;
+      renderQueue();
+      if (clienteSeleccionado) _verificaciones.push(verificarItems(nuevosItems));
+    }
   }
-  const _copias = [], _noLeidos = [];
-  for (const f of pdfs) {
-    try { _copias.push(new File([await f.arrayBuffer()], f.name, { type: 'application/pdf' })); }
-    catch (e) { _noLeidos.push(f.name); }
+  if (fotos.length) {
+    const _deFotos = await _prepararFotos(fotos);
+    const _total = _copiado() + _deFotos.reduce((s, f) => s + (Number(f.size) || 0), 0);
+    if (_deFotos.length && _total > LIMITE_COPIA_BYTES) {
+      showAlert(`Son demasiados archivos juntos (${Math.round(_total / 1048576)} MB). Agregalos en dos veces: primero una parte y, cuando termine, el resto.`, 'error');
+    } else if (_deFotos.length) {
+      _deFotos.forEach(it => { it.status = clienteSeleccionado ? 'verificando' : 'pending'; files.push(it); });
+      _agregados += _deFotos.length;
+      renderQueue();
+      if (clienteSeleccionado) _verificaciones.push(verificarItems(_deFotos));
+    }
   }
-  if (_noLeidos.length) {
-    showAlert(`No se pudo leer: ${_noLeidos.map(escapeHtml).join(', ')}. Volvé a arrastrarlo desde una carpeta (si estaba en un ZIP, descomprimilo primero).`, 'error');
-  }
-  if (!_copias.length) return;
-
-  // ag1-09: mientras se revisa si ya se procesaron, el estado es "verificando" (no "uploading", que es la subida).
-  const nuevosItems = _copias.map(f => ({ name: f.name, size: f.size, file: f, status: clienteSeleccionado ? 'verificando' : 'pending' }));
-  nuevosItems.forEach(it => files.push(it));
-  renderQueue();
+  if (!_agregados) return;
 
   if (!clienteSeleccionado) {
     // ag1-01: quedan en la lista y se revisan al elegir el cliente.
-    showAlert('Elegí el cliente: los PDF quedan en la lista y se revisan al elegirlo.', 'warn');
+    showAlert(`Elegí el cliente: los ${fotos.length ? 'archivos' : 'PDF'} quedan en la lista y se revisan al elegirlo.`, 'warn');
     return;
   }
-  await verificarItems(nuevosItems);
+  await Promise.all(_verificaciones);
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// FOTOS DE FACTURAS (18/12/2026)
+// Cada foto se arma como PDF en la página al agregarla: al servidor le llega un PDF igual que cualquier otro.
+// Ítem de foto en `files`: { name, size, file (el PDF), status, _hojas: [{ blob (JPEG), url, w, h, nombre }] }.
+// "Unir con la anterior" pasa las hojas de una foto al PDF de la fila de arriba; destildar la hoja la separa de nuevo.
+// ──────────────────────────────────────────────────────────────────────────────
+const FOTO_LADO_MAX = 2000;      // px del lado mayor
+const FOTO_CALIDADES = [0.85, 0.7, 0.55];   // JPEG: si la hoja pasa de FOTO_TOPE_BYTES, se prueba la siguiente
+const FOTO_TOPE_BYTES = 1000 * 1000;
+const FOTO_PAGINA_LADO = 842;    // puntos del lado mayor de la hoja (el de una A4), proporcional a la foto
+const PDF_LIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+const PDF_LIB_ESPERA_MS = 20000;
+const PDF_LIB_SRI = 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI';   // la misma de recibos.html
+
+function _esFoto(f) {
+  return /^image\//i.test(f.type || '') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name || '');
+}
+
+// pdf-lib se carga recién con la primera foto (quien sube solo PDF no la descarga).
+let _pdfLibPromesa = null;
+function _cargarPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (!_pdfLibPromesa) {
+    _pdfLibPromesa = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = PDF_LIB_URL;
+      s.integrity = PDF_LIB_SRI;
+      s.crossOrigin = 'anonymous';
+      s.referrerPolicy = 'no-referrer';
+      s.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error('pdf-lib'));
+      s.onerror = () => reject(new Error('pdf-lib'));
+      document.head.appendChild(s);
+      // Si el sitio no responde, no se queda esperando para siempre (sale el aviso de conexión).
+      setTimeout(() => reject(new Error('pdf-lib: tiempo agotado')), PDF_LIB_ESPERA_MS);
+    }).catch(e => { _pdfLibPromesa = null; throw e; });
+  }
+  return _pdfLibPromesa;
+}
+
+// Lee la foto derecha (respeta la orientación con que la guardó el celular), la achica y la pasa a JPEG.
+async function _fotoAHoja(file) {
+  let fuente = null, w = 0, h = 0, liberar = () => {};
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    fuente = bmp; w = bmp.width; h = bmp.height; liberar = () => bmp.close();
+  } catch (e) {
+    // Safari viejo y otros: <img> también aplica la orientación de la foto.
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      fuente = img; w = img.naturalWidth; h = img.naturalHeight;
+    } catch (e2) { fuente = null; }
+    liberar = () => URL.revokeObjectURL(url);
+  }
+  try {
+    if (!fuente || !w || !h) throw new Error('foto ilegible');
+    const esc = Math.min(1, FOTO_LADO_MAX / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * esc)), ch = Math.max(1, Math.round(h * esc));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';   // fondo blanco del papel (un PNG transparente quedaría negro en JPEG)
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(fuente, 0, 0, cw, ch);
+    let blob = null;
+    for (const q of FOTO_CALIDADES) {
+      blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+      if (!blob || blob.size <= FOTO_TOPE_BYTES) break;
+    }
+    if (!blob) throw new Error('foto ilegible');
+    return { blob, url: URL.createObjectURL(blob), w: cw, h: ch };
+  } finally { liberar(); }
+}
+
+// "Foto_AAAAMMDD_HHMMSS.pdf" en hora de Argentina (la de la foto si el celular la informa; si no, la de ahora).
+function _nombreFotoBase(file) {
+  const t = (file && Number(file.lastModified) > 0) ? new Date(file.lastModified) : new Date();
+  const p = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .formatToParts(t).forEach(x => { p[x.type] = x.value; });
+  return `Foto_${p.year}${p.month}${p.day}_${p.hour}${p.minute}${p.second}`;
+}
+// Con _2, _3… si el nombre ya está en la cola o ya se usó en esta sesión (aunque la foto se haya subido o quitado).
+const _nombresFotoUsados = new Set();
+function _nombreFotoUnico(base) {
+  const enCola = new Set(files.map(x => x.name));
+  let n = `${base}.pdf`, k = 2;
+  while (enCola.has(n) || _nombresFotoUsados.has(n)) n = `${base}_${k++}.pdf`;
+  _nombresFotoUsados.add(n);
+  return n;
+}
+
+async function _pdfDeHojas(hojas, nombre) {
+  const { PDFDocument } = await _cargarPdfLib();
+  const doc = await PDFDocument.create();
+  for (const h of hojas) {
+    const img = await doc.embedJpg(new Uint8Array(await h.blob.arrayBuffer()));
+    const esc = FOTO_PAGINA_LADO / Math.max(h.w, h.h);
+    const pw = h.w * esc, ph = h.h * esc;
+    doc.addPage([pw, ph]).drawImage(img, { x: 0, y: 0, width: pw, height: ph });
+  }
+  return new File([await doc.save()], nombre, { type: 'application/pdf' });
+}
+
+// Arma los ítems de las fotos. Mientras tanto se ven en la cola como "preparando" y "Subir y procesar" espera.
+async function _prepararFotos(fotos) {
+  const marcas = fotos.map(f => ({ name: f.name, size: f.size, status: 'verificando', _temp: true, _preparando: true }));
+  marcas.forEach(m => files.push(m));
+  renderQueue();
+  const listos = [], ilegibles = [];
+  let sinPdf = false;
+  try {
+    for (const f of fotos) {
+      let hoja;
+      const sigue = () => files.includes(marcas[fotos.indexOf(f)]);   // false si la quitaron mientras se preparaba
+      try { hoja = await _fotoAHoja(f); } catch (e) { if (sigue()) ilegibles.push(f.name); continue; }
+      if (!sigue()) { URL.revokeObjectURL(hoja.url); continue; }
+      hoja.nombre = _nombreFotoUnico(_nombreFotoBase(f));
+      try {
+        const pdf = await _pdfDeHojas([hoja], hoja.nombre);
+        listos.push({ name: hoja.nombre, size: pdf.size, file: pdf, status: 'pending', _hojas: [hoja], _marca: marcas[fotos.indexOf(f)] });
+      } catch (e) {
+        URL.revokeObjectURL(hoja.url);
+        sinPdf = marcas.some(m => files.includes(m));   // queda alguna sin quitar
+        break;   // sin pdf-lib no sale ninguna: no se espera otra vez por cada foto
+      }
+    }
+  } finally {
+    for (let i = listos.length - 1; i >= 0; i--) {
+      if (!files.includes(listos[i]._marca)) { listos[i]._hojas.forEach(h => URL.revokeObjectURL(h.url)); listos.splice(i, 1); }
+      else delete listos[i]._marca;
+    }
+    files = files.filter(x => !marcas.includes(x));
+    renderQueue();
+  }
+  const avisos = ilegibles.map(n => `No se pudo leer la foto ${escapeHtml(n)}. Sacala de nuevo o elegila como JPG.`);
+  if (sinPdf) avisos.push('No se pudieron preparar las fotos. Revisá la conexión y volvé a agregarlas.');
+  if (avisos.length) showAlert(avisos.join('<br>'), 'error');
+  return listos;
+}
+
+// Solo filas que todavía no se mandaron (pendientes) y nunca mientras corre "Subir y procesar":
+// si no, una foto unida durante la subida se mandaba sola y además como hoja de la anterior.
+function _colaBloqueada() { return !!(uploading || window.__holistorBucleTandas); }
+function _fotoEditable(f) { return !!f && !!f._hojas && f.status === 'pending' && !_colaBloqueada(); }
+// "Unir con la anterior" va desde la segunda foto, si la fila de arriba también es una foto sin subir.
+function _puedeUnirFoto(i) { return i > 0 && _fotoEditable(files[i]) && _fotoEditable(files[i - 1]); }
+
+function _miniaturaFoto(h, i, k) {
+  return `<button type="button" class="file-thumb" onclick="verFotoGrande(${i}, ${k})" aria-label="Ver la foto${k ? ` (hoja ${k + 1})` : ''} en grande"><img src="${escapeHtml(h.url)}" alt=""></button>`;
+}
+
+function verFotoGrande(i, k) {
+  const f = files[i], h = f && f._hojas && f._hojas[k];
+  if (!h) return;
+  const fondo = crearFondoVentana('fotoGrandeFondo', 10001);
+  fondo.innerHTML = `<div class="card foto-grande"><img src="${escapeHtml(h.url)}" alt="Foto de ${escapeHtml(f.name)}">
+    <div class="foto-grande-pie"><span id="fotoGrandeTexto" class="file-name">${escapeHtml(f.name)}${f._hojas.length > 1 ? ` · hoja ${k + 1} de ${f._hojas.length}` : ''}</span>
+    <button type="button" class="btn-secondary" id="btnFotoGrandeCerrar">Cerrar</button></div></div>`;
+  document.body.appendChild(fondo);
+  const cerrar = () => cerrarVentana(fondo);
+  document.getElementById('btnFotoGrandeCerrar').addEventListener('click', cerrar);
+  fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(); });
+  prepararVentana(fondo, { describe: 'fotoGrandeTexto', inicial: document.getElementById('btnFotoGrandeCerrar'), alEscape: cerrar });
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// CÁMARA EN LA PÁGINA (18/12/2026)
+// "Sacar fotos" abre la cámara de atrás acá mismo: se sacan todas las facturas seguidas, "Listo" las muestra
+// en miniatura para revisarlas y "Enviar facturas" las suma a la cola con addFiles (cada una se arma como PDF
+// igual que una foto elegida) y arranca "Subir y procesar". Si la cámara no abre, se usa la del celular.
+// ──────────────────────────────────────────────────────────────────────────────
+const CAM_LADO_IDEAL = 2560;   // px de ancho pedidos (después _fotoAHoja la deja en FOTO_LADO_MAX)
+const CAM_LADO_MIN = 1280;     // con menos, la del celular saca mejores fotos
+let _cam = null;               // { fondo, video, stream, fotos: [{ file, url, listo }], modo: 'camara' | 'revision', error, enHistorial }
+let _camSinCamara = false;     // sin permiso, sin cámara o con poca resolución: se va directo a la del celular
+let _camAvisada = false;       // el aviso de "se usa la del celular" sale una sola vez
+let _camEnviando = false;      // mientras se suman a la cola las fotos enviadas, la cámara no se vuelve a abrir
+let _camVolviendo = 0;         // hora del history.back() del cierre: hasta que llegue, no se abre otra (se llevaría su paso)
+
+function _camFotos(n) { return n === 1 ? '1 foto' : `${n} fotos`; }
+
+function _camUsarDelCelular() {
+  if (!_camAvisada) showAlert('No se pudo abrir la cámara: se usa la del celular, de a una foto.', 'warn');
+  _camAvisada = true;
+  document.getElementById('fotoInput').click();
+}
+
+function abrirCamara() {
+  if (_cam || _camEnviando || _colaBloqueada() || Date.now() - _camVolviendo < 1000) return;
+  if (_camSinCamara || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { _camUsarDelCelular(); return; }
+  const fondo = document.createElement('div');
+  fondo.className = 'cam-fondo';
+  fondo.tabIndex = -1;
+  fondo.setAttribute('aria-label', 'Cámara');
+  document.body.appendChild(fondo);
+  _cam = { fondo, video: null, stream: null, fotos: [], modo: 'camara', error: '', enHistorial: false };
+  // "Atrás" del navegador (o el gesto de Android) cierra la cámara como la X: se agrega un paso al historial.
+  try { history.pushState({ camara: 1 }, '', location.href); _cam.enHistorial = true; } catch (e) {}
+  fondo.addEventListener('click', _camClic);
+  prepararVentana(fondo, { describe: 'camContador', alEscape: _camCerrarPreguntando });
+  const c = _cam;
+  _camEncender(c).then(r => {
+    if (r === 'ok' || _cam !== c) return;
+    // Sin permiso o sin resolución suficiente no se vuelve a probar; una falla pasajera, sí (en el próximo toque).
+    if (r === 'negada' || r === 'poca') _camSinCamara = true;
+    _camCerrar();
+    _camUsarDelCelular();
+  });
+}
+
+// Prende la cámara de atrás y la muestra. Devuelve 'ok', 'negada' (sin permiso), 'poca' (resolución) o 'falla'.
+async function _camEncender(c) {
+  c.modo = 'camara'; c.error = '';
+  _camRender();
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: CAM_LADO_IDEAL }, height: { ideal: CAM_LADO_IDEAL * 3 / 4 } } });
+    if (_cam !== c || c.modo !== 'camara') { stream.getTracks().forEach(t => t.stop()); return 'ok'; }   // la cerraron mientras abría
+    const v = c.video;
+    v.srcObject = stream;
+    c.stream = stream;
+    await v.play();
+    if (!v.videoWidth) await new Promise(r => v.addEventListener('loadedmetadata', r, { once: true }));
+    if (Math.max(v.videoWidth, v.videoHeight) < CAM_LADO_MIN) throw new Error('poca');
+    // Si el celular corta la cámara, las fotos quedan en la revisión.
+    stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (_cam === c && c.modo === 'camara') _camListo(); }));
+    if (_cam === c) _camRender();
+    return 'ok';
+  } catch (e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (c.stream === stream) c.stream = null;
+    if (c.video) c.video.srcObject = null;
+    if (e && e.message === 'poca') return 'poca';
+    return (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) ? 'negada' : 'falla';
+  }
+}
+
+function _camApagar(c) {
+  if (c.stream) c.stream.getTracks().forEach(t => t.stop());
+  c.stream = null;
+  if (c.video) c.video.srcObject = null;
+}
+
+function _camCerrar() {
+  const c = _cam;
+  if (!c) return;
+  _cam = null;
+  _camApagar(c);
+  c.fotos.forEach(f => { f.descartada = true; if (f.url) URL.revokeObjectURL(f.url); });
+  cerrarVentana(c.fondo);
+  // Se saca el paso que agregó la cámara (si sigue arriba), para que "Atrás" no quede sin efecto una vez.
+  if (c.enHistorial && history.state && history.state.camara) { _camVolviendo = Date.now(); history.back(); }
+}
+
+async function _camCerrarPreguntando() {
+  const c = _cam;
+  if (!c || c.preguntando) return;
+  if (c.fotos.length) {
+    c.preguntando = true;
+    const pr = ventanaConfirmar(`¿Descartar ${_camFotos(c.fotos.length)}?`, 'Descartar', 'Volver');
+    document.querySelectorAll('#ventanaConfirmarTexto ~ div [data-r]').forEach(b => { b.style.minHeight = '44px'; });
+    const si = await pr;
+    c.preguntando = false;
+    if (!si || _cam !== c) return;
+  }
+  _camCerrar();
+}
+
+// "Atrás" con la cámara abierta: se vuelve a poner el paso (así otro "Atrás" no sale de la página) y se hace lo de la X.
+window.addEventListener('popstate', () => {
+  _camVolviendo = 0;
+  const c = _cam;
+  if (!c || !c.enHistorial || (history.state && history.state.camara)) return;
+  try { history.pushState({ camara: 1 }, '', location.href); } catch (e) { c.enHistorial = false; }
+  _camCerrarPreguntando();
+});
+// Al ocultar la página (otra app, otra pestaña, pantalla bloqueada) se apaga la cámara y las fotos quedan en la revisión.
+function _camAlOcultar(e) { if (_cam && _cam.modo === 'camara' && (document.hidden || e.type === 'pagehide')) _camListo(); }
+document.addEventListener('visibilitychange', _camAlOcultar);
+window.addEventListener('pagehide', _camAlOcultar);
+
+function _camRender(foco) {
+  const c = _cam;
+  if (!c) return;
+  const n = c.fotos.length;
+  c.fondo.classList.toggle('revision', c.modo === 'revision');
+  const arriba = (texto) => `<div class="cam-arriba"><button type="button" class="cam-cerrar" data-cam="cerrar" aria-label="Cerrar la cámara"><i class="ti ti-x" aria-hidden="true"></i></button>
+    <span class="cam-contador" id="camContador" role="status">${texto}</span><span></span></div>`;
+  if (c.modo === 'camara') {
+    const lista = !!c.stream;
+    const ultima = c.fotos[n - 1];
+    c.fondo.innerHTML = arriba(lista ? _camFotos(n) : 'Abriendo la cámara…') +
+      `<div class="cam-abajo"><button type="button" class="cam-ultima" data-cam="listo" aria-label="Revisar las fotos"${ultima && ultima.url ? '' : ' disabled'}>${ultima && ultima.url ? `<img src="${escapeHtml(ultima.url)}" alt="">` : ''}</button>
+      <button type="button" class="cam-disparo" data-cam="disparar" aria-label="Sacar foto"${lista ? '' : ' disabled'}></button>
+      <button type="button" class="btn-primary cam-listo" data-cam="listo">Listo</button></div>`;
+    if (!c.video) {
+      c.video = document.createElement('video');
+      c.video.className = 'cam-video';
+      c.video.muted = true;
+      c.video.playsInline = true;
+      c.video.setAttribute('playsinline', '');
+    }
+    c.fondo.insertBefore(c.video, c.fondo.lastElementChild);
+    if (lista) c.video.play().catch(() => {});
+    if (document.activeElement === document.body || !c.fondo.contains(document.activeElement)) c.fondo.querySelector(lista ? '.cam-disparo' : '.cam-cerrar').focus({ preventScroll: true });
+  } else {
+    c.fondo.innerHTML = arriba(n ? _camFotos(n) : 'Sin fotos') +
+      `<div class="cam-revision">${n ? `<div class="cam-grilla">${c.fotos.map((f, i) => `<div class="cam-mini">
+        <button type="button" class="cam-mini-ver" data-cam="ver" data-i="${i}" aria-label="Ver la foto ${i + 1} en grande"><img src="${escapeHtml(f.url)}" alt=""></button>
+        <span class="cam-mini-num" aria-hidden="true">${i + 1}</span>
+        <button type="button" class="cam-mini-quitar" data-cam="quitar" data-i="${i}" aria-label="Descartar la foto ${i + 1}"><i class="ti ti-x" aria-hidden="true"></i></button></div>`).join('')}</div>`
+        : '<div class="cam-vacia">No quedan fotos.</div>'}
+      ${c.error ? `<div class="cam-vacia">${escapeHtml(c.error)}</div>` : ''}</div>
+      <div class="cam-pie"><button type="button" class="btn-secondary" data-cam="mas"${_camSinCamara ? ' disabled' : ''}><i class="ti ti-camera" aria-hidden="true"></i> Sacar más</button>
+      <button type="button" class="btn-secondary" data-cam="solosubir"${n ? '' : ' disabled'}><i class="ti ti-cloud-upload" aria-hidden="true"></i> Solo subir</button>
+      <button type="button" class="btn-primary" data-cam="enviar"${n ? '' : ' disabled'}><i class="ti ti-upload" aria-hidden="true"></i> Enviar facturas</button></div>`;
+    const el = (foco && c.fondo.querySelector(foco)) || c.fondo.querySelector('[data-cam="enviar"]:not(:disabled)') || c.fondo.querySelector('[data-cam="mas"]:not(:disabled)') || c.fondo.querySelector('.cam-cerrar');
+    el.focus({ preventScroll: true });
+  }
+}
+
+function _camClic(e) {
+  const b = e.target.closest && e.target.closest('[data-cam]');
+  const c = _cam;
+  if (!b || !c || b.disabled) return;
+  const i = Number(b.dataset.i);
+  switch (b.dataset.cam) {
+    case 'cerrar': _camCerrarPreguntando(); break;
+    case 'disparar': _camDisparar(); break;
+    case 'listo': _camListo(); break;
+    case 'ver': _camVerGrande(i); break;
+    case 'quitar': {
+      const [f] = c.fotos.splice(i, 1);
+      if (f) URL.revokeObjectURL(f.url);
+      // El foco queda en la X de la foto que pasó a ese lugar (o la anterior, si era la última).
+      const j = Math.min(i, c.fotos.length - 1);
+      _camRender(j >= 0 ? `.cam-mini-quitar[data-i="${j}"]` : '');
+      break;
+    }
+    case 'mas':
+      _camEncender(c).then(r => {
+        if (r === 'ok' || _cam !== c) return;
+        if (r === 'negada' || r === 'poca') _camSinCamara = true;
+        c.modo = 'revision';
+        c.error = 'No se pudo abrir la cámara.';
+        _camRender();
+      });
+      break;
+    case 'enviar': _camEnviar(); break;
+    case 'solosubir': _camEnviar(true); break;   // 18/12/2026
+  }
+}
+
+// Saca el cuadro que se ve en ese momento. Se pueden sacar varias seguidas (cada toque toma su cuadro).
+// Se guarda solo el JPEG comprimido: el lienzo del cuadro se vacía apenas se arma (iPhone tiene poca memoria para lienzos).
+function _camDisparar() {
+  const c = _cam;
+  const v = c && c.video;
+  if (!c || c.modo !== 'camara' || !c.stream || !v.videoWidth) return;
+  const cv = document.createElement('canvas');
+  cv.width = v.videoWidth; cv.height = v.videoHeight;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  ctx.drawImage(v, 0, 0, cv.width, cv.height);
+  v.classList.add('destello');
+  setTimeout(() => v.classList.remove('destello'), 60);
+  const t = Date.now();
+  const foto = { file: null, url: '', listo: null, descartada: false };
+  c.fotos.push(foto);   // el lugar se toma ya: el orden es el de los toques
+  foto.listo = new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)).then(blob => {
+    cv.width = 0; cv.height = 0;
+    if (!blob || foto.descartada) { const k = c.fotos.indexOf(foto); if (k >= 0) c.fotos.splice(k, 1); return; }
+    foto.file = new File([blob], `camara_${t}.jpg`, { type: 'image/jpeg', lastModified: t });
+    foto.url = URL.createObjectURL(blob);
+    if (_cam !== c || c.modo !== 'camara') return;
+    const cont = document.getElementById('camContador');
+    if (cont) cont.textContent = _camFotos(c.fotos.filter(f => f.file).length);
+    const ult = c.fondo.querySelector('.cam-ultima');
+    if (ult && c.fotos[c.fotos.length - 1] === foto) { ult.disabled = false; ult.innerHTML = `<img src="${escapeHtml(foto.url)}" alt="">`; }
+  });
+}
+
+// Espera a que se terminen de guardar los disparos (los que se tocaron justo antes de "Listo" o "Enviar").
+function _camEsperarDisparos(c) { return Promise.all(c.fotos.map(f => f.listo)); }
+
+async function _camListo() {
+  const c = _cam;
+  if (!c || c.modo === 'revision') return;
+  c.modo = 'revision';   // ya no se dispara más
+  _camApagar(c);
+  await _camEsperarDisparos(c);
+  if (_cam !== c) return;
+  if (!c.fotos.length) { _camCerrar(); return; }
+  _camRender();
+}
+
+function _camVerGrande(i) {
+  const f = _cam && _cam.fotos[i];
+  if (!f || !f.url) return;
+  const fondo = crearFondoVentana('camFotoGrandeFondo', 10001);
+  fondo.innerHTML = `<div class="card foto-grande"><img src="${escapeHtml(f.url)}" alt="Foto ${i + 1}">
+    <div class="foto-grande-pie"><span id="camFotoGrandeTexto" class="file-name">Foto ${i + 1} de ${_cam.fotos.length}</span>
+    <button type="button" class="btn-secondary" id="btnCamFotoGrandeCerrar" style="min-height:44px;">Cerrar</button></div></div>`;
+  document.body.appendChild(fondo);
+  const cerrar = () => {
+    cerrarVentana(fondo);
+    const b = _cam && _cam.fondo.querySelector(`.cam-mini-ver[data-i="${i}"]`);   // el foco vuelve a la miniatura
+    if (b) b.focus({ preventScroll: true });
+  };
+  document.getElementById('btnCamFotoGrandeCerrar').addEventListener('click', cerrar);
+  fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(); });
+  prepararVentana(fondo, { describe: 'camFotoGrandeTexto', inicial: document.getElementById('btnCamFotoGrandeCerrar'), alEscape: cerrar });
+}
+
+// Las fotos van a la cola como si se hubieran elegido y arranca "Subir y procesar": si falta el cliente
+// o el Excel de ARCA, quedan en la lista y sale el mismo aviso de "Subir y procesar".
+// 18/12/2026: con soloSubir arranca "Solo subir" (sin procesar ni pedir el Excel; se procesa después en la compu).
+async function _camEnviar(soloSubir) {
+  const c = _cam;
+  if (!c || c.enviando) return;
+  c.enviando = true;
+  await _camEsperarDisparos(c);
+  if (_cam !== c) return;
+  const nuevas = c.fotos.filter(f => f.file).map(f => f.file);
+  if (!nuevas.length) { c.enviando = false; _camRender(); return; }
+  const btn = document.getElementById('btnSacarFoto');
+  _camEnviando = true;
+  btn.disabled = true;
+  _camCerrar();
+  const antes = new Set(files);
+  try { await addFiles(nuevas); }
+  finally { _camEnviando = false; btn.disabled = _colaBloqueada(); }
+  if (!files.some(f => !antes.has(f) && f._hojas)) return;
+  if (_colaBloqueada()) { showAlert(`Las fotos quedaron en la lista: tocá "${soloSubir ? 'Solo subir' : 'Subir y procesar'}" cuando termine.`, 'info'); return; }
+  // Sin cliente sale un solo aviso (el de "Subir y procesar"), no además el cartel de la lista.
+  if (!clienteSeleccionado) document.getElementById('alert').style.display = 'none';
+  if (soloSubir === true) subirSinProcesar(); else handleSubir();
+}
+
+// Rearma el PDF de una fila de fotos después de unir o separar hojas. Mientras tanto la fila
+// queda en "verificando" (así "Subir y procesar" espera) y después vuelve al estado que tenía.
+async function _rearmarPdfFoto(it, antes) {
+  it.status = 'verificando';
+  try {
+    it.file = await _pdfDeHojas(it._hojas, it.name);
+    it.size = it.file.size;
+    it._yaProcesadaAviso = false;   // es un PDF nuevo
+  } catch (e) {
+    it.status = 'error'; it.rechazado = true;
+    it.error = 'No se pudo armar el PDF de las fotos. Quitala y volvé a agregarla.';
+  }
+  if (it.status === 'verificando') it.status = antes || 'pending';
+}
+
+async function unirFotoConAnterior(i) {
+  if (!_puedeUnirFoto(i)) { renderQueue(); return; }
+  const it = files[i], ant = files[i - 1];
+  const antes = ant.status;
+  ant._hojas.push(...it._hojas);
+  files.splice(i, 1);
+  const pr = _rearmarPdfFoto(ant, antes);
+  renderQueue();
+  await pr;
+  renderQueue();
+}
+
+// Destildar "Unir con la anterior" en la hoja k: esa hoja (y las que siguen) vuelven a ser otra factura.
+async function separarHojaFoto(i, k) {
+  const it = files[i];
+  if (!_fotoEditable(it) || !(k > 0 && k < it._hojas.length)) { renderQueue(); return; }
+  const antes = it.status;
+  const resto = it._hojas.splice(k);
+  // Vuelve con el nombre que tenía esa foto (es suyo: quedó reservado en la sesión), salvo que esté en la cola.
+  const propio = resto[0].nombre && !files.some(x => x.name === resto[0].nombre) ? resto[0].nombre : null;
+  const nombre = propio || _nombreFotoUnico(String(resto[0].nombre || _nombreFotoBase(null) + '.pdf').replace(/\.pdf$/i, ''));
+  const nuevo = { name: nombre, size: 0, file: null, status: 'pending', _hojas: resto };
+  files.splice(i + 1, 0, nuevo);
+  const pr = Promise.all([_rearmarPdfFoto(it, antes), _rearmarPdfFoto(nuevo, 'pending')]);
+  renderQueue();
+  await pr;
+  renderQueue();
 }
 
 // Revisa (por la huella del archivo) si cada PDF ya se procesó antes para este cliente y período.
@@ -3920,6 +4919,7 @@ function incluirIgual(i) {
 
 // ag1-08: "Quitar pendientes" saca también los que no se pudieron subir.
 function clearPending() {
+ if (_colaBloqueada()) return;   // 18/12/2026: durante la subida la cola no se toca (evita el aviso falso de "no se pudo subir")
  files = files.filter(f => f.status !== 'pending' && f.status !== 'error');
  renderQueue();
 }
@@ -3929,15 +4929,30 @@ function clearPending() {
 // ──────────────────────────────────────────────────────────────────────────────
 function setUploadControlsDisabled(disabled) {
   if (!disabled && window.__holistorBucleTandas) return;   // 17/11/2026 (hallazgo 11): bloqueados hasta que termine el bucle de tandas
-    ['btnSubir', 'btnProcesar', 'selCliente', 'selMes', 'selAnio'].forEach(id => {
+    ['btnSubir', 'btnSoloSubir', 'btnProcesar', 'selCliente', 'selMes', 'selAnio', 'btnSacarFoto', 'btnBuscarEsperando'].forEach(id => {   // 18/12/2026: "Sacar fotos" y "Solo subir" también (la cola está bloqueada)
     const el = document.getElementById(id);
     if (el) el.disabled = disabled;
   });
 }
 
+// 21/12/2026: antes de reintentar una subida se mira si el archivo ya llegó a Drive (la respuesta se pudo perder
+// por un corte de señal aunque la subida haya funcionado). Cuenta solo un archivo con el mismo nombre creado
+// desde que empezó esta subida (2 min de margen por la hora del celular), para no confundirlo con uno viejo.
+async function _yaLlegoADrive(nombre, desdeMs) {
+  try {
+    const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
+    const d = await jsonSeguro(r);
+    if (!r.ok || d.ok !== true || !Array.isArray(d.archivos)) return false;
+    const limite = desdeMs - 120000;
+    return d.archivos.some(a => a && a.nombre === nombre && Date.parse(a.subido) >= limite);
+  } catch (e) { return false; }
+}
+
 async function subirUnPDF(item) {
   const fd = new FormData();
-  fd.append('file', item.file, _sinPrefijoCuit(item.name) || item.name);   // 16/12/2026: sin "CUIT__" repetido
+  const nombreSubida = _sinPrefijoCuit(item.name) || item.name;
+  const inicioSubida = Date.now();
+  fd.append('file', item.file, nombreSubida);   // 16/12/2026: sin "CUIT__" repetido
   fd.append('cliente_cuit', clienteSeleccionado.cuit);
   fd.append('cliente_nombre', clienteSeleccionado.nombre || '');
   fd.append('mes', String(periodo.mes));
@@ -3978,6 +4993,10 @@ async function subirUnPDF(item) {
         const esperaMs = ESPERAS_ENTRE_INTENTOS_MS[intento - 1];
         logProceso(`Intento ${intento}/${INTENTOS_MAX} de subir ${item.name} falló (${err.message}). Reintentando en ${Math.round(esperaMs / 1000)} s...`);
         await sleep(esperaMs);
+        if (await _yaLlegoADrive(nombreSubida, inicioSubida)) {
+          logProceso(`${item.name} ya estaba en Drive: la subida había funcionado aunque no llegó la respuesta. No se vuelve a mandar.`);
+          return { ok: true, ya_estaba_en_drive: true };
+        }
       }
     }
   }
@@ -4013,6 +5032,8 @@ async function startUpload() {
   if (uploading || window.__holistorBucleTandas) return;
   window.__holistorBucleTandas = true;
   setUploadControlsDisabled(true);
+  ocultarEsperando();   // 18/12/2026: la corrida procesa también las que estaban esperando en Drive
+  renderQueue();   // 18/12/2026: la cola queda sin "Quitar" ni "Unir con la anterior" mientras corre
   try {
     await _startUploadTandas();
   } finally {
@@ -4021,6 +5042,7 @@ async function startUpload() {
     if (!pollingInterval) detenerCountdown();
     actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre
     mostrarColaSiQuedan();   // ag1-08
+    setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
   }
 }
 
@@ -4107,6 +5129,7 @@ async function _startUploadTandas() {
     const SUBIDAS_A_LA_VEZ = 3;
     let _proxSubida = 0, _cortarSubida = false, _corteClave = false;
     const _subirItem = async (item) => {
+      if (!files.includes(item)) return;   // 18/12/2026: resguardo, ya no está en la cola (quitado o unido a otra foto)
       try {
         item.status = 'uploading';
         renderQueue();
@@ -4395,9 +5418,7 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
 
   function formatearFecha(iso) {
     if (!iso) return '';
-    try {
-      return new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    } catch(e) { return iso; }
+    return fechaHoraAR(iso) || String(iso);   // 21/12/2026: acepta microsegundos y usa hora de Argentina
   }
 
   const nYa = yaProcesadas.length;
@@ -4426,11 +5447,20 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
   // Listas separadas: "ya procesadas" (se pueden reprocesar) y "repetidas en el lote" (se descartan solas).
   const visYa = visibles.filter(f => f.tipo === 'ya');
   const visDup = visibles.filter(f => f.tipo === 'dup');
-  const _imp = f => (f.total !== undefined && f.total !== null && f.total !== '') ? `$ ${escapeHtml(formatoImporte(f.total))}` : '';
+  // 21/12/2026: importe con formato ("115789.92" -> "115.789,92") y fecha de la factura (del Excel de ARCA cargado);
+  // si no está en el Excel, la fecha en que se procesó, dicha así.
+  const _imp = f => (f.total !== undefined && f.total !== null && f.total !== '') ? `$ ${escapeHtml(_importeLegible(f.total))}` : '';
+  const _regs = (_ultimoExcelParseado && Array.isArray(_ultimoExcelParseado.registros)) ? _ultimoExcelParseado.registros : [];
+  const _fechaDe = f => {
+    const r = f.clave ? _regs.find(x => x && x.clave === f.clave) : null;
+    if (r && r.fecha) return fechaFacturaAR(r.fecha);
+    const pe = formatearFecha(f.procesada_en);
+    return pe ? `procesada el ${pe}` : '';
+  };
   const filasYa = visYa.map(f => `
     <div class="concil-row">
       <span class="concil-denom">${escapeHtml(f.emisor || f.pdf || '')}</span>
-      <span class="concil-total">${_imp(f)}${_imp(f) && f.procesada_en ? ' · ' : ''}${escapeHtml(formatearFecha(f.procesada_en))}</span>
+      <span class="concil-total">${_imp(f)}${_imp(f) && _fechaDe(f) ? ' · ' : ''}${escapeHtml(_fechaDe(f))}</span>
     </div>`).join('');
   const filasDup = visDup.map(f => `
     <div class="concil-row">
@@ -4438,7 +5468,7 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
       <span class="concil-total">${_imp(f) ? _imp(f) + ' · ' : ''}mismo archivo</span>
     </div>`).join('');
   const bloqueYa = nYa > 0 ? `
-      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Importe · fecha</span></div>
+      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Importe · fecha de la factura</span></div>
       ${filasYa}` : '';
   const bloqueDup = nDup > 0 ? `
       <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:10px 0 2px;">Subidas dos veces (${nDup}) · se descartan solas</div>
@@ -4582,6 +5612,7 @@ async function procesarAhoraConEspera() {
   }
   _otraSesionActiva = false;
   mostrarBotonProcesarDrive(false);
+  ocultarEsperando();   // 18/12/2026
   _procesandoDrive = true;
   _contextoN = null;
   _corridaVencida = false;
@@ -4602,6 +5633,7 @@ async function procesarAhoraConEspera() {
     _procesandoDrive = false;
     if (!pollingInterval) detenerCountdown();
     actualizarModoProceso();   // el bloque vuelve siempre
+    setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
   }
   if (ok) return;
   // No terminó bien: el botón vuelve con lo que hay que hacer (nunca se reintenta solo).
@@ -4648,6 +5680,7 @@ function actualizarPeriodo(sinConsultaPrn) {
     // 17/11/2026 (hallazgo 31): cambiar el período a mano limpia el resultado del período anterior.
     if (sinConsultaPrn !== true && !uploading && !pollingInterval) resetProcesoUX();
     if (sinConsultaPrn !== true) consultarUltimoPrn(); // cartel "Tenés un PRN listo"
+    if (sinConsultaPrn !== true) consultarEsperando();   // 18/12/2026: vuelve a marcar las que son de otro período
   }
 }
 
@@ -4678,7 +5711,7 @@ function pintarZonaExcelSegunPeriodo() {
   } else {
     zone.classList.remove('otro-periodo');
     zone.classList.add('loaded');
-    ezCache.ezSub.textContent = `${_registroCantidadGuardada} comprobantes · Registro guardado ✓`;
+    ezCache.ezSub.textContent = `${_registroCantidadGuardada} comprobantes${_registroRangoTexto} · Registro guardado ✓`;
     ezCache.ezAction.textContent = '';
   }
 }
@@ -4716,6 +5749,14 @@ function initApp() {
 
   ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evt => {
     dropZone.addEventListener(evt, (e) => e.preventDefault());
+  });
+  // 18/12/2026: "Sacar fotos" (solo se ve en pantallas táctiles) abre la cámara en la página (abrirCamara);
+  // si no se puede, la del celular (fotoInput, de a una foto). Cada foto se suma a la cola.
+  const fotoInput = document.getElementById('fotoInput');
+  document.getElementById('btnSacarFoto').addEventListener('click', abrirCamara);
+  fotoInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files.length) addFiles(e.target.files);
+    e.target.value = '';
   });
   dropZone.addEventListener('dragover', () => dropZone.classList.add('dragover'));
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
@@ -4795,7 +5836,7 @@ console.log('Holistor uploader inline JS cargado OK');
   function periodoActual(){ const mes=qs('selMes')?.value||''; const anio=qs('selAnio')?.value||''; return anio && mes ? `${anio}-${String(mes).padStart(2,'0')}` : ''; }
   function clienteActual(){ return qs('selCliente')?.value || ''; }
   function keyActual(body){ return String(body?.cliente_cuit || clienteActual() || '') + '|' + String(body?.periodo || periodoActual() || ''); }
-  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled; }); }
+  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnSoloSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled; }); }
   function jsonResponse(obj){ return new Response(JSON.stringify(obj), { status:200, headers:{'Content-Type':'application/json'} }); }
   // Hook para que el timeout de iniciarPolling() (definido en el otro bloque
   // <script>, fuera de esta IIFE, sin acceso a `state`) pueda liberar el

@@ -3838,7 +3838,7 @@ function buildNaSection(noEnArca) {
   const rows = noEnArca.slice(0,150).map(it => {
     const _url = _drivePorNombre(it.pdf || '');
     const _link = _url ? ` <a href="${escapeHtml(_url)}" target="_blank" rel="noopener" style="font-size:12px;white-space:nowrap;">Ver PDF</a>` : '';
-    return `<div class="concil-row"><span class="concil-denom">${escapeHtml(it.emisor||_sinPrefijoCuit(it.pdf||''))}</span><span class="concil-total">${escapeHtml(importeLegible(it.total))}</span>${_link}</div>`;
+    return `<div class="concil-row"><span class="concil-denom">${escapeHtml(it.emisor||_sinPrefijoCuit(it.pdf||''))}</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span>${_link}</div>`;
   }).join('');
   const _carpeta = (typeof CARPETA_NO_EN_ARCA_URL === 'string' && CARPETA_NO_EN_ARCA_URL) ? ` <a href="${escapeHtml(CARPETA_NO_EN_ARCA_URL)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="font-size:12px;font-weight:normal;white-space:nowrap;">Abrir carpeta en Drive</a>` : '';
   return `<div class="concil-section" id="concilNoEnArca"><div class="concil-head"><i class="ti ti-clock-pause concil-icon ci-warn"></i><span class="concil-title">Omitidas del PRN — no figuran en ARCA. Cargar a mano en Holistor${_carpeta}</span><span class="concil-badge cb-warn">${noEnArca.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${noEnArca.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
@@ -3846,13 +3846,13 @@ function buildNaSection(noEnArca) {
 
 function buildYpSection(yaProcesadas) {
   if (!yaProcesadas.length) return '';   // ag1-12
-  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(_textoProcesadaEn(it))}</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(_textoProcesadaEn(it))}</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span></div>`).join('');
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-history concil-icon ci-ok"></i><span class="concil-title">Salteadas en esta corrida — ya estaban procesadas</span><span class="concil-badge cb-ok">${yaProcesadas.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${yaProcesadas.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
 function buildDupSection(duplicadosEnLote) {
   if (!duplicadosEnLote.length) return '';   // ag1-12
-  const rows = duplicadosEnLote.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(it.pdf||'')} — mismo comprobante que otro archivo de este lote</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = duplicadosEnLote.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(it.pdf||'')} — mismo comprobante que otro archivo de este lote</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span></div>`).join('');
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-copy concil-icon ci-warn"></i><span class="concil-title">Duplicado dentro de este mismo lote</span><span class="concil-badge cb-warn">${duplicadosEnLote.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${duplicadosEnLote.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
@@ -3961,7 +3961,7 @@ function renderFilasFactura(filas) {
     const archivo = _sinPrefijoCuit(f.archivo || '');
     const titulo = f.emisor || archivo || 'Sin nombre';
     const url = _drivePorNombre(f.archivo || '');
-    const total = importeLegible(f.total);
+    const total = _importeLegible(f.total);   // 21/12/2026: "8033792,00" -> "8.033.792,00"
     const det = (f.etiqueta || (f.emisor && archivo))
       ? `<div class="mn-det">${f.etiqueta ? `<span class="mn-motivo">${escapeHtml(f.etiqueta)}</span>` : ''}${f.emisor && archivo ? `<span class="mn-archivo" title="${escapeHtml(archivo)}">${escapeHtml(archivo)}</span>` : ''}</div>` : '';
     return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
@@ -5452,11 +5452,20 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
   // Listas separadas: "ya procesadas" (se pueden reprocesar) y "repetidas en el lote" (se descartan solas).
   const visYa = visibles.filter(f => f.tipo === 'ya');
   const visDup = visibles.filter(f => f.tipo === 'dup');
-  const _imp = f => (f.total !== undefined && f.total !== null && f.total !== '') ? `$ ${escapeHtml(formatoImporte(f.total))}` : '';
+  // 21/12/2026: importe con formato ("115789.92" -> "115.789,92") y fecha de la factura (del Excel de ARCA cargado);
+  // si no está en el Excel, la fecha en que se procesó, dicha así.
+  const _imp = f => (f.total !== undefined && f.total !== null && f.total !== '') ? `$ ${escapeHtml(_importeLegible(f.total))}` : '';
+  const _regs = (_ultimoExcelParseado && Array.isArray(_ultimoExcelParseado.registros)) ? _ultimoExcelParseado.registros : [];
+  const _fechaDe = f => {
+    const r = f.clave ? _regs.find(x => x && x.clave === f.clave) : null;
+    if (r && r.fecha) return fechaFacturaAR(r.fecha);
+    const pe = formatearFecha(f.procesada_en);
+    return pe ? `procesada el ${pe}` : '';
+  };
   const filasYa = visYa.map(f => `
     <div class="concil-row">
       <span class="concil-denom">${escapeHtml(f.emisor || f.pdf || '')}</span>
-      <span class="concil-total">${_imp(f)}${_imp(f) && f.procesada_en ? ' · ' : ''}${escapeHtml(formatearFecha(f.procesada_en))}</span>
+      <span class="concil-total">${_imp(f)}${_imp(f) && _fechaDe(f) ? ' · ' : ''}${escapeHtml(_fechaDe(f))}</span>
     </div>`).join('');
   const filasDup = visDup.map(f => `
     <div class="concil-row">
@@ -5464,7 +5473,7 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
       <span class="concil-total">${_imp(f) ? _imp(f) + ' · ' : ''}mismo archivo</span>
     </div>`).join('');
   const bloqueYa = nYa > 0 ? `
-      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Importe · fecha</span></div>
+      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Importe · fecha de la factura</span></div>
       ${filasYa}` : '';
   const bloqueDup = nDup > 0 ? `
       <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:10px 0 2px;">Subidas dos veces (${nDup}) · se descartan solas</div>

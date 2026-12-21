@@ -1272,6 +1272,7 @@ function crearResumenTandasVacio() {
     bajaConfianza: [],
     noEnArca: [],
     yaProcesadas: [],
+    yaEnOtroPeriodo: [],   // 21/12/2026: facturas del Excel que ya estaban en el PRN de otro período (no se cargaron)
     duplicadosEnLote: [],
     // Líneas del PRN de todas las tandas (resultados_por_pdf, estado al_prn) para armar el .prn en la página.
     lineasPrn: [],
@@ -2834,7 +2835,9 @@ function parsearRegistroARCA(file) {
             // el formato de visualización de Excel puede esconder decimales. Si no es número, el de siempre.
             total: (rowsRaw[i] && typeof rowsRaw[i][29] === 'number' && isFinite(rowsRaw[i][29])) ? String(rowsRaw[i][29]) : String(r[29]||''),
             denominacion_emisor: String(r[8]||''),
-            fecha: String(r[0]||''),
+            // 21/12/2026: el CSV/ZIP de ARCA trae "2026-06-02"; se guarda "02/06/2026" como el Excel. Si no, recargar el
+            // mismo período con el otro formato duplicaba todas las filas del registro.
+            fecha: fechaFacturaAR(String(r[0]||'')),
             estado: 'pendiente',
             // col[11]=Tipo Cambio, col[12]=Moneda — necesarios para convertir USD→pesos en el PRN
             tipo_cambio: tipoCambioVal,
@@ -3458,6 +3461,11 @@ function iniciarPolling() {
         R.bajaConfianza = R.bajaConfianza.concat(Array.isArray(data.baja_confianza) ? data.baja_confianza : []);
         R.noEnArca = R.noEnArca.concat(Array.isArray(data.no_en_arca) ? data.no_en_arca : []);
         // 30/11/2026: las que quedaron en Entrada de una corrida anterior no se muestran (se descartan solas); quedan en la consola.
+        // 21/12/2026: facturas del Excel que ya estaban en el PRN de otro período (sin repetir entre tandas).
+        if (Array.isArray(data.ya_en_prn_otro_periodo)) {
+          const _vistas = new Set(R.yaEnOtroPeriodo.map(x => x.clave));
+          for (const x of data.ya_en_prn_otro_periodo) if (x && x.clave && !_vistas.has(x.clave)) { R.yaEnOtroPeriodo.push(x); _vistas.add(x.clave); }
+        }
         const _ypTanda = Array.isArray(data.ya_procesadas) ? data.ya_procesadas : [];
         const _ypDeAntes = _ypTanda.filter(_esDeAntes);
         if (_ypDeAntes.length) logProceso(`Resultado: ${_ypDeAntes.length} PDF de una corrida anterior descartado(s), no se muestran: ${_ypDeAntes.map(f => f.pdf).join(', ')}.`);
@@ -3581,11 +3589,19 @@ function mostrarDiagnostico(data) {
   // El error/incompleto (cortos, importantes) quedan siempre visibles. La lista
   // de advertencias técnicas crudas (puede ser larga) queda colapsada detrás de
   // un título con la cantidad, igual que el resto de los paneles largos.
-  const adv = Array.isArray(data.advertencias) ? data.advertencias.filter(Boolean) : [];
+  // 21/12/2026: la advertencia de "ya estaban en el PRN de otro período" sale como renglón propio, con un botón
+  // que abre la lista (no entre las advertencias técnicas).
+  const _esOtroPer = a => /^\[21\/12\] \d+ facturas? del Excel ya estaba/.test(String(a));
+  const adv = Array.isArray(data.advertencias) ? data.advertencias.filter(a => a && !_esOtroPer(a)) : [];
+  const nOtroPer = (_resumenTandas.yaEnOtroPeriodo || []).length;
   const err = String(data.error_critico || '').trim();
   const incompleto = data.prn_lineas_incompleto === true;
-  if (!err && !adv.length && !incompleto) return;
+  if (!err && !adv.length && !incompleto && !nOtroPer) return;
   let html = '';
+  if (nOtroPer) {
+    html += `<div style="margin-bottom:${adv.length || err || incompleto ? '6px' : '0'};">${nOtroPer} ${pluralizar(nOtroPer, 'factura del Excel ya estaba', 'facturas del Excel ya estaban')} en el PRN de otro período: no se vuelven a cargar. `
+      + `<button type="button" onclick="mostrarYaEnOtroPeriodo()" style="background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;">Ver cuáles</button></div>`;
+  }
   if (err) {
     html += `<div style="font-weight:600;margin-bottom:4px;">${escapeHtml(err)}</div>`;
   } else if (incompleto) {
@@ -3814,7 +3830,7 @@ function buildNaSection(noEnArca) {
 
 function buildYpSection(yaProcesadas) {
   if (!yaProcesadas.length) return '';   // ag1-12
-  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">procesada el ${escapeHtml(it.procesada_en||'')}</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(_textoProcesadaEn(it))}</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-history concil-icon ci-ok"></i><span class="concil-title">Salteadas en esta corrida — ya estaban procesadas</span><span class="concil-badge cb-ok">${yaProcesadas.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${yaProcesadas.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
@@ -3943,6 +3959,61 @@ function importeLegible(v) {
   const t = String(v == null ? '' : v).trim();
   if (/^-?\d+(\.\d{1,2})?$/.test(t)) return formatoImporte(Number(t));
   return t;
+}
+// 21/12/2026: fecha y hora de Argentina "21/12/2026 10:45" desde un ISO (acepta microsegundos, que Safari no lee).
+function fechaHoraAR(iso) {
+  if (!iso) return '';
+  const d = new Date(String(iso).replace(/(\.\d{3})\d+/, '$1'));
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '');
+}
+// 21/12/2026: importe del registro de ARCA ("266025.26" o "266.025,26") -> "266.025,26".
+function _importeLegible(v) { const c = _centavosImporte(v); return c === null ? String(v || '') : formatoImporte(c / 100); }
+// 21/12/2026: fecha de una factura ("2026-05-15" o "15/05/2026") -> "15/05/2026".
+function fechaFacturaAR(f) { const t = String(f || '').trim(); const m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : t; }
+// 21/12/2026: "procesada el 21/12/2026 10:45 · PRN de Mayo 2026" (el período solo si está en el PRN de otro período).
+function _textoProcesadaEn(it) {
+  const f = fechaHoraAR(it && it.procesada_en) || String((it && it.procesada_en) || '');
+  const per = periodoPrnDe(it && it.clave);
+  return (f ? `procesada el ${f}` : 'procesada antes') + (per ? ` · PRN de ${periodoLegible(per)}` : '');
+}
+// 21/12/2026: período del PRN donde ya estaba una factura (por clave), de la última corrida.
+function periodoPrnDe(clave) {
+  const x = (_resumenTandas.yaEnOtroPeriodo || []).find(y => y && y.clave === clave);
+  return x ? String(x.periodo_prn || '') : '';
+}
+// 21/12/2026: ventana con las facturas del Excel que ya estaban en el PRN de otro período. Se cierra con la ✕,
+// tocando afuera o con Escape.
+function mostrarYaEnOtroPeriodo() {
+  const lista = _resumenTandas.yaEnOtroPeriodo || [];
+  if (!lista.length) return;
+  const existente = document.getElementById('otroPeriodoFondo');
+  if (existente) cerrarVentana(existente);
+  const fondo = crearFondoVentana('otroPeriodoFondo', 10001);
+  const modal = document.createElement('div');
+  modal.className = 'card';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-labelledby', 'otroPeriodoTitulo');
+  modal.style.cssText = 'max-width:560px;width:100%;padding:0;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;max-height:85vh;';
+  const filas = lista.map(x => {
+    const c = claveLegible(x.clave);
+    const det = [x.fecha ? fechaFacturaAR(x.fecha) : '', x.periodo_prn ? `PRN de ${periodoLegible(x.periodo_prn)}` : '', x.cargada_en ? `cargada el ${fechaHoraAR(x.cargada_en)}` : ''].filter(Boolean).join(' · ');
+    return `<div class="concil-row" style="flex-wrap:wrap;row-gap:2px;"><span class="concil-key">${escapeHtml(c.cbte)}</span><span class="concil-denom">${escapeHtml(x.denominacion || '')}</span><span class="concil-total">${escapeHtml(_importeLegible(x.total))}</span><div style="flex-basis:100%;font-size:12px;color:var(--balances-color-texto-secundario);">${escapeHtml(det)}</div></div>`;
+  }).join('');
+  modal.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;padding:1rem 1.25rem;border-bottom:0.5px solid var(--balances-color-borde, rgba(127,127,127,.25));">
+      <i class="ti ti-history" aria-hidden="true" style="font-size:18px;color:var(--balances-color-texto-secundario);"></i>
+      <div id="otroPeriodoTitulo" style="font-weight:600;flex:1;">${lista.length} ${pluralizar(lista.length, 'factura ya estaba', 'facturas ya estaban')} en el PRN de otro período</div>
+      <button type="button" id="btnOtroPeriodoCerrar" class="btn-remove" aria-label="Cerrar" title="Cerrar" style="min-width:36px;min-height:36px;"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </div>
+    <div style="padding:.5rem 1.25rem 0;font-size:13px;color:var(--balances-color-texto-secundario);">Figuran en el Excel de ARCA pero ya se cargaron antes: no se vuelven a cargar.</div>
+    <div style="padding:.5rem 1.25rem 1rem;overflow-y:auto;">${filas}</div>`;
+  fondo.appendChild(modal);
+  document.body.appendChild(fondo);
+  const cerrar = () => cerrarVentana(fondo);
+  document.getElementById('btnOtroPeriodoCerrar').addEventListener('click', cerrar);
+  fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(); });
+  prepararVentana(fondo, { inicial: document.getElementById('btnOtroPeriodoCerrar'), alEscape: cerrar });
 }
 // 17/12/2026: clave "30990355521-1-62-3210" -> "Factura A 00062-00003210". Si el código no se conoce, queda la clave.
 const _TIPOS_CBTE = { 1:'Factura A', 2:'Nota de débito A', 3:'Nota de crédito A', 6:'Factura B', 7:'Nota de débito B', 8:'Nota de crédito B', 11:'Factura C', 12:'Nota de débito C', 13:'Nota de crédito C', 51:'Factura M', 52:'Nota de débito M', 53:'Nota de crédito M' };
@@ -5302,9 +5373,7 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
 
   function formatearFecha(iso) {
     if (!iso) return '';
-    try {
-      return new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    } catch(e) { return iso; }
+    return fechaHoraAR(iso) || String(iso);   // 21/12/2026: acepta microsegundos y usa hora de Argentina
   }
 
   const nYa = yaProcesadas.length;

@@ -1151,13 +1151,14 @@ async function consultarEsperando() {
       const hora = _fechaHoraCortaAR(a.subido);
       const url = /^https:\/\//i.test(String(a.url || '')) ? String(a.url) : '';
       const det = (otro || hora)
-        ? `<div class="mn-det">${otro ? `<span class="mn-motivo">Es de ${escapeHtml(periodoLegible(a.periodo))}</span>` : ''}${hora ? `<span class="mn-archivo">Subida ${escapeHtml(hora)}</span>` : ''}</div>` : '';
+        ? `<div class="mn-det">${otro ? `<span class="mn-motivo">Es de ${escapeHtml(periodoLegible(a.periodo))} · no se procesa</span>` : ''}${hora ? `<span class="mn-archivo">Subida ${escapeHtml(hora)}</span>` : ''}</div>` : '';
       return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
         <div class="mn-cuerpo"><div class="mn-emisor" title="${escapeHtml(a.nombre)}">${escapeHtml(a.nombre)}</div>${det}</div>
         ${url ? `<a class="btn-s" href="${escapeHtml(url)}" target="_blank" rel="noopener">Ver</a>` : ''}</div>`;
     }).join('');
     _ponerCuenta('esperandoCuenta', archivos.length);
     _esperandoDeOtroPeriodo = deOtroPeriodo;
+    _esperandoTotal = archivos.length;
     card.style.display = '';
     _actualizarProcesarEsperando();   // nota y botón "Procesar lo que ya está en Drive" (solo con el Excel cargado)
     return archivos.length;
@@ -1168,16 +1169,22 @@ async function consultarEsperando() {
 }
 // 18/12/2026: con la tarjeta a la vista, el botón "Procesar lo que ya está en Drive" se ve solo si el Excel de ARCA de
 // este período ya está guardado (registroVigente). Se llama al mostrar la tarjeta y cada vez que cambia el Excel.
-let _esperandoDeOtroPeriodo = 0;
+// 21/12/2026: las fotos de otro período NO se procesan (n8n las deja esperando en Drive); la tarjeta lo avisa.
+let _esperandoDeOtroPeriodo = 0, _esperandoTotal = 0;
 function _actualizarProcesarEsperando() {
   const card = document.getElementById('cardEsperando');
   if (!card || card.style.display === 'none') return;
-  const listo = registroVigente();
+  const delPeriodo = _esperandoTotal - _esperandoDeOtroPeriodo;
+  const listo = registroVigente() && delPeriodo > 0;
   mostrarBotonProcesarDrive(listo);
-  const aviso = _esperandoDeOtroPeriodo ? 'Ojo: hay facturas de otro período; se van a procesar con el período elegido.' : '';
-  document.getElementById('esperandoNota').textContent = listo
-    ? (aviso || 'Se procesan todas juntas con el Excel de ARCA de este período.')
-    : 'Subí el Excel de ARCA de este período para procesarlas.' + (aviso ? ' ' + aviso : '');
+  const aviso = _esperandoDeOtroPeriodo
+    ? `${_esperandoDeOtroPeriodo === 1 ? 'La de otro período no se procesa' : 'Las de otro período no se procesan'}: elegí su período para procesarlas.`
+    : '';
+  let nota;
+  if (!delPeriodo) nota = aviso;
+  else if (!registroVigente()) nota = 'Subí el Excel de ARCA de este período para procesarlas.' + (aviso ? ' ' + aviso : '');
+  else nota = aviso || 'Se procesan todas juntas con el Excel de ARCA de este período.';
+  document.getElementById('esperandoNota').textContent = nota;
 }
 // 18/12/2026: botón "Buscar subidas del celular". Devuelve: cantidad (>= 0), -1 si falló, undefined si se descartó.
 let _buscandoEsperando = false;
@@ -2921,6 +2928,19 @@ async function subirSinProcesar() {
       return;
     }
     const pendientes = files.filter(f => f.status === 'pending');
+    // 21/12/2026: tope. "Procesar lo que ya está en Drive" procesa todo lo que espera de este período en UNA corrida,
+    // y n8n corta cada corrida a los 40 minutos: lo que espera + lo que se sube no puede pasar de BATCH_FRONTEND_SIZE.
+    // Si la consulta falla se sube igual (no se frena el trabajo por una consulta).
+    let yaEsperan = 0;
+    try {
+      const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
+      const d = await jsonSeguro(r);
+      if (r.ok && d.ok === true && Array.isArray(d.archivos)) yaEsperan = d.archivos.filter(a => a && (!a.periodo || a.periodo === per)).length;
+    } catch (e) {}
+    if (yaEsperan + pendientes.length > BATCH_FRONTEND_SIZE) {
+      showAlert(`Ya hay ${yaEsperan} ${pluralizar(yaEsperan, 'factura esperando', 'facturas esperando')} en Drive y querés subir ${pendientes.length}: juntas pasan las ${BATCH_FRONTEND_SIZE} que entran en una corrida. Procesá primero las que esperan y después subí el resto.`, 'error', true);
+      return;
+    }
     // Fotos: "Foto_20261218_113000.pdf" -> "Foto_2026-11_20261218_113000.pdf". En un reintento se reemplaza el
     // período que ya tenía (por si se cambió el período antes de reintentar), nunca se agrega dos veces.
     pendientes.forEach(item => {
@@ -2969,6 +2989,8 @@ async function subirSinProcesar() {
       showAlert(`${listo} ${fallidas} no se ${fallidas === 1 ? 'pudo' : 'pudieron'} subir: ${fallidas === 1 ? 'queda' : 'quedan'} en la lista para reintentar.`, 'error', true);
     } else {
       showAlert(`${listo} Procesalas desde la compu: elegí el mismo cliente y período, subí el Excel de ARCA y tocá Procesar.`, 'success');
+      // 21/12/2026: en el celular el cartel de arriba queda fuera de la vista y se borra a los 6 s: se repite junto a la lista.
+      mostrarAvisoSubida(`${subidas} ${pluralizar(subidas, 'factura subida', 'facturas subidas')}. Procesalas desde la compu: mismo cliente y período, Excel de ARCA y Procesar.`, 'ok');
     }
   } finally {
     uploading = false;
@@ -3975,10 +3997,16 @@ const ESTADO_LABELS = {
 
 // FIX 08/10/2026: aviso fijo al lado de la lista de archivos y del botón "Subir y procesar"
 // (el cartel de arriba de todo quedaba fuera de la vista). Se borra al empezar otra subida.
-function mostrarAvisoSubida(texto) {
+function mostrarAvisoSubida(texto, tipo) {
   const el = document.getElementById('avisoSubida');
   if (!el) return;
   if (!texto) { el.style.display = 'none'; el.textContent = ''; return; }
+  // 21/12/2026: tipo 'ok' = mismo lugar, en verde (aviso de "Solo subir"); sin tipo, como siempre (error).
+  const ok = tipo === 'ok';
+  el.style.color = ok ? 'var(--balances-color-exito)' : 'var(--balances-color-error)';
+  el.style.background = ok ? 'var(--balances-color-exito-fondo)' : 'var(--balances-color-error-fondo)';
+  el.style.borderColor = ok ? 'var(--fac-borde-exito)' : 'var(--fac-borde-error)';
+  el.setAttribute('role', ok ? 'status' : 'alert');
   el.textContent = texto;
   el.style.display = 'block';
   try { el.scrollIntoView({ behavior: _scrollSuave(), block: 'center' }); } catch (e) {}

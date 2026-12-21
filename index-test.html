@@ -4940,9 +4940,24 @@ function setUploadControlsDisabled(disabled) {
   });
 }
 
+// 21/12/2026: antes de reintentar una subida se mira si el archivo ya llegó a Drive (la respuesta se pudo perder
+// por un corte de señal aunque la subida haya funcionado). Cuenta solo un archivo con el mismo nombre creado
+// desde que empezó esta subida (2 min de margen por la hora del celular), para no confundirlo con uno viejo.
+async function _yaLlegoADrive(nombre, desdeMs) {
+  try {
+    const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
+    const d = await jsonSeguro(r);
+    if (!r.ok || d.ok !== true || !Array.isArray(d.archivos)) return false;
+    const limite = desdeMs - 120000;
+    return d.archivos.some(a => a && a.nombre === nombre && Date.parse(a.subido) >= limite);
+  } catch (e) { return false; }
+}
+
 async function subirUnPDF(item) {
   const fd = new FormData();
-  fd.append('file', item.file, _sinPrefijoCuit(item.name) || item.name);   // 16/12/2026: sin "CUIT__" repetido
+  const nombreSubida = _sinPrefijoCuit(item.name) || item.name;
+  const inicioSubida = Date.now();
+  fd.append('file', item.file, nombreSubida);   // 16/12/2026: sin "CUIT__" repetido
   fd.append('cliente_cuit', clienteSeleccionado.cuit);
   fd.append('cliente_nombre', clienteSeleccionado.nombre || '');
   fd.append('mes', String(periodo.mes));
@@ -4983,6 +4998,10 @@ async function subirUnPDF(item) {
         const esperaMs = ESPERAS_ENTRE_INTENTOS_MS[intento - 1];
         logProceso(`Intento ${intento}/${INTENTOS_MAX} de subir ${item.name} falló (${err.message}). Reintentando en ${Math.round(esperaMs / 1000)} s...`);
         await sleep(esperaMs);
+        if (await _yaLlegoADrive(nombreSubida, inicioSubida)) {
+          logProceso(`${item.name} ya estaba en Drive: la subida había funcionado aunque no llegó la respuesta. No se vuelve a mandar.`);
+          return { ok: true, ya_estaba_en_drive: true };
+        }
       }
     }
   }

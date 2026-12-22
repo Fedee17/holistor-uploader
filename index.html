@@ -1224,6 +1224,7 @@ let _archivoExcelPendiente = null;
 let _ultimoExcelParseado = null;  // { zone, registros, receptorCuit, periodoPrincipal } del último Excel leído, para poder revalidar sin releer el archivo si el usuario cambia el período después
 let registroSubido = false;
 let _registroPeriodoGuardado = '';  // período (AAAA-MM) del Excel de ARCA que se guardó en esta sesión; vacío si no hay
+let _fechasArca = null;   // 22/12/2026: Map clave -> fecha de la factura del Excel guardado (para el aviso de "ya procesadas")
 let _registroRangoTexto = '';   // 21/12/2026: " (Mayo 2026 a Junio 2026)" si el Excel abarca varios meses
 let _registroCantidadGuardada = 0;  // comprobantes del Excel guardado (para volver a mostrar "Registro guardado ✓")
 let _registroEnviadoUltimo = null;  // valor de tiene_registro que se MANDÓ en el último pedido de procesar (la conciliación se decide con este, no con el estado de la página al mostrarla)
@@ -2177,6 +2178,7 @@ function resetRegistro() {
   registroSubido = false;
   _registroPeriodoGuardado = '';
   _registroRangoTexto = '';
+  _fechasArca = null;
   _registroCantidadGuardada = 0;
   _actualizarProcesarEsperando();   // 18/12/2026: sin Excel, el botón de la tarjeta "esperando" se oculta
   const zone = document.getElementById('excelZone');
@@ -2446,6 +2448,11 @@ async function _handleExcelFile(file) {
 // el archivo. Antes, el aviso "Excel de <mes> != período <otro mes>" quedaba
 // pegado en pantalla para siempre aunque el usuario corrigiera el período,
 // porque nada volvía a llamar a esta validación al cambiar el desplegable.
+// 22/12/2026: mes (AAAA-MM) de una factura del Excel; vacío si la fecha no se entiende.
+function _mesDeFactura(r) {
+  const m = String(fechaFacturaAR(r && r.fecha) || '').match(/^\d{2}\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[2]}-${m[1]}` : '';
+}
 async function validarPeriodoYGuardarExcel() {
   if (!_ultimoExcelParseado) return;
   // Releemos el desplegable directo acá (sin pasar por actualizarPeriodo, que
@@ -2453,7 +2460,7 @@ async function validarPeriodoYGuardarExcel() {
   const _mesActual = parseInt(document.getElementById('selMes').value);
   const _anioActual = parseInt(document.getElementById('selAnio').value);
   if (_mesActual && _anioActual) periodo = { mes: _mesActual, anio: _anioActual };
-  const { zone, registros, receptorCuit, periodoPrincipal, periodosExcel } = _ultimoExcelParseado;
+  const { zone, registros: registrosExcel, receptorCuit, periodoPrincipal, periodosExcel } = _ultimoExcelParseado;
 
   // Validar que el período del Excel coincida con el período seleccionado en la página.
   // Si no coinciden, el backend va a cargar comprobantes del mes equivocado → todas
@@ -2486,13 +2493,26 @@ async function validarPeriodoYGuardarExcel() {
     }
   }
 
-  _registroRangoTexto = (Array.isArray(periodosExcel) && periodosExcel.length > 1)
-    ? ` (${periodoLegible(periodosExcel[0])} a ${periodoLegible(periodosExcel[periodosExcel.length - 1])})` : '';
+  // 22/12/2026 (decisión del estudio): entran las facturas del período elegido y las de meses anteriores; las de meses
+  // POSTERIORES no se guardan y se avisa cuántas son. Una fecha que no se entiende no se descarta.
+  const _perElegido = periodoStr();
+  const _esPosterior = r => { const m = _mesDeFactura(r); return !!(m && _perElegido && m > _perElegido); };
+  const registros = registrosExcel.filter(r => !_esPosterior(r));
+  const _nPosteriores = registrosExcel.length - registros.length;
+  const _mesesGuardados = (Array.isArray(periodosExcel) ? periodosExcel : []).filter(m => !_perElegido || m <= _perElegido);
+  _registroRangoTexto = (_mesesGuardados.length > 1
+    ? ` (${periodoLegible(_mesesGuardados[0])} a ${periodoLegible(_mesesGuardados[_mesesGuardados.length - 1])})` : '') +
+    (_nPosteriores ? ` · ${_nPosteriores} de meses posteriores no ${pluralizar(_nPosteriores, 'entra', 'entran')}` : '');
   // El período ya coincide (o el Excel no tiene un período detectable):
   // limpiamos cualquier aviso de mismatch que hubiera quedado de un intento
   // anterior y guardamos el registro.
   await guardarRegistroEnN8n(zone, registros, receptorCuit);
+  _fechasArca = registroSubido ? new Map(registros.filter(r => r && r.clave).map(r => [r.clave, r.fecha])) : null;
   _ultimoExcelParseado = null;
+  if (registroSubido && _nPosteriores) {
+    showAlert(`${registros.length} ${pluralizar(registros.length, 'comprobante guardado', 'comprobantes guardados')}. ` +
+      `${_nPosteriores} ${pluralizar(_nPosteriores, 'es de un mes posterior', 'son de meses posteriores')} a ${periodoLegible(_perElegido)}: no ${pluralizar(_nPosteriores, 'entra', 'entran')} en este período.`, 'warn');
+  }
 
   // Aviso no bloqueante: proveedores del Excel que no están en PROVEEDORES
   try {
@@ -4938,13 +4958,15 @@ function setUploadControlsDisabled(disabled) {
 // 21/12/2026: antes de reintentar una subida se mira si el archivo ya llegó a Drive (la respuesta se pudo perder
 // por un corte de señal aunque la subida haya funcionado). Cuenta solo un archivo con el mismo nombre creado
 // desde que empezó esta subida (2 min de margen por la hora del celular), para no confundirlo con uno viejo.
-async function _yaLlegoADrive(nombre, desdeMs) {
+// 22/12/2026: también exige el mismo tamaño (dos archivos distintos pueden llamarse igual). Si el servidor no manda
+// el tamaño, no cuenta como llegado: se reintenta, y una copia repetida se detecta al procesar.
+async function _yaLlegoADrive(nombre, desdeMs, tamano) {
   try {
     const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
     const d = await jsonSeguro(r);
     if (!r.ok || d.ok !== true || !Array.isArray(d.archivos)) return false;
     const limite = desdeMs - 120000;
-    return d.archivos.some(a => a && a.nombre === nombre && Date.parse(a.subido) >= limite);
+    return d.archivos.some(a => a && a.nombre === nombre && Number(a.tamano) > 0 && Number(a.tamano) === tamano && Date.parse(a.subido) >= limite);
   } catch (e) { return false; }
 }
 
@@ -4993,7 +5015,7 @@ async function subirUnPDF(item) {
         const esperaMs = ESPERAS_ENTRE_INTENTOS_MS[intento - 1];
         logProceso(`Intento ${intento}/${INTENTOS_MAX} de subir ${item.name} falló (${err.message}). Reintentando en ${Math.round(esperaMs / 1000)} s...`);
         await sleep(esperaMs);
-        if (await _yaLlegoADrive(nombreSubida, inicioSubida)) {
+        if (await _yaLlegoADrive(nombreSubida, inicioSubida, item.file.size)) {
           logProceso(`${item.name} ya estaba en Drive: la subida había funcionado aunque no llegó la respuesta. No se vuelve a mandar.`);
           return { ok: true, ya_estaba_en_drive: true };
         }
@@ -5450,10 +5472,9 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
   // 21/12/2026: importe con formato ("115789.92" -> "115.789,92") y fecha de la factura (del Excel de ARCA cargado);
   // si no está en el Excel, la fecha en que se procesó, dicha así.
   const _imp = f => (f.total !== undefined && f.total !== null && f.total !== '') ? `$ ${escapeHtml(_importeLegible(f.total))}` : '';
-  const _regs = (_ultimoExcelParseado && Array.isArray(_ultimoExcelParseado.registros)) ? _ultimoExcelParseado.registros : [];
   const _fechaDe = f => {
-    const r = f.clave ? _regs.find(x => x && x.clave === f.clave) : null;
-    if (r && r.fecha) return fechaFacturaAR(r.fecha);
+    const fechaFac = (f.clave && _fechasArca) ? _fechasArca.get(f.clave) : '';   // 22/12/2026: _ultimoExcelParseado ya se vació acá
+    if (fechaFac) return fechaFacturaAR(fechaFac);
     const pe = formatearFecha(f.procesada_en);
     return pe ? `procesada el ${pe}` : '';
   };
@@ -5611,6 +5632,10 @@ async function procesarAhoraConEspera() {
     }
   }
   _otraSesionActiva = false;
+  // 22/12/2026: desde la tarjeta "Facturas esperando en Drive" es una corrida nueva: no suma lo de la anterior.
+  // Sin la tarjeta se está retomando una tanda cortada: ahí sí se suma.
+  const _ce = document.getElementById('cardEsperando');
+  if (_ce && _ce.style.display !== 'none') { _resumenTandas = crearResumenTandasVacio(); _mapaDriveAcum = {}; }
   mostrarBotonProcesarDrive(false);
   ocultarEsperando();   // 18/12/2026
   _procesandoDrive = true;

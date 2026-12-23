@@ -34,6 +34,10 @@
   .card-header i { font-size: 18px; color: var(--balances-color-texto-secundario); }
   .field-label { font-size: 13px; font-weight: 500; color: var(--balances-color-texto); display: block; margin-bottom: 6px; }
   .form-row { margin-bottom: 1rem; }
+  /* Cliente y Período de carga en el mismo renglón; en pantallas angostas, uno debajo del otro. */
+  .fila-cliente { display: flex; gap: 12px; align-items: flex-start; }
+  .fila-cliente .campo-cliente { flex: 1; min-width: 0; }
+  @media (max-width: 480px) { .fila-cliente { flex-direction: column; align-items: stretch; gap: 1rem; } }
   .divider { border: none; border-top: 0.5px solid var(--balances-color-borde); margin: 1rem 0; }
   .field-select, .select-standard { border: 1px solid var(--balances-color-borde); border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; color: var(--balances-color-texto); background: var(--balances-color-superficie); width: 100%; }
   .field-select:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -308,23 +312,25 @@
   <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1"></div>
   <div class="card" id="cardSubir">
     <div class="card-header"><i class="ti ti-file-invoice"></i> Subir facturas</div>
-    <div class="form-row">
-      <label class="field-label" for="selCliente">Cliente</label>
-      <select id="selCliente" class="field-select" onchange="onClienteChange()">
-        <option value="">Cargando clientes…</option>
-      </select>
-      <div id="clienteHint" class="field-hint"></div>
-    </div>
-    <div class="form-row">
-      <label class="field-label">Período de carga</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <select id="selMes" onchange="actualizarPeriodo()" class="select-standard" aria-label="Mes">
-          <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
-          <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
-          <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
-          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+    <div class="form-row fila-cliente">
+      <div class="campo-cliente">
+        <label class="field-label" for="selCliente">Cliente</label>
+        <select id="selCliente" class="field-select" onchange="onClienteChange()">
+          <option value="">Cargando clientes…</option>
         </select>
-        <select id="selAnio" onchange="actualizarPeriodo()" class="select-standard" aria-label="Año"></select>
+        <div id="clienteHint" class="field-hint"></div>
+      </div>
+      <div>
+        <label class="field-label">Período de carga</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="selMes" onchange="actualizarPeriodo()" class="select-standard" aria-label="Mes">
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+          <select id="selAnio" onchange="actualizarPeriodo()" class="select-standard" aria-label="Año"></select>
+        </div>
       </div>
     </div>
     <!-- 18/12/2026: la compu no se entera sola de lo que se sube desde el celular: este botón vuelve a consultar.

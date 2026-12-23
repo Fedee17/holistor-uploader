@@ -4192,9 +4192,9 @@ function mostrarDiscrepancias(items) {
   // Con 35 discrepancias (un cliente, 2026-09) la lista abierta alargaba demasiado la página.
   const filas = renderFilasFactura(items.map(it => {
     const tipoLbl = labels[it.tipo] || it.tipo || '';
-    const forzado = it.tipo === 'rubro_forzado';
+    const usado = { rubro_forzado: 'se usó la planilla (rubro fijo)', pcia: 'se usó la planilla' }[it.tipo] || 'se usó lo leído en el PDF';
     return { archivo: it.pdf || '', etiqueta: tipoLbl, textoHtml: true,
-      texto: `Planilla: <strong>${escapeHtml(it.proveedores || '—')}</strong> · PDF: <strong>${escapeHtml(it.gemini || '—')}</strong> · ${forzado ? 'se usó la planilla (rubro fijo)' : 'se usó lo leído en el PDF'}${it.cuit ? ` · CUIT ${escapeHtml(it.cuit)}` : ''}` };
+      texto: `Planilla: <strong>${escapeHtml(it.proveedores || '—')}</strong> · PDF: <strong>${escapeHtml(it.gemini || '—')}</strong> · ${usado}${it.cuit ? ` · CUIT ${escapeHtml(it.cuit)}` : ''}` };
   }));
   _ponerCuenta('discrepanciasCuenta', items.length);
   document.getElementById('listDiscrepancias').innerHTML =

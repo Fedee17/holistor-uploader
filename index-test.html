@@ -34,6 +34,10 @@
   .card-header i { font-size: 18px; color: var(--balances-color-texto-secundario); }
   .field-label { font-size: 13px; font-weight: 500; color: var(--balances-color-texto); display: block; margin-bottom: 6px; }
   .form-row { margin-bottom: 1rem; }
+  /* Cliente y Período de carga en el mismo renglón; en pantallas angostas, uno debajo del otro. */
+  .fila-cliente { display: flex; gap: 12px; align-items: flex-start; }
+  .fila-cliente .campo-cliente { flex: 1; min-width: 0; }
+  @media (max-width: 480px) { .fila-cliente { flex-direction: column; align-items: stretch; gap: 1rem; } }
   .divider { border: none; border-top: 0.5px solid var(--balances-color-borde); margin: 1rem 0; }
   .field-select, .select-standard { border: 1px solid var(--balances-color-borde); border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; color: var(--balances-color-texto); background: var(--balances-color-superficie); width: 100%; }
   .field-select:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -248,6 +252,19 @@
   .mae-falta { color: var(--balances-color-alerta); }
   .mae-aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9999; padding: 10px 16px; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.2); display: none; }
   @media (max-width: 520px) { .mae-chip { white-space: normal; text-align: right; max-width: 45%; } .mae-filtro { margin-left: 0; flex-basis: 100%; } }
+  /* 21/12/2026: provincia y rubro "fijo o varía" en Proveedores */
+  .mae-nota { color: var(--balances-color-texto-secundario); font-size: 12px; margin: -4px 2px 12px; display: flex; align-items: center; gap: 6px; }
+  .mae-nota i { font-size: 14px; }
+  .mae-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+  .mae-chip.mae-varia { color: var(--balances-color-texto-secundario); }
+  .mae-sug { font-size: 12px; color: var(--balances-color-texto-secundario); margin-top: 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .mae-sug .btn-l { padding: 0 4px; }
+  @media (max-width: 520px) {
+    .mae-chips .mae-chip { white-space: nowrap; max-width: none; }
+    .mae-fila { flex-direction: column; align-items: stretch; gap: 6px; }
+    .mae-chips { max-width: 100%; justify-content: flex-start; }
+    .nom-largo { display: none; }
+  }
   /* ag6-11: con "reducir movimiento" no late ni gira nada */
   @media (prefers-reduced-motion: reduce) { .b-procesando, .excel-zone.highlight, .ti-loader { animation: none !important; } .excel-zone, .drop-zone, .concil-toggle { transition: none; } }
 </style>
@@ -295,23 +312,25 @@
   <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1"></div>
   <div class="card" id="cardSubir">
     <div class="card-header"><i class="ti ti-file-invoice"></i> Subir facturas</div>
-    <div class="form-row">
-      <label class="field-label" for="selCliente">Cliente</label>
-      <select id="selCliente" class="field-select" onchange="onClienteChange()">
-        <option value="">Cargando clientes…</option>
-      </select>
-      <div id="clienteHint" class="field-hint"></div>
-    </div>
-    <div class="form-row">
-      <label class="field-label">Período de carga</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <select id="selMes" onchange="actualizarPeriodo()" class="select-standard" aria-label="Mes">
-          <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
-          <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
-          <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
-          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+    <div class="form-row fila-cliente">
+      <div class="campo-cliente">
+        <label class="field-label" for="selCliente">Cliente</label>
+        <select id="selCliente" class="field-select" onchange="onClienteChange()">
+          <option value="">Cargando clientes…</option>
         </select>
-        <select id="selAnio" onchange="actualizarPeriodo()" class="select-standard" aria-label="Año"></select>
+        <div id="clienteHint" class="field-hint"></div>
+      </div>
+      <div>
+        <label class="field-label">Período de carga</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="selMes" onchange="actualizarPeriodo()" class="select-standard" aria-label="Mes">
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+          <select id="selAnio" onchange="actualizarPeriodo()" class="select-standard" aria-label="Año"></select>
+        </div>
       </div>
     </div>
     <!-- 18/12/2026: la compu no se entera sola de lo que se sube desde el celular: este botón vuelve a consultar.
@@ -466,6 +485,7 @@
         <button type="button" id="tabMaeProveedores" class="mae-tab" onclick="elegirPestanaMaestros('proveedores')">Proveedores</button>
         <button type="button" id="btnMaeFaltan" class="mae-filtro" aria-pressed="false" onclick="alternarSoloFaltan()">Solo sin actividad</button>
       </div>
+      <div id="maeNota" class="mae-nota" style="display:none;"><i class="ti ti-info-circle"></i> El rubro varía según cada factura. Solo queda fijo si elegís uno.</div>
       <label class="field-label" for="buscarMaestros">Buscar</label>
       <input id="buscarMaestros" class="mae-buscar" type="search" placeholder="Nombre o CUIT" oninput="renderMaestros(true)" autocomplete="off">
       <div id="cuentaMaestros" class="mae-cuenta"></div>
@@ -1116,6 +1136,7 @@ async function consultarUltimoPrn() {
 // (por ejemplo, fotos subidas desde el celular con "Solo subir"). Solo lectura. _esperandoSeq descarta respuestas
 // viejas (cambió el cliente o el período, o arrancó una corrida). Si la consulta falla, la tarjeta queda oculta.
 let _esperandoSeq = 0;
+let _nombresEnDrive = { cuit: '', nombres: [] };   // 23/12/2026: lo último que se vio esperando, para no repetir nombres al subir
 function ocultarEsperando() {
   _esperandoSeq++;
   const card = document.getElementById('cardEsperando');
@@ -1146,6 +1167,7 @@ async function consultarEsperando() {
     if (mi !== _esperandoSeq || uploading || pollingInterval || window.__holistorBucleTandas || _procesandoDrive) return;
     if (data.ok !== true) { logProceso(`No se pudo consultar las facturas esperando en Drive (${data.mensaje || 'respuesta con error'}).`); return -1; }
     const archivos = Array.isArray(data.archivos) ? data.archivos.filter(a => a && a.nombre) : [];
+    _nombresEnDrive = { cuit, nombres: archivos.map(a => a.nombre) };
     if (!archivos.length) return 0;
     const per = periodoStr();
     let deOtroPeriodo = 0;
@@ -1229,6 +1251,7 @@ let _archivoExcelPendiente = null;
 let _ultimoExcelParseado = null;  // { zone, registros, receptorCuit, periodoPrincipal } del último Excel leído, para poder revalidar sin releer el archivo si el usuario cambia el período después
 let registroSubido = false;
 let _registroPeriodoGuardado = '';  // período (AAAA-MM) del Excel de ARCA que se guardó en esta sesión; vacío si no hay
+let _fechasArca = null;   // 22/12/2026: Map clave -> fecha de la factura del Excel guardado (para el aviso de "ya procesadas")
 let _registroRangoTexto = '';   // 21/12/2026: " (Mayo 2026 a Junio 2026)" si el Excel abarca varios meses
 let _registroCantidadGuardada = 0;  // comprobantes del Excel guardado (para volver a mostrar "Registro guardado ✓")
 let _registroEnviadoUltimo = null;  // valor de tiene_registro que se MANDÓ en el último pedido de procesar (la conciliación se decide con este, no con el estado de la página al mostrarla)
@@ -1250,6 +1273,10 @@ let _procesoInicioTs = null;
 let _procesoTimeoutTotalMs = null;
 // 30/11/2026: nombres de los PDF subidos bien en la tanda actual. null = no se sabe ("Procesar ahora"): se comporta como antes.
 let _pdfsSubidosTanda = null;
+// 23/12/2026: nombres (los de Drive) de lo que se subió en esta tanda. Va en la orden: si el servidor no encuentra alguno,
+// lo informa con el motivo en vez de seguir como si no existiera. Lo que se sube, se procesa o se explica.
+let _esperadosTanda = [];
+let _reescaneosTanda = 0;
 // 30/11/2026: true si el PDF ya procesado NO se subió en esta tanda (quedó en Entrada de una corrida anterior).
 // 16/12/2026: el servidor le agrega "CUIT__" al nombre al subir. Si el PDF ya venía con ese prefijo (por ejemplo,
 // bajado de Procesados para reprocesar) quedaba dos veces en Drive y "Sí, reprocesar" no lo reconocía: el PDF iba
@@ -1649,15 +1676,17 @@ function mostrarAlertaPopupMultiple(items) {
 
 // ──────────────────────────────────────────────────────────────────────────────
 // CLIENTES Y PROVEEDORES (18/11/2026): ver y corregir la actividad de cada cliente y el rubro de
-// cada proveedor. Se lee y se guarda por n8n; las reglas (rubros válidos, "usar siempre" solo con
-// rubro elegido, largo de la actividad) las vuelve a controlar la base al guardar.
+// cada proveedor. Se lee y se guarda por n8n; las reglas (rubros válidos, provincias válidas, largo
+// de la actividad) las vuelve a controlar la base al guardar.
+// 21/12/2026: el proveedor suma la provincia, y el rubro "varía según cada factura" salvo que se
+// elija uno fijo (un rubro elegido es siempre fijo; la base lo marca sola al guardar).
 // La pantalla tiene su propia dirección (#clientes-y-proveedores): "Atrás" del navegador vuelve a
 // "Subir facturas" sin salir de la página, y al recargar se queda donde estaba.
 // ──────────────────────────────────────────────────────────────────────────────
 const MAESTROS_HASH = '#clientes-y-proveedores';
 let _maestros = null;              // { clientes: [...], proveedores: [...] } como lo manda el servidor
 let _pestanaMaestros = 'clientes';
-let _soloFaltan = false;           // "Solo sin actividad" / "Solo sin rubro"
+let _soloFaltan = false;           // "Solo sin actividad" / "Solo sin provincia"
 let _cargandoMaestros = false;
 let _avisoMaestrosTimer = null;
 const _tituloFacturas = document.title;
@@ -1742,6 +1771,7 @@ function elegirPestanaMaestros(p) {
   _pestanaMaestros = p;
   document.getElementById('tabMaeClientes').classList.toggle('on', p === 'clientes');
   document.getElementById('tabMaeProveedores').classList.toggle('on', p === 'proveedores');
+  document.getElementById('maeNota').style.display = p === 'proveedores' ? '' : 'none';
   pintarFiltroMaestros();
   document.getElementById('buscarMaestros').value = '';   // cada pestaña arranca sin búsqueda
   renderMaestros(true);
@@ -1756,16 +1786,26 @@ function pintarFiltroMaestros() {
   const b = document.getElementById('btnMaeFaltan');
   b.classList.toggle('on', _soloFaltan);
   b.setAttribute('aria-pressed', _soloFaltan ? 'true' : 'false');
-  b.textContent = (_soloFaltan ? '✓ ' : '') + (_pestanaMaestros === 'clientes' ? 'Solo sin actividad' : 'Solo sin rubro');
+  b.textContent = (_soloFaltan ? '✓ ' : '') + (_pestanaMaestros === 'clientes' ? 'Solo sin actividad' : 'Solo sin provincia');
 }
+
+// 21/12/2026: códigos de provincia de Holistor (el 15 no existe). '' = sin provincia.
+const PROVINCIAS_OPCIONES = [
+  ['00','CABA'], ['01','Buenos Aires'], ['02','Catamarca'], ['03','Córdoba'], ['04','Corrientes'],
+  ['05','Entre Ríos'], ['06','Jujuy'], ['07','Mendoza'], ['08','La Rioja'], ['09','Salta'],
+  ['10','San Juan'], ['11','San Luis'], ['12','Santa Fe'], ['13','Santiago del Estero'], ['14','Tucumán'],
+  ['16','Chaco'], ['17','Chubut'], ['18','Formosa'], ['19','Misiones'], ['20','Neuquén'],
+  ['21','La Pampa'], ['22','Río Negro'], ['23','Santa Cruz'], ['24','Tierra del Fuego'], ['90','Indeterminada']
+];
+function _nombreProvincia(cod) {
+  const r = PROVINCIAS_OPCIONES.find(([c]) => c === cod);
+  return r ? r[1] : cod;
+}
+const _rubroFijo = p => p.forzar_rubro === 'SI' && !!p.cod_neto;
 
 function _cuitConGuiones(c) {
   const d = String(c || '').replace(/[^0-9]/g, '');
   return d.length === 11 ? `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}` : d;
-}
-function _nombreRubro(cod) {
-  const r = RUBROS_OPCIONES.find(([c]) => c === cod);
-  return r ? `${cod} — ${r[1]}` : cod;
 }
 // Para buscar sin importar mayúsculas ni tildes ("garcia" encuentra "GARCÍA").
 function _sinTildes(t) {
@@ -1780,7 +1820,7 @@ function renderMaestros(volverArriba) {
   const coincide = (nombre, cuit) => !q || _sinTildes(nombre).includes(q) || (qDig.length >= 3 && String(cuit || '').includes(qDig));
   const esCli = _pestanaMaestros === 'clientes';
   const todos = esCli ? _maestros.clientes : _maestros.proveedores;
-  const falta = esCli ? (c => !c.actividad) : (p => !p.cod_neto);
+  const falta = esCli ? (c => !c.actividad) : (p => !p.pcia_pr);
   const lista = todos.filter(x => coincide(esCli ? x.nombre : x.denominacion, x.cuit) && (!_soloFaltan || falta(x)));
   const nFaltan = todos.filter(falta).length;
   const fila = (id, nombre, cuit, derecha) => `<div class="mae-fila" id="maeFila${id}" tabindex="0" role="button"
@@ -1791,18 +1831,20 @@ function renderMaestros(volverArriba) {
     ? fila(Number(x.id), x.nombre, x.cuit, x.actividad   // ag2-05: el faltante va en un chip, que en el celular no se corta
         ? `<div class="mae-gris mae-der" title="${escapeHtml(x.actividad)}">${escapeHtml(x.actividad)}</div>`
         : `<span class="mae-chip mae-falta">Sin actividad</span>`)
-    : fila(Number(x.id), x.denominacion, x.cuit, x.cod_neto
-        ? `<span class="mae-chip${x.forzar_rubro === 'SI' ? ' siempre' : ''}">${escapeHtml(_nombreRubro(x.cod_neto))}${x.forzar_rubro === 'SI' ? ' · siempre' : ''}</span>`
-        : `<span class="mae-chip mae-falta">Sin rubro</span>`)
+    : fila(Number(x.id), x.denominacion, x.cuit, `<div class="mae-chips">${x.pcia_pr
+          ? `<span class="mae-chip">${escapeHtml(_nombreProvincia(x.pcia_pr))}</span>`
+          : `<span class="mae-chip mae-falta">Sin provincia</span>`}${_rubroFijo(x)
+          ? `<span class="mae-chip siempre">${escapeHtml(x.cod_neto)}${RUBROS_OPCIONES.some(([c]) => c === x.cod_neto) ? `<span class="nom-largo"> — ${escapeHtml(RUBROS_OPCIONES.find(([c]) => c === x.cod_neto)[1])}</span>` : ''} · siempre</span>`
+          : `<span class="mae-chip mae-varia">Varía</span>`}</div>`)
   ).join('');
   // ag5-11: mismo texto que el Monitor.
   const _qVisible = document.getElementById('buscarMaestros').value.trim();
   let vacio = `<div class="empty"><i class="ti ti-search"></i>${_qVisible ? `Ningún ${esCli ? 'cliente' : 'proveedor'} coincide con «${escapeHtml(_qVisible)}».` : `Ningún ${esCli ? 'cliente' : 'proveedor'} coincide con el filtro.`}</div>`;
   if (!todos.length) vacio = `<div class="empty"><i class="ti ti-inbox"></i>No hay ${esCli ? 'clientes' : 'proveedores'} cargados</div>`;
-  else if (_soloFaltan && !nFaltan) vacio = `<div class="empty"><i class="ti ti-circle-check"></i>${esCli ? 'Todos los clientes tienen actividad' : 'Todos los proveedores tienen rubro'}</div>`;
+  else if (_soloFaltan && !nFaltan) vacio = `<div class="empty"><i class="ti ti-circle-check"></i>${esCli ? 'Todos los clientes tienen actividad' : 'Todos los proveedores tienen provincia'}</div>`;
   cont.innerHTML = html || vacio;
   const nombreTotal = `${todos.length} ${esCli ? pluralizar(todos.length, 'cliente') : pluralizar(todos.length, 'proveedor', 'proveedores')}`;
-  const faltanTxt = `${nFaltan} ${esCli ? 'sin actividad' : 'sin rubro'}`;
+  const faltanTxt = `${nFaltan} ${esCli ? 'sin actividad' : 'sin provincia'}`;
   document.getElementById('cuentaMaestros').textContent =
     (lista.length !== todos.length ? `${lista.length} de ${nombreTotal}` : nombreTotal) + ' · ' + faltanTxt;
   if (volverArriba) cont.scrollTop = 0;
@@ -1923,33 +1965,46 @@ function abrirEditarCliente(id) {
 function abrirEditarProveedor(id) {
   const p = _maestros && _maestros.proveedores.find(x => Number(x.id) === id);
   if (!p) return;
-  const opciones = RUBROS_OPCIONES.map(([c, t]) => `<option value="${c}">${c} — ${escapeHtml(t)}</option>`).join('');
+  const estiloSel = 'width:100%;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;background:var(--balances-color-superficie);color:var(--balances-color-texto);font-size:14px;';
+  const optProv = PROVINCIAS_OPCIONES.map(([c, t]) => `<option value="${c}">${c} — ${escapeHtml(t)}</option>`).join('');
+  const optRubro = RUBROS_OPCIONES.map(([c, t]) => `<option value="${c}">${c} — ${escapeHtml(t)} (fijo)</option>`).join('');
+  // 21/12/2026: rubros que salieron en sus facturas de los últimos 12 meses (el más frecuente primero).
+  const usados = Array.isArray(p.rubros_facturas) ? p.rubros_facturas.filter(r => r && r.rubro) : [];
+  const sugerencia = usados.length
+    ? `En sus facturas: ${usados.map((r, i) => `${i === 0 ? `<strong>${escapeHtml(r.rubro)}</strong>` : escapeHtml(r.rubro)} ${Number(r.n) || 0}`).join(' · ')}` +
+      (RUBROS_OPCIONES.some(([c]) => c === usados[0].rubro) ? ` <button type="button" id="btnUsarRubro" class="btn-l">Usar ${escapeHtml(usados[0].rubro)}</button>` : '')
+    : 'Todavía no tiene facturas procesadas.';
   const fijarInicial = _ventanaMaestro(p.denominacion, p.cuit,
-    `<label class="field-label" for="selRubroMaestro" style="margin-top:14px;display:block;">Rubro</label>
-     <select id="selRubroMaestro" style="width:100%;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;background:var(--balances-color-superficie);color:var(--balances-color-texto);font-size:14px;"><option value="">Sin rubro</option>${opciones}</select>
-     <label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14px;cursor:pointer;"><input type="checkbox" id="chkRubroSiempre" style="width:16px;height:16px;"> Usar siempre este rubro</label>`,
+    `<label class="field-label" for="selProvMaestro" style="margin-top:14px;display:block;">Provincia</label>
+     <select id="selProvMaestro" style="${estiloSel}">${p.pcia_pr ? '' : '<option value="">Elegir provincia…</option>'}${optProv}</select>
+     <label class="field-label" for="selRubroMaestro" style="margin-top:14px;display:block;">Rubro</label>
+     <select id="selRubroMaestro" style="${estiloSel}"><option value="">Varía según cada factura</option>${optRubro}</select>
+     <div class="mae-sug">${sugerencia}</div>`,
     {
-      datos: () => {
-        const rubro = document.getElementById('selRubroMaestro').value;
-        return { tipo: 'proveedor', id: p.id, cod_neto: rubro, forzar_rubro: (rubro && document.getElementById('chkRubroSiempre').checked) ? 'SI' : '' };
-      },
-      listo: (fila) => { p.cod_neto = String(fila.cod_neto || ''); p.forzar_rubro = String(fila.forzar_rubro || ''); }
+      datos: () => ({ tipo: 'proveedor', id: p.id, pcia_pr: document.getElementById('selProvMaestro').value, cod_neto: document.getElementById('selRubroMaestro').value }),
+      listo: (fila) => { p.pcia_pr = String(fila.pcia_pr || ''); p.cod_neto = String(fila.cod_neto || ''); p.forzar_rubro = String(fila.forzar_rubro || ''); }
     });
+  const selP = document.getElementById('selProvMaestro');
   const sel = document.getElementById('selRubroMaestro');
-  const chk = document.getElementById('chkRubroSiempre');
-  // Un rubro que no está en la lista de la página se muestra igual, para no borrarlo sin querer.
-  if (p.cod_neto && !RUBROS_OPCIONES.some(([c]) => c === p.cod_neto)) {
-    const o = document.createElement('option'); o.value = p.cod_neto; o.textContent = p.cod_neto; sel.appendChild(o);
+  // Un código que no está en la lista de la página se muestra igual, para no borrarlo sin querer.
+  if (p.pcia_pr && !PROVINCIAS_OPCIONES.some(([c]) => c === p.pcia_pr)) {
+    const o = document.createElement('option'); o.value = p.pcia_pr; o.textContent = p.pcia_pr; selP.appendChild(o);
   }
-  sel.value = p.cod_neto || '';
-  chk.checked = p.forzar_rubro === 'SI';
-  const sincronizar = () => {
-    chk.disabled = !sel.value;
-    if (!sel.value) chk.checked = false;
-    chk.parentElement.style.opacity = sel.value ? '1' : '.45';
-  };
-  sel.addEventListener('change', sincronizar);
-  sincronizar();
+  selP.value = p.pcia_pr || '';
+  const marcarProv = () => { selP.style.borderColor = selP.value ? '' : 'var(--balances-color-alerta)'; };
+  selP.addEventListener('change', marcarProv);
+  marcarProv();
+  // Un rubro guardado sin "siempre" ya no se usa: la lista abre en "Varía".
+  const fijo = _rubroFijo(p);
+  if (fijo && !RUBROS_OPCIONES.some(([c]) => c === p.cod_neto)) {
+    const o = document.createElement('option'); o.value = p.cod_neto; o.textContent = p.cod_neto + ' (fijo)'; sel.appendChild(o);
+  }
+  sel.value = fijo ? p.cod_neto : '';
+  const btnUsar = document.getElementById('btnUsarRubro');
+  const pintarUsar = () => { if (btnUsar) btnUsar.style.display = sel.value === usados[0].rubro ? 'none' : ''; };
+  if (btnUsar) btnUsar.addEventListener('click', () => { sel.value = usados[0].rubro; pintarUsar(); sel.focus(); });
+  sel.addEventListener('change', pintarUsar);
+  pintarUsar();
   fijarInicial();
   sel.focus();
 }
@@ -2182,6 +2237,7 @@ function resetRegistro() {
   registroSubido = false;
   _registroPeriodoGuardado = '';
   _registroRangoTexto = '';
+  _fechasArca = null;
   _registroCantidadGuardada = 0;
   _actualizarProcesarEsperando();   // 18/12/2026: sin Excel, el botón de la tarjeta "esperando" se oculta
   const zone = document.getElementById('excelZone');
@@ -2451,6 +2507,11 @@ async function _handleExcelFile(file) {
 // el archivo. Antes, el aviso "Excel de <mes> != período <otro mes>" quedaba
 // pegado en pantalla para siempre aunque el usuario corrigiera el período,
 // porque nada volvía a llamar a esta validación al cambiar el desplegable.
+// 22/12/2026: mes (AAAA-MM) de una factura del Excel; vacío si la fecha no se entiende.
+function _mesDeFactura(r) {
+  const m = String(fechaFacturaAR(r && r.fecha) || '').match(/^\d{2}\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[2]}-${m[1]}` : '';
+}
 async function validarPeriodoYGuardarExcel() {
   if (!_ultimoExcelParseado) return;
   // Releemos el desplegable directo acá (sin pasar por actualizarPeriodo, que
@@ -2458,7 +2519,7 @@ async function validarPeriodoYGuardarExcel() {
   const _mesActual = parseInt(document.getElementById('selMes').value);
   const _anioActual = parseInt(document.getElementById('selAnio').value);
   if (_mesActual && _anioActual) periodo = { mes: _mesActual, anio: _anioActual };
-  const { zone, registros, receptorCuit, periodoPrincipal, periodosExcel } = _ultimoExcelParseado;
+  const { zone, registros: registrosExcel, receptorCuit, periodoPrincipal, periodosExcel } = _ultimoExcelParseado;
 
   // Validar que el período del Excel coincida con el período seleccionado en la página.
   // Si no coinciden, el backend va a cargar comprobantes del mes equivocado → todas
@@ -2491,13 +2552,26 @@ async function validarPeriodoYGuardarExcel() {
     }
   }
 
-  _registroRangoTexto = (Array.isArray(periodosExcel) && periodosExcel.length > 1)
-    ? ` (${periodoLegible(periodosExcel[0])} a ${periodoLegible(periodosExcel[periodosExcel.length - 1])})` : '';
+  // 22/12/2026 (decisión del estudio): entran las facturas del período elegido y las de meses anteriores; las de meses
+  // POSTERIORES no se guardan y se avisa cuántas son. Una fecha que no se entiende no se descarta.
+  const _perElegido = periodoStr();
+  const _esPosterior = r => { const m = _mesDeFactura(r); return !!(m && _perElegido && m > _perElegido); };
+  const registros = registrosExcel.filter(r => !_esPosterior(r));
+  const _nPosteriores = registrosExcel.length - registros.length;
+  const _mesesGuardados = (Array.isArray(periodosExcel) ? periodosExcel : []).filter(m => !_perElegido || m <= _perElegido);
+  _registroRangoTexto = (_mesesGuardados.length > 1
+    ? ` (${periodoLegible(_mesesGuardados[0])} a ${periodoLegible(_mesesGuardados[_mesesGuardados.length - 1])})` : '') +
+    (_nPosteriores ? ` · ${_nPosteriores} de meses posteriores no ${pluralizar(_nPosteriores, 'entra', 'entran')}` : '');
   // El período ya coincide (o el Excel no tiene un período detectable):
   // limpiamos cualquier aviso de mismatch que hubiera quedado de un intento
   // anterior y guardamos el registro.
   await guardarRegistroEnN8n(zone, registros, receptorCuit);
+  _fechasArca = registroSubido ? new Map(registros.filter(r => r && r.clave).map(r => [r.clave, r.fecha])) : null;
   _ultimoExcelParseado = null;
+  if (registroSubido && _nPosteriores) {
+    showAlert(`${registros.length} ${pluralizar(registros.length, 'comprobante guardado', 'comprobantes guardados')}. ` +
+      `${_nPosteriores} ${pluralizar(_nPosteriores, 'es de un mes posterior', 'son de meses posteriores')} a ${periodoLegible(_perElegido)}: no ${pluralizar(_nPosteriores, 'entra', 'entran')} en este período.`, 'warn');
+  }
 
   // Aviso no bloqueante: proveedores del Excel que no están en PROVEEDORES
   try {
@@ -2991,11 +3065,14 @@ async function subirSinProcesar() {
     // 21/12/2026: tope. "Procesar lo que ya está en Drive" procesa todo lo que espera de este período en UNA corrida,
     // y n8n corta cada corrida a los 40 minutos: lo que espera + lo que se sube no puede pasar de BATCH_FRONTEND_SIZE.
     // Si la consulta falla se sube igual (no se frena el trabajo por una consulta).
-    let yaEsperan = 0;
+    let yaEsperan = 0, _nombresYa = [];
     try {
       const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
       const d = await jsonSeguro(r);
-      if (r.ok && d.ok === true && Array.isArray(d.archivos)) yaEsperan = d.archivos.filter(a => a && (!a.periodo || a.periodo === per)).length;
+      if (r.ok && d.ok === true && Array.isArray(d.archivos)) {
+        yaEsperan = d.archivos.filter(a => a && (!a.periodo || a.periodo === per)).length;
+        _nombresYa = d.archivos.map(a => (a && a.nombre) || '');
+      }
     } catch (e) {}
     if (yaEsperan + pendientes.length > BATCH_FRONTEND_SIZE) {
       showAlert(`Ya hay ${yaEsperan} ${pluralizar(yaEsperan, 'factura esperando', 'facturas esperando')} en Drive y querés subir ${pendientes.length}: juntas pasan las ${BATCH_FRONTEND_SIZE} que entran en una corrida. Procesá primero las que esperan y después subí el resto.`, 'error', true);
@@ -3010,6 +3087,7 @@ async function subirSinProcesar() {
       item.name = nuevoNombre;
       item.file = new File([item.file], nuevoNombre, { type: 'application/pdf' });
     });
+    _separarNombresRepetidos(pendientes, _nombresYa);
     uploading = true;
     showAlert(`Subiendo ${pendientes.length} ${pluralizar(pendientes.length, 'factura')}…`, 'info');
     // De a 3 a la vez, como "Subir y procesar". Si la clave vence, no arranca ninguna más.
@@ -3680,10 +3758,22 @@ function mostrarEstadoProceso(estado, fallidos, prnReal, naCount, prnFileId, prn
           `No había nada nuevo para procesar: ${_nYa === 1 ? 'la factura de este lote ya estaba procesada y se dejó como estaba' : `las ${_nYa} facturas de este lote ya estaban procesadas y se dejaron como estaban`}, por eso no se generó un PRN nuevo.` +
           (_nDup > 0 ? ` ${_nDup === 1 ? 'Una copia repetida del mismo archivo se descartó' : `${_nDup} copias repetidas del mismo archivo se descartaron`}.` : '') +
           ' Si querés rehacerlas, volvé a subirlas y elegí "Sí, reprocesar".';
+      } else if (naCount && naCount > 0) {
+        // 21/12/2026: el PRN no sale porque no había facturas nuevas que entren, no porque estas lo bloqueen.
+        const _nTal = (manuales || []).filter(m => m && (m.tipo_error === 'talonario' || m.talonario === true)).length;
+        const _nOtras = Math.max(0, naCount - _nTal);
+        const _partes = [_nYa > 0
+          ? `No había facturas nuevas para el PRN: ${_nYa === 1 ? 'la ya procesada sigue' : `las ${_nYa} ya procesadas siguen`} en el PRN donde se cargaron.`
+          : 'No se generó PRN: ninguna factura de esta corrida pudo entrar.'];
+        if (_nTal) _partes.push(_nTal === 1
+          ? '1 es de talonario (C.A.I.): no figura en ARCA, cargala a mano en Holistor.'
+          : `${_nTal} son de talonario (C.A.I.): no figuran en ARCA, cargalas a mano en Holistor.`);
+        if (_nOtras) _partes.push(_nOtras === 1
+          ? '1 no figura en ARCA: cargala a mano, o si ya figura, subí el Excel actualizado y reprocesá.'
+          : `${_nOtras} no figuran en ARCA: cargalas a mano, o si ya figuran, subí el Excel actualizado y reprocesá.`);
+        document.getElementById('_epMsg').textContent = _partes.join(' ');
       } else
-      document.getElementById('_epMsg').textContent = (naCount && naCount > 0)
-        ? `No se generó PRN: ${naCount} factura(s) no figuran en ARCA. Cargalas a mano en Holistor, o si ya figuran en ARCA, subí de nuevo el Excel actualizado y reprocesá.`
-        : 'No se generó ningún PRN en esta corrida. Revisá el detalle o Drive.';
+      document.getElementById('_epMsg').textContent = 'No se generó ningún PRN en esta corrida. Revisá el detalle o Drive.';
     } else {
       // 27/11/2026: mismo estilo que el cartel "Tenés un PRN listo" (.prn-listo); el botón va en _epBtns.
       el.className = 'prn-listo';
@@ -3826,7 +3916,7 @@ function buildNaSection(noEnArca) {
   const rows = noEnArca.slice(0,150).map(it => {
     const _url = _drivePorNombre(it.pdf || '');
     const _link = _url ? ` <a href="${escapeHtml(_url)}" target="_blank" rel="noopener" style="font-size:12px;white-space:nowrap;">Ver PDF</a>` : '';
-    return `<div class="concil-row"><span class="concil-denom">${escapeHtml(it.emisor||_sinPrefijoCuit(it.pdf||''))}</span><span class="concil-total">${escapeHtml(importeLegible(it.total))}</span>${_link}</div>`;
+    return `<div class="concil-row"><span class="concil-denom">${escapeHtml(it.emisor||_sinPrefijoCuit(it.pdf||''))}</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span>${_link}</div>`;
   }).join('');
   const _carpeta = (typeof CARPETA_NO_EN_ARCA_URL === 'string' && CARPETA_NO_EN_ARCA_URL) ? ` <a href="${escapeHtml(CARPETA_NO_EN_ARCA_URL)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="font-size:12px;font-weight:normal;white-space:nowrap;">Abrir carpeta en Drive</a>` : '';
   return `<div class="concil-section" id="concilNoEnArca"><div class="concil-head"><i class="ti ti-clock-pause concil-icon ci-warn"></i><span class="concil-title">Omitidas del PRN — no figuran en ARCA. Cargar a mano en Holistor${_carpeta}</span><span class="concil-badge cb-warn">${noEnArca.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${noEnArca.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
@@ -3834,13 +3924,13 @@ function buildNaSection(noEnArca) {
 
 function buildYpSection(yaProcesadas) {
   if (!yaProcesadas.length) return '';   // ag1-12
-  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(_textoProcesadaEn(it))}</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = yaProcesadas.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(_textoProcesadaEn(it))}</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span></div>`).join('');
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-history concil-icon ci-ok"></i><span class="concil-title">Salteadas en esta corrida — ya estaban procesadas</span><span class="concil-badge cb-ok">${yaProcesadas.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${yaProcesadas.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
 function buildDupSection(duplicadosEnLote) {
   if (!duplicadosEnLote.length) return '';   // ag1-12
-  const rows = duplicadosEnLote.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(it.pdf||'')} — mismo comprobante que otro archivo de este lote</span><span class="concil-total">${escapeHtml(formatoImporte(it.total))}</span></div>`).join('');
+  const rows = duplicadosEnLote.slice(0,150).map(it => `<div class="concil-row"><span class="concil-key">${escapeHtml(it.emisor||it.pdf||'')}</span><span class="concil-denom">${escapeHtml(it.pdf||'')} — mismo comprobante que otro archivo de este lote</span><span class="concil-total">${escapeHtml(_importeLegible(it.total))}</span></div>`).join('');
   return `<div class="concil-section"><div class="concil-head"><i class="ti ti-copy concil-icon ci-warn"></i><span class="concil-title">Duplicado dentro de este mismo lote</span><span class="concil-badge cb-warn">${duplicadosEnLote.length}</span><i class="ti ti-chevron-down concil-toggle"></i></div><div class="concil-body">${duplicadosEnLote.length ? rows : '<div class="empty" style="padding:1rem;">Sin elementos</div>'}</div></div>`;
 }
 
@@ -3911,7 +4001,9 @@ function splitNombreMotivo(v) {
     accion_requerida: v.accion_requerida || '',
     estado: v.estado || '',
     cargar_manual: v.cargar_manual === true,
-    otro_cliente: v.otro_cliente === true
+    otro_cliente: v.otro_cliente === true,
+    tipo_error: v.tipo_error || '',          // 21/12/2026: para distinguir las de talonario (C.A.I.)
+    talonario: v.talonario === true
   };
 }
 
@@ -3947,7 +4039,7 @@ function renderFilasFactura(filas) {
     const archivo = _sinPrefijoCuit(f.archivo || '');
     const titulo = f.emisor || archivo || 'Sin nombre';
     const url = _drivePorNombre(f.archivo || '');
-    const total = importeLegible(f.total);
+    const total = _importeLegible(f.total);   // 21/12/2026: "8033792,00" -> "8.033.792,00"
     const det = (f.etiqueta || (f.emisor && archivo))
       ? `<div class="mn-det">${f.etiqueta ? `<span class="mn-motivo">${escapeHtml(f.etiqueta)}</span>` : ''}${f.emisor && archivo ? `<span class="mn-archivo" title="${escapeHtml(archivo)}">${escapeHtml(archivo)}</span>` : ''}</div>` : '';
     return `<div class="mn-fila"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>
@@ -4045,6 +4137,17 @@ function mostrarCargaManual(items, noEnArca) {
   const filas = renderFilasFactura(items.map(it => {
     const nom = it.pdf_nombre || it.pdf || it.nombre || String(it || '');
     const extra = _na.get(titNorm(_sinPrefijoCuit(nom)));
+    // 21/12/2026: las de talonario (C.A.I.) nunca figuran en Mis Comprobantes: se rechazan con ese motivo.
+    const esTalonario = it.tipo_error === 'talonario' || it.talonario === true || !!(extra && extra.talonario);
+    if (esTalonario) {
+      return {
+        archivo: nom,
+        emisor: it.emisor || it.denominacion_emisor || (extra && extra.emisor) || '',
+        total: it.total || it.total_extraido || (extra && extra.total) || '',
+        etiqueta: 'De talonario (C.A.I.)',
+        texto: 'Las de talonario no figuran en ARCA y no se cargan desde la foto: cargala a mano.'
+      };
+    }
     const esNoArca = it.tipo_error === 'no_en_arca' || !!extra;
     if (esNoArca) hayNoArca = true;
     const motivo = String(it.motivo || it.accion_requerida || it.accion || '');
@@ -4915,9 +5018,43 @@ function setUploadControlsDisabled(disabled) {
   });
 }
 
+// 21/12/2026: antes de reintentar una subida se mira si el archivo ya llegó a Drive (la respuesta se pudo perder
+// por un corte de señal aunque la subida haya funcionado). Cuenta solo un archivo con el mismo nombre creado
+// desde que empezó esta subida (2 min de margen por la hora del celular), para no confundirlo con uno viejo.
+// 23/12/2026: compara el CONTENIDO (huella SHA-256 que calcula Drive), no el tamaño: dos facturas distintas pueden
+// tener el mismo nombre y el mismo tamaño, y la segunda se perdía sin aviso. Si el servidor no manda la huella, no
+// cuenta como llegado: se reintenta, y una copia repetida se detecta al procesar.
+// Devuelve el nombre con el que quedó en Drive, o '' si no llegó.
+async function _yaLlegoADrive(nombre, desdeMs, huella) {
+  try {
+    const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
+    const d = await jsonSeguro(r);
+    if (!huella || !r.ok || d.ok !== true || !Array.isArray(d.archivos)) return '';
+    const limite = desdeMs - 120000;
+    const a = d.archivos.find(x => x && x.nombre === nombre && x.sha256 === huella && Date.parse(x.subido) >= limite);
+    return a ? a.nombre : '';
+  } catch (e) { return ''; }
+}
+
+// 23/12/2026: el servidor guarda el resultado de cada factura por NOMBRE de archivo. Dos facturas distintas que se
+// llaman igual ("factura.pdf") en la misma corrida se pisaban y una no entraba al PRN. La segunda se sube como
+// "factura (2).pdf". Si era la misma factura repetida, el servidor la reconoce por el contenido y la descarta.
+function _separarNombresRepetidos(items, nombresEnDrive) {
+  const usados = new Set((nombresEnDrive || []).map(titNorm));
+  items.forEach(it => {
+    const original = _sinPrefijoCuit(it.name) || it.name;
+    let nombre = original;
+    for (let n = 2; usados.has(titNorm(nombre)); n++) nombre = original.replace(/(\.pdf)?$/i, ext => ` (${n})${ext}`);
+    usados.add(titNorm(nombre));
+    if (nombre !== original) { logProceso(`${original}: ya había otro archivo con ese nombre, se sube como "${nombre}".`); it.name = nombre; }
+  });
+}
+
 async function subirUnPDF(item) {
   const fd = new FormData();
-  fd.append('file', item.file, _sinPrefijoCuit(item.name) || item.name);   // 16/12/2026: sin "CUIT__" repetido
+  const nombreSubida = _sinPrefijoCuit(item.name) || item.name;
+  const inicioSubida = Date.now();
+  fd.append('file', item.file, nombreSubida);   // 16/12/2026: sin "CUIT__" repetido
   fd.append('cliente_cuit', clienteSeleccionado.cuit);
   fd.append('cliente_nombre', clienteSeleccionado.nombre || '');
   fd.append('mes', String(periodo.mes));
@@ -4946,6 +5083,7 @@ async function subirUnPDF(item) {
        const e = new Error(data.mensaje || `HTTP ${res.status}`); e.rechazado = (data.rechazado === true); e.status = res.status; throw e;
       }
       if (intento > 1) logProceso(`Subida de ${item.name} funcionó en el reintento ${intento}.`);
+      item.nombreDrive = _sinPrefijoCuit(data.nombre || '');   // 23/12/2026: nombre real en Drive (vacío con un servidor viejo)
       return data;
     } catch (err) {
       ultimoError = err;
@@ -4958,6 +5096,12 @@ async function subirUnPDF(item) {
         const esperaMs = ESPERAS_ENTRE_INTENTOS_MS[intento - 1];
         logProceso(`Intento ${intento}/${INTENTOS_MAX} de subir ${item.name} falló (${err.message}). Reintentando en ${Math.round(esperaMs / 1000)} s...`);
         await sleep(esperaMs);
+        const _enDrive = await _yaLlegoADrive(nombreSubida, inicioSubida, await calcularHuellaArchivo(item.file).catch(() => ''));
+        if (_enDrive) {
+          item.nombreDrive = _enDrive;
+          logProceso(`${item.name} ya estaba en Drive: la subida había funcionado aunque no llegó la respuesta. No se vuelve a mandar.`);
+          return { ok: true, ya_estaba_en_drive: true };
+        }
       }
     }
   }
@@ -5042,6 +5186,7 @@ async function _startUploadTandas() {
   // siguiente. Motivo: el backend procesa TODO lo que haya en la carpeta de
   // entrada del cliente, así que subir de a poco es la única forma de acotar
   // cada ejecución de n8n al límite de 40 minutos.
+  _separarNombresRepetidos(pendingTotal, _nombresEnDrive.cuit === clienteSeleccionado.cuit ? _nombresEnDrive.nombres : []);
   const tandas = [];
   for (let i = 0; i < pendingTotal.length; i += BATCH_FRONTEND_SIZE) tandas.push(pendingTotal.slice(i, i + BATCH_FRONTEND_SIZE));
   if (tandas.length > 1) {
@@ -5096,7 +5241,7 @@ async function _startUploadTandas() {
         renderQueue();
         await subirUnPDF(item);
         item.status = 'done';
-        item.file = null;   // 26/11/2026: ya está en Drive; se libera la copia en memoria
+        item._copia = item.file; item.file = null;   // 23/12/2026: la copia se libera al terminar la tanda, por si Drive no lo muestra
         const upOk = pending.filter(f => f.status === 'done').length;
         logProceso(`PDF subido: ${item.name}`);
         setAvance({ paso: 'sube', hechos: upOk, total: pending.length, detalle: `${item.name} subido` });   // 25/11/2026
@@ -5195,8 +5340,13 @@ async function _startUploadTandas() {
     _corridaLiberada = false;
     const finDeCorrida = esperarFinDeCorrida();
     _pdfsSubidosTanda = new Set(pending.filter(f => f.status === 'done').map(f => titNorm(_sinPrefijoCuit(f.name))));
-    await escanearYProcesar();
-    const corridaOk = await finDeCorrida;
+    _esperadosTanda = pending.filter(f => f.status === 'done' && f.nombreDrive).map(f => f.nombreDrive);
+    _reescaneosTanda = 0;
+    let corridaOk;
+    try {
+      await escanearYProcesar();
+      corridaOk = await finDeCorrida;
+    } finally { _esperadosTanda = []; pending.forEach(f => { f._copia = null; }); }
     if (corridaOk === false && _corridaLiberada) {
       _corridaLiberada = false;
       const restantesL = tandas.length - (t + 1);
@@ -5323,7 +5473,19 @@ async function escanearYProcesar() {
   await sendFlush(false, true);
 }
 
-function manejarResultadoEscaneo(data) {
+async function manejarResultadoEscaneo(data) {
+  // 23/12/2026: Drive puede tardar en mostrar lo recién subido. Si falta alguna, se espera y se vuelve a mirar (hasta 2
+  // veces) antes de procesar. Si sigue faltando, la corrida la informa en "requieren carga manual".
+  const _faltan = _esperadosTanda.length && Array.isArray(data.pdfs_no_encontrados_drive) ? data.pdfs_no_encontrados_drive : [];
+  if (_faltan.length && _reescaneosTanda < 2) {
+    _reescaneosTanda++;
+    logProceso(`Drive todavía no muestra ${_faltan.length} de las ${_esperadosTanda.length} subidas: se espera y se vuelve a mirar (${_reescaneosTanda} de 2).`);
+    showAlert(`Drive todavía no muestra ${_faltan.length} de las ${_esperadosTanda.length} facturas subidas. Esperando…`, 'info');
+    await sleep(15000);
+    if (_corridaLiberada || !_esperadosTanda.length) return;
+    sendFlush(false, true);
+    return;
+  }
   const nuevas = Array.isArray(data.nuevas_en_escaneo) ? data.nuevas_en_escaneo.length : 0;
   let yaProcesadas = Array.isArray(data.ya_procesadas) ? data.ya_procesadas : [];
   // 30/11/2026: las ya procesadas que NO se subieron en esta tanda quedaron en Entrada de una corrida anterior
@@ -5344,6 +5506,18 @@ function manejarResultadoEscaneo(data) {
   if (nuevas === 0 && repetidas === 0 && deAntes.length > 0) {
     logProceso('Escaneo: solo había PDF ya procesados de una corrida anterior; se descartan.');
     sendFlush(false, false);
+    return;
+  }
+  // 23/12/2026: lo único que se subió no aparece en Drive: se nombra cada una, no alcanza con "no hay facturas".
+  if (nuevas === 0 && repetidas === 0 && _faltan.length) {
+    const nombres = _faltan.map(x => _sinPrefijoCuit(String((x && x.pdf) || x || '')));
+    // Vuelven a "pendiente": se reintentan con "Subir y procesar", sin arrastrarlas de nuevo.
+    files.forEach(f => { if (f._copia && f.nombreDrive && nombres.includes(f.nombreDrive)) { f.file = f._copia; f.status = 'pending'; f.nombreDrive = ''; } });
+    renderQueue();
+    logProceso(`Escaneo: Drive no muestra ${nombres.length} subida(s): ${nombres.join(', ')}.`);
+    showAlert(`No se ${pluralizar(nombres.length, 'procesó esta factura', 'procesaron estas facturas')} porque no ${pluralizar(nombres.length, 'aparece', 'aparecen')} en Drive: ${nombres.map(escapeHtml).join(', ')}. ${pluralizar(nombres.length, 'Quedó pendiente', 'Quedaron pendientes')} en la lista: tocá "Subir y procesar" para volver a mandar${pluralizar(nombres.length, 'la', 'las')}.`, 'error');
+    _corridaSinFacturas = true;
+    _corridaTerminada(false);
     return;
   }
   if (nuevas === 0 && repetidas === 0) {
@@ -5408,11 +5582,19 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
   // Listas separadas: "ya procesadas" (se pueden reprocesar) y "repetidas en el lote" (se descartan solas).
   const visYa = visibles.filter(f => f.tipo === 'ya');
   const visDup = visibles.filter(f => f.tipo === 'dup');
-  const _imp = f => (f.total !== undefined && f.total !== null && f.total !== '') ? `$ ${escapeHtml(formatoImporte(f.total))}` : '';
+  // 21/12/2026: importe con formato ("115789.92" -> "115.789,92") y fecha de la factura (del Excel de ARCA cargado);
+  // si no está en el Excel, la fecha en que se procesó, dicha así.
+  const _imp = f => (f.total !== undefined && f.total !== null && f.total !== '') ? `$ ${escapeHtml(_importeLegible(f.total))}` : '';
+  const _fechaDe = f => {
+    const fechaFac = (f.clave && _fechasArca) ? _fechasArca.get(f.clave) : '';   // 22/12/2026: _ultimoExcelParseado ya se vació acá
+    if (fechaFac) return fechaFacturaAR(fechaFac);
+    const pe = formatearFecha(f.procesada_en);
+    return pe ? `procesada el ${pe}` : '';
+  };
   const filasYa = visYa.map(f => `
     <div class="concil-row">
       <span class="concil-denom">${escapeHtml(f.emisor || f.pdf || '')}</span>
-      <span class="concil-total">${_imp(f)}${_imp(f) && f.procesada_en ? ' · ' : ''}${escapeHtml(formatearFecha(f.procesada_en))}</span>
+      <span class="concil-total">${_imp(f)}${_imp(f) && _fechaDe(f) ? ' · ' : ''}${escapeHtml(_fechaDe(f))}</span>
     </div>`).join('');
   const filasDup = visDup.map(f => `
     <div class="concil-row">
@@ -5420,7 +5602,7 @@ function mostrarCartelEscaneo(nuevas, yaProcesadas, duplicadasLote) {
       <span class="concil-total">${_imp(f) ? _imp(f) + ' · ' : ''}mismo archivo</span>
     </div>`).join('');
   const bloqueYa = nYa > 0 ? `
-      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Importe · fecha</span></div>
+      <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:6px 0 2px;display:flex;justify-content:space-between;padding:0 14px;"><span>Ya procesadas (${nYa})</span><span>Importe · fecha de la factura</span></div>
       ${filasYa}` : '';
   const bloqueDup = nDup > 0 ? `
       <div style="font-size:12px;font-weight:600;color:var(--balances-color-texto);margin:10px 0 2px;">Subidas dos veces (${nDup}) · se descartan solas</div>
@@ -5500,6 +5682,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
         forzar: forzar === true,
         soloEscanear: soloEscanear === true,
         reintentar_pdfs: Array.isArray(reintentarPdfs) ? reintentarPdfs : [],
+        ...(_esperadosTanda.length ? { expected_pdfs: _esperadosTanda } : {}),
         // 30/11/2026: solo cuando el cartel lo manda; sin este campo el servidor reprocesa todo, como antes.
         ...(forzar === true && Array.isArray(forzarPdfs) ? { forzar_pdfs: forzarPdfs } : {})
       })
@@ -5563,6 +5746,10 @@ async function procesarAhoraConEspera() {
     }
   }
   _otraSesionActiva = false;
+  // 22/12/2026: desde la tarjeta "Facturas esperando en Drive" es una corrida nueva: no suma lo de la anterior.
+  // Sin la tarjeta se está retomando una tanda cortada: ahí sí se suma.
+  const _ce = document.getElementById('cardEsperando');
+  if (_ce && _ce.style.display !== 'none') { _resumenTandas = crearResumenTandasVacio(); _mapaDriveAcum = {}; }
   mostrarBotonProcesarDrive(false);
   ocultarEsperando();   // 18/12/2026
   _procesandoDrive = true;

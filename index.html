@@ -1111,6 +1111,7 @@ async function consultarUltimoPrn() {
 // (por ejemplo, fotos subidas desde el celular con "Solo subir"). Solo lectura. _esperandoSeq descarta respuestas
 // viejas (cambió el cliente o el período, o arrancó una corrida). Si la consulta falla, la tarjeta queda oculta.
 let _esperandoSeq = 0;
+let _nombresEnDrive = { cuit: '', nombres: [] };   // 23/12/2026: lo último que se vio esperando, para no repetir nombres al subir
 function ocultarEsperando() {
   _esperandoSeq++;
   const card = document.getElementById('cardEsperando');
@@ -1141,6 +1142,7 @@ async function consultarEsperando() {
     if (mi !== _esperandoSeq || uploading || pollingInterval || window.__holistorBucleTandas || _procesandoDrive) return;
     if (data.ok !== true) { logProceso(`No se pudo consultar las facturas esperando en Drive (${data.mensaje || 'respuesta con error'}).`); return -1; }
     const archivos = Array.isArray(data.archivos) ? data.archivos.filter(a => a && a.nombre) : [];
+    _nombresEnDrive = { cuit, nombres: archivos.map(a => a.nombre) };
     if (!archivos.length) return 0;
     const per = periodoStr();
     let deOtroPeriodo = 0;
@@ -1246,6 +1248,10 @@ let _procesoInicioTs = null;
 let _procesoTimeoutTotalMs = null;
 // 30/11/2026: nombres de los PDF subidos bien en la tanda actual. null = no se sabe ("Procesar ahora"): se comporta como antes.
 let _pdfsSubidosTanda = null;
+// 23/12/2026: nombres (los de Drive) de lo que se subió en esta tanda. Va en la orden: si el servidor no encuentra alguno,
+// lo informa con el motivo en vez de seguir como si no existiera. Lo que se sube, se procesa o se explica.
+let _esperadosTanda = [];
+let _reescaneosTanda = 0;
 // 30/11/2026: true si el PDF ya procesado NO se subió en esta tanda (quedó en Entrada de una corrida anterior).
 // 16/12/2026: el servidor le agrega "CUIT__" al nombre al subir. Si el PDF ya venía con ese prefijo (por ejemplo,
 // bajado de Procesados para reprocesar) quedaba dos veces en Drive y "Sí, reprocesar" no lo reconocía: el PDF iba
@@ -3006,11 +3012,14 @@ async function subirSinProcesar() {
     // 21/12/2026: tope. "Procesar lo que ya está en Drive" procesa todo lo que espera de este período en UNA corrida,
     // y n8n corta cada corrida a los 40 minutos: lo que espera + lo que se sube no puede pasar de BATCH_FRONTEND_SIZE.
     // Si la consulta falla se sube igual (no se frena el trabajo por una consulta).
-    let yaEsperan = 0;
+    let yaEsperan = 0, _nombresYa = [];
     try {
       const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
       const d = await jsonSeguro(r);
-      if (r.ok && d.ok === true && Array.isArray(d.archivos)) yaEsperan = d.archivos.filter(a => a && (!a.periodo || a.periodo === per)).length;
+      if (r.ok && d.ok === true && Array.isArray(d.archivos)) {
+        yaEsperan = d.archivos.filter(a => a && (!a.periodo || a.periodo === per)).length;
+        _nombresYa = d.archivos.map(a => (a && a.nombre) || '');
+      }
     } catch (e) {}
     if (yaEsperan + pendientes.length > BATCH_FRONTEND_SIZE) {
       showAlert(`Ya hay ${yaEsperan} ${pluralizar(yaEsperan, 'factura esperando', 'facturas esperando')} en Drive y querés subir ${pendientes.length}: juntas pasan las ${BATCH_FRONTEND_SIZE} que entran en una corrida. Procesá primero las que esperan y después subí el resto.`, 'error', true);
@@ -3025,6 +3034,7 @@ async function subirSinProcesar() {
       item.name = nuevoNombre;
       item.file = new File([item.file], nuevoNombre, { type: 'application/pdf' });
     });
+    _separarNombresRepetidos(pendientes, _nombresYa);
     uploading = true;
     showAlert(`Subiendo ${pendientes.length} ${pluralizar(pendientes.length, 'factura')}…`, 'info');
     // De a 3 a la vez, como "Subir y procesar". Si la clave vence, no arranca ninguna más.
@@ -4958,16 +4968,33 @@ function setUploadControlsDisabled(disabled) {
 // 21/12/2026: antes de reintentar una subida se mira si el archivo ya llegó a Drive (la respuesta se pudo perder
 // por un corte de señal aunque la subida haya funcionado). Cuenta solo un archivo con el mismo nombre creado
 // desde que empezó esta subida (2 min de margen por la hora del celular), para no confundirlo con uno viejo.
-// 22/12/2026: también exige el mismo tamaño (dos archivos distintos pueden llamarse igual). Si el servidor no manda
-// el tamaño, no cuenta como llegado: se reintenta, y una copia repetida se detecta al procesar.
-async function _yaLlegoADrive(nombre, desdeMs, tamano) {
+// 23/12/2026: compara el CONTENIDO (huella SHA-256 que calcula Drive), no el tamaño: dos facturas distintas pueden
+// tener el mismo nombre y el mismo tamaño, y la segunda se perdía sin aviso. Si el servidor no manda la huella, no
+// cuenta como llegado: se reintenta, y una copia repetida se detecta al procesar.
+// Devuelve el nombre con el que quedó en Drive, o '' si no llegó.
+async function _yaLlegoADrive(nombre, desdeMs, huella) {
   try {
     const r = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(clienteSeleccionado.cuit)}`, {}, 20000);
     const d = await jsonSeguro(r);
-    if (!r.ok || d.ok !== true || !Array.isArray(d.archivos)) return false;
+    if (!huella || !r.ok || d.ok !== true || !Array.isArray(d.archivos)) return '';
     const limite = desdeMs - 120000;
-    return d.archivos.some(a => a && a.nombre === nombre && Number(a.tamano) > 0 && Number(a.tamano) === tamano && Date.parse(a.subido) >= limite);
-  } catch (e) { return false; }
+    const a = d.archivos.find(x => x && x.nombre === nombre && x.sha256 === huella && Date.parse(x.subido) >= limite);
+    return a ? a.nombre : '';
+  } catch (e) { return ''; }
+}
+
+// 23/12/2026: el servidor guarda el resultado de cada factura por NOMBRE de archivo. Dos facturas distintas que se
+// llaman igual ("factura.pdf") en la misma corrida se pisaban y una no entraba al PRN. La segunda se sube como
+// "factura (2).pdf". Si era la misma factura repetida, el servidor la reconoce por el contenido y la descarta.
+function _separarNombresRepetidos(items, nombresEnDrive) {
+  const usados = new Set((nombresEnDrive || []).map(titNorm));
+  items.forEach(it => {
+    const original = _sinPrefijoCuit(it.name) || it.name;
+    let nombre = original;
+    for (let n = 2; usados.has(titNorm(nombre)); n++) nombre = original.replace(/(\.pdf)?$/i, ext => ` (${n})${ext}`);
+    usados.add(titNorm(nombre));
+    if (nombre !== original) { logProceso(`${original}: ya había otro archivo con ese nombre, se sube como "${nombre}".`); it.name = nombre; }
+  });
 }
 
 async function subirUnPDF(item) {
@@ -5003,6 +5030,7 @@ async function subirUnPDF(item) {
        const e = new Error(data.mensaje || `HTTP ${res.status}`); e.rechazado = (data.rechazado === true); e.status = res.status; throw e;
       }
       if (intento > 1) logProceso(`Subida de ${item.name} funcionó en el reintento ${intento}.`);
+      item.nombreDrive = _sinPrefijoCuit(data.nombre || '');   // 23/12/2026: nombre real en Drive (vacío con un servidor viejo)
       return data;
     } catch (err) {
       ultimoError = err;
@@ -5015,7 +5043,9 @@ async function subirUnPDF(item) {
         const esperaMs = ESPERAS_ENTRE_INTENTOS_MS[intento - 1];
         logProceso(`Intento ${intento}/${INTENTOS_MAX} de subir ${item.name} falló (${err.message}). Reintentando en ${Math.round(esperaMs / 1000)} s...`);
         await sleep(esperaMs);
-        if (await _yaLlegoADrive(nombreSubida, inicioSubida, item.file.size)) {
+        const _enDrive = await _yaLlegoADrive(nombreSubida, inicioSubida, await calcularHuellaArchivo(item.file).catch(() => ''));
+        if (_enDrive) {
+          item.nombreDrive = _enDrive;
           logProceso(`${item.name} ya estaba en Drive: la subida había funcionado aunque no llegó la respuesta. No se vuelve a mandar.`);
           return { ok: true, ya_estaba_en_drive: true };
         }
@@ -5103,6 +5133,7 @@ async function _startUploadTandas() {
   // siguiente. Motivo: el backend procesa TODO lo que haya en la carpeta de
   // entrada del cliente, así que subir de a poco es la única forma de acotar
   // cada ejecución de n8n al límite de 40 minutos.
+  _separarNombresRepetidos(pendingTotal, _nombresEnDrive.cuit === clienteSeleccionado.cuit ? _nombresEnDrive.nombres : []);
   const tandas = [];
   for (let i = 0; i < pendingTotal.length; i += BATCH_FRONTEND_SIZE) tandas.push(pendingTotal.slice(i, i + BATCH_FRONTEND_SIZE));
   if (tandas.length > 1) {
@@ -5157,7 +5188,7 @@ async function _startUploadTandas() {
         renderQueue();
         await subirUnPDF(item);
         item.status = 'done';
-        item.file = null;   // 26/11/2026: ya está en Drive; se libera la copia en memoria
+        item._copia = item.file; item.file = null;   // 23/12/2026: la copia se libera al terminar la tanda, por si Drive no lo muestra
         const upOk = pending.filter(f => f.status === 'done').length;
         logProceso(`PDF subido: ${item.name}`);
         setAvance({ paso: 'sube', hechos: upOk, total: pending.length, detalle: `${item.name} subido` });   // 25/11/2026
@@ -5256,8 +5287,13 @@ async function _startUploadTandas() {
     _corridaLiberada = false;
     const finDeCorrida = esperarFinDeCorrida();
     _pdfsSubidosTanda = new Set(pending.filter(f => f.status === 'done').map(f => titNorm(_sinPrefijoCuit(f.name))));
-    await escanearYProcesar();
-    const corridaOk = await finDeCorrida;
+    _esperadosTanda = pending.filter(f => f.status === 'done' && f.nombreDrive).map(f => f.nombreDrive);
+    _reescaneosTanda = 0;
+    let corridaOk;
+    try {
+      await escanearYProcesar();
+      corridaOk = await finDeCorrida;
+    } finally { _esperadosTanda = []; pending.forEach(f => { f._copia = null; }); }
     if (corridaOk === false && _corridaLiberada) {
       _corridaLiberada = false;
       const restantesL = tandas.length - (t + 1);
@@ -5384,7 +5420,19 @@ async function escanearYProcesar() {
   await sendFlush(false, true);
 }
 
-function manejarResultadoEscaneo(data) {
+async function manejarResultadoEscaneo(data) {
+  // 23/12/2026: Drive puede tardar en mostrar lo recién subido. Si falta alguna, se espera y se vuelve a mirar (hasta 2
+  // veces) antes de procesar. Si sigue faltando, la corrida la informa en "requieren carga manual".
+  const _faltan = _esperadosTanda.length && Array.isArray(data.pdfs_no_encontrados_drive) ? data.pdfs_no_encontrados_drive : [];
+  if (_faltan.length && _reescaneosTanda < 2) {
+    _reescaneosTanda++;
+    logProceso(`Drive todavía no muestra ${_faltan.length} de las ${_esperadosTanda.length} subidas: se espera y se vuelve a mirar (${_reescaneosTanda} de 2).`);
+    showAlert(`Drive todavía no muestra ${_faltan.length} de las ${_esperadosTanda.length} facturas subidas. Esperando…`, 'info');
+    await sleep(15000);
+    if (_corridaLiberada || !_esperadosTanda.length) return;
+    sendFlush(false, true);
+    return;
+  }
   const nuevas = Array.isArray(data.nuevas_en_escaneo) ? data.nuevas_en_escaneo.length : 0;
   let yaProcesadas = Array.isArray(data.ya_procesadas) ? data.ya_procesadas : [];
   // 30/11/2026: las ya procesadas que NO se subieron en esta tanda quedaron en Entrada de una corrida anterior
@@ -5405,6 +5453,18 @@ function manejarResultadoEscaneo(data) {
   if (nuevas === 0 && repetidas === 0 && deAntes.length > 0) {
     logProceso('Escaneo: solo había PDF ya procesados de una corrida anterior; se descartan.');
     sendFlush(false, false);
+    return;
+  }
+  // 23/12/2026: lo único que se subió no aparece en Drive: se nombra cada una, no alcanza con "no hay facturas".
+  if (nuevas === 0 && repetidas === 0 && _faltan.length) {
+    const nombres = _faltan.map(x => _sinPrefijoCuit(String((x && x.pdf) || x || '')));
+    // Vuelven a "pendiente": se reintentan con "Subir y procesar", sin arrastrarlas de nuevo.
+    files.forEach(f => { if (f._copia && f.nombreDrive && nombres.includes(f.nombreDrive)) { f.file = f._copia; f.status = 'pending'; f.nombreDrive = ''; } });
+    renderQueue();
+    logProceso(`Escaneo: Drive no muestra ${nombres.length} subida(s): ${nombres.join(', ')}.`);
+    showAlert(`No se ${pluralizar(nombres.length, 'procesó esta factura', 'procesaron estas facturas')} porque no ${pluralizar(nombres.length, 'aparece', 'aparecen')} en Drive: ${nombres.map(escapeHtml).join(', ')}. ${pluralizar(nombres.length, 'Quedó pendiente', 'Quedaron pendientes')} en la lista: tocá "Subir y procesar" para volver a mandar${pluralizar(nombres.length, 'la', 'las')}.`, 'error');
+    _corridaSinFacturas = true;
+    _corridaTerminada(false);
     return;
   }
   if (nuevas === 0 && repetidas === 0) {
@@ -5569,6 +5629,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
         forzar: forzar === true,
         soloEscanear: soloEscanear === true,
         reintentar_pdfs: Array.isArray(reintentarPdfs) ? reintentarPdfs : [],
+        ...(_esperadosTanda.length ? { expected_pdfs: _esperadosTanda } : {}),
         // 30/11/2026: solo cuando el cartel lo manda; sin este campo el servidor reprocesa todo, como antes.
         ...(forzar === true && Array.isArray(forzarPdfs) ? { forzar_pdfs: forzarPdfs } : {})
       })

@@ -145,10 +145,16 @@ body {
   margin: 0;
 }
 
+/* Si no entra en un renglón, baja al siguiente (a cualquier ancho) y sin partir los nombres. */
 .balances-nav {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
   align-items: center;
+}
+
+.balances-nav a {
+  white-space: nowrap;
 }
 
 .balances-nav > a {
@@ -283,7 +289,7 @@ body {
 
 /* Celular táctil: solo queda abierto el submenú de la sección actual (con los tres abiertos la
    barra ocupaba casi un tercio de la pantalla). Las otras secciones se tocan y llevan a su primera página. */
-@media (hover: none) and (max-width: 480px) {
+@media (hover: none) and (max-width: 600px) {
   .balances-nav-item:not(:has(> a[aria-current])) .balances-nav-dropdown {
     display: none;
   }
@@ -409,7 +415,7 @@ body {
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .balances-header {
     flex-direction: column;
     align-items: flex-start;
@@ -422,11 +428,6 @@ body {
   }
 
   .balances-nav {
-    flex-wrap: wrap;
     gap: 0.4rem 1rem;
-  }
-
-  .balances-nav a {
-    white-space: nowrap;
   }
 }

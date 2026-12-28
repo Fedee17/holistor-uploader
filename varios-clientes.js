@@ -1,5 +1,5 @@
-// Facturas · "Varios clientes" (24/12/2026): cada cliente corre en su propia copia de esta página (un marco con ?copia=N).
-// Acá está solo la lista: quién corre, quién espera, quién necesita una respuesta y qué resultado se ve.
+// Facturas · lista de corridas (24/12/2026; desde el 28/12, debajo del formulario): cada una va en su propia copia de esta página
+// (un marco con ?copia=N). El formulario le pasa lo cargado con recibir(). Acá está solo la lista: quién corre, quién espera, quién necesita una respuesta y qué resultado se ve.
 // Lo que pasa dentro de cada copia es la página de siempre; se consulta con estadoCopia() (index.html).
 // IMPORTANTE: un marco nunca se cambia de lugar en la página (al moverlo se recarga y se pierde la corrida): se muestra y se oculta con CSS.
 (function () {
@@ -12,12 +12,12 @@
   let elegido = null;        // copia que se ve
   let alPasar = false;       // se abrió por "Responder" o "Ver aviso": al cerrar su ventana se vuelve a la lista
   let avisos = [];
-  // CUIT -> { mes: orden } de los que corrieron fuera de la lista (se quitaron sin resolver, o corrieron en "Subir facturas"):
+  // CUIT -> { mes: orden } de los que corrieron fuera de la lista (se quitaron sin resolver, o se subieron con "Solo subir"):
   // pueden quedar PDF suyos en Drive.
   const porRevisar = new Map();
   const arranques = new Map();   // CUIT|mes -> último orden que ya estaba revisado cuando arrancó
   let ordenRevisar = 0;
-  let enPrincipal = null;    // lo que corre ahora en "Subir facturas" de esta pestaña
+  let enPrincipal = null;    // lo que sube ahora "Solo subir" en el formulario
   let tapado = false;        // el resto de la página está inerte por una copia a pantalla completa
 
   const css = document.createElement('style');
@@ -55,7 +55,6 @@
     .vc-barra div { height: 100%; width: 0; border-radius: 3px; background: var(--fac-lila); transition: width .4s ease; }
     #vistaVarios .btn-primary, #vistaVarios .btn-secondary { min-height: 38px; padding: 0 16px; }
     .vc-pie { margin-top: 12px; font-size: 12px; color: var(--balances-color-texto-secundario); }
-    .vc-vacia { padding: 1.5rem 0; text-align: center; font-size: 13px; color: var(--balances-color-texto-secundario); }
     .vc-aviso { font-size: 13px; color: var(--balances-color-alerta); }
     .vc-aviso:not(:empty) { margin-bottom: 12px; }
     .vc-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -65,7 +64,6 @@
     html.vc-sin-barra { overflow: hidden; }
     @media (max-width: 560px), (pointer: coarse) { #vistaVarios .btn-primary, #vistaVarios .btn-secondary { min-height: 44px; } }
     @media (max-width: 560px) {
-      #vcPanel .vc-cabeza .btn-primary { width: 100%; }
       .vc-fila:not(.corre) { flex-wrap: wrap; row-gap: 8px; }
       .vc-fila:not(.corre) .vc-datos, .vc-ver { flex-basis: 100%; }
       .vc-ver { flex-wrap: wrap; row-gap: 8px; }
@@ -77,24 +75,21 @@
 
   const vista = document.getElementById('vistaVarios');
   vista.innerHTML = `
-    <section class="card" id="vcPanel" aria-labelledby="vcTitulo">
-      <div class="vc-cabeza"><h2 id="vcTitulo" tabindex="-1">Clientes <span id="vcResumen"></span></h2>
-        <button type="button" class="btn-primary" id="vcAgregar">+ Agregar cliente</button></div>
+    <section class="card" id="vcPanel" aria-labelledby="vcTitulo" hidden>
+      <div class="vc-cabeza"><h2 id="vcTitulo" tabindex="-1">Clientes <span id="vcResumen"></span></h2></div>
       <div id="vcAviso" class="vc-aviso" role="status"></div>
-      <div id="vcVacia" class="vc-vacia">Todavía no hay clientes.</div>
       <ul id="vcLista" class="vc-lista"></ul>
       <p id="vcPie" class="vc-pie" hidden>No cierres esta pestaña hasta que terminen todos.</p>
       <div id="vcAnuncio" class="vc-oculto" role="status"></div>
     </section>
     <section id="vcCopias" aria-labelledby="vcCopiaTitulo">
-      <div class="vc-cabeza" id="vcCopiaCabeza" hidden><h2 id="vcCopiaTitulo" tabindex="-1"></h2>
-        <button type="button" class="btn-secondary" id="vcCancelar">Cancelar</button></div>
+      <div class="vc-cabeza" id="vcCopiaCabeza" hidden><h2 id="vcCopiaTitulo" tabindex="-1"></h2></div>
     </section>`;
   const $ = id => document.getElementById(id);
+  const pagina = $('vistaFacturas'), aLaVista = () => pagina.style.display !== 'none';
 
   const ventana = i => i.marco.contentWindow;
   const estado = i => { try { return ventana(i).estadoCopia(); } catch (e) { return null; } };   // null: la copia todavía está cargando
-  const borrador = () => items.find(i => !i.enLista);
   const facturas = n => `${n} ${pluralizar(n, 'factura')}`;
   const mes = (p, otro) => { const [m, a] = periodoLegible(p).toLowerCase().split(' '); return p.slice(0, 4) === otro.slice(0, 4) ? m : `${m} ${a}`; };
 
@@ -119,7 +114,7 @@
   }
   // Otro período del mismo CUIT sin resolver: el servidor toma todos los PDF del CUIT sin mirar el mes.
   // Uno que todavía no corrió no traba (el orden de llegada alcanza); uno que falló y espera para reintentar, sí.
-  // También cuenta lo que corre en "Subir facturas" de esta misma pestaña.
+  // También cuenta lo que sube "Solo subir" en el formulario.
   const enSubir = i => _copiaCorre() && !!clienteSeleccionado && clienteSeleccionado.cuit === i.cuit;
   function trabadoPor(i) {
     return items.find(o => {
@@ -148,7 +143,7 @@
       f.revisar = !otro && !enSubir(i) && !!i.drive && ['quedan', 'procesando', 'error'].includes(i.drive.estado);
       if ((otro && !sigue) || f.revisar) f.tono = 'alerta';
       f.detalle = per + (e.cantidad ? ' · ' + facturas(e.cantidad) : '') +
-        (enSubir(i) ? ' · empieza al terminar "Subir facturas"' : !otro && i.drive ? ' · ' + TEXTO_DRIVE[i.drive.estado](i.drive.n) : otro ? (sigue ? ` · empieza al terminar ${mes(otro.periodo, i.periodo)}` : ` · espera a que se resuelva ${mes(otro.periodo, i.periodo)}`) : '');
+        (enSubir(i) ? ' · empieza al terminar "Solo subir"' : !otro && i.drive ? ' · ' + TEXTO_DRIVE[i.drive.estado](i.drive.n) : otro ? (sigue ? ` · empieza al terminar ${mes(otro.periodo, i.periodo)}` : ` · espera a que se resuelva ${mes(otro.periodo, i.periodo)}`) : '');
     } else if (tipo === 'corre') {
       const a = e.avance, cuenta = a.total > 0 && a.paso !== 'prn';
       f.tanda = a.tandas > 1 ? `Tanda ${a.tanda} de ${a.tandas}` : '';
@@ -186,20 +181,21 @@
     if (f.tipo === 'espera') return `<div class="vc-fila">${datos}${chip}${f.revisar ? `<button type="button" class="btn-secondary" data-accion="revisar" aria-label="Volver a revisar si quedan PDF en Drive de ${quien}">Volver a revisar</button>` : ''}${quitarBoton}</div>`;
     const nuevo = i.visto ? '' : ' nuevo', apretado = `data-accion="ver" aria-pressed="${elegido === i && !alPasar}"`;
     const adentro = `${datos}${i.visto ? '' : '<span class="vc-sinver">Sin ver</span>'}${chip}`;
-    if (SE_QUITA.includes(f.tipo)) return `<div class="vc-fila${nuevo}"><button type="button" class="vc-ver" ${apretado}>${adentro}</button>${quitarBoton}</div>`;
+    const reintentar = f.tipo === 'incompleto' ? `<button type="button" class="btn-primary" data-accion="reintentar" aria-label="Reintentar ${quien}">Reintentar</button>` : '';
+    if (SE_QUITA.includes(f.tipo)) return `<div class="vc-fila${nuevo}"><button type="button" class="vc-ver" ${apretado}>${adentro}</button>${quitarBoton}${reintentar}</div>`;
     return `<button type="button" class="vc-fila${nuevo}" ${apretado}>${adentro}</button>`;
   }
 
   function pintar() {
     const lista = $('vcLista'), enLista = items.filter(i => i.enLista);
-    let terminados = 0;
+    let terminados = 0, abrirSolo = null;
     for (const i of enLista) {
       const e = estado(i);
       if (!e) continue;
       const f = filaDe(i, e);
       if (TERMINADOS.includes(f.tipo)) terminados++;
       if (f.tipo !== i.tipo) {
-        if (TERMINADOS.includes(f.tipo)) resuelto(i);
+        if (TERMINADOS.includes(f.tipo)) { resuelto(i); if (i.tipo) abrirSolo = i; }
         // Un solo anuncio por cambio de estado (el avance no se anuncia).
         if (['espera', 'corre'].includes(f.tipo)) i.visto = false;
         else if (i.tipo) avisos.push(`${i.cliente}, ${periodoLegible(i.periodo)}: ${f.chip}.`);
@@ -222,12 +218,10 @@
     for (const li of [...lista.children]) if (!enLista.some(i => i.fila === li)) li.remove();
     if (avisos.length) { $('vcAnuncio').textContent = avisos.join(' '); avisos = []; }
     $('vcResumen').textContent = enLista.length ? `· ${terminados} de ${enLista.length} ${pluralizar(enLista.length, 'terminado')}` : '';
-    $('vcVacia').hidden = enLista.length > 0;
+    $('vcPanel').hidden = !enLista.length;
     $('vcPie').hidden = !enCurso();
-    const b = borrador();
-    $('vcAgregar').hidden = !!b && b === elegido;
-    const eb = b && estado(b);
-    $('vcCancelar').disabled = !!(eb && eb.corre);   // "Solo subir" en marcha: no se corta por la mitad
+    // Terminó y no hay otro resultado abierto: se muestra solo, sin mover la pantalla ni el foco.
+    if (abrirSolo && !elegido && aLaVista() && !estado(abrirSolo).ventana) { abrirSolo.visto = abrirSolo.solo = true; mostrar(abrirSolo); }
   }
 
   // ---------- Turnos ----------
@@ -320,17 +314,10 @@
   }
   function revisar() { mirarPrincipal(); if (items.length) { repartir(); ajustar(); } }
   function enCurso() {
-    return items.some(i => { const e = estado(i); return i.espera || i.tieneTurno || !!(e && (e.corre || e.pregunta)); });
+    return items.some(i => { const e = estado(i); return !i.enLista || i.espera || i.tieneTurno || !!(e && (e.corre || e.pregunta)); });
   }
 
   // ---------- Copias: crear, mostrar, ocultar ----------
-  async function agregar() {
-    $('vcAviso').textContent = '';
-    if (borrador()) { mostrar(borrador()); return; }
-    await window.sesionLista;   // con la clave puesta, la copia no la vuelve a pedir
-    if (borrador()) return;
-    mostrar(crear());
-  }
   function crear() {
     const i = { id: ++numero, marco: document.createElement('iframe'), enLista: false, visto: false };
     i.marco.className = 'vc-marco';
@@ -339,33 +326,34 @@
     i.marco.src = `${location.pathname}?copia=${i.id}`;
     i.marco.addEventListener('load', () => {
       // La clave venció mientras la copia cargaba: se descarta (está vacía) para no pedir la clave dos veces.
-      if (estado(i) && ventana(i).document.documentElement.classList.contains('sesion-bloqueada')) { quitar(i); $('vcAviso').textContent = 'Ingresá la clave y volvé a tocar "Agregar cliente".'; return; }
-      if (!estado(i)) { quitar(i); $('vcAviso').textContent = 'No se pudo abrir la carga del cliente. Revisá la conexión y probá de nuevo.'; return; }
+      if (estado(i) && ventana(i).document.documentElement.classList.contains('sesion-bloqueada')) { quitar(i); return; }
+      if (!estado(i)) { quitar(i); return; }
       const w = ventana(i), d = w.document;
       new w.ResizeObserver(ajustar).observe(d.documentElement);
       new w.MutationObserver(ajustar).observe(d.body, { childList: true });   // se abrió o se cerró una ventana de la copia
       // Escape en la pregunta: vuelve a la lista sin contestar (la página sola no hace nada con Escape ahí).
       w.addEventListener('keydown', ev => { const v = ev.key === 'Escape' && w._ventanaArriba(); if (v && v.fondo.id === 'modalEscaneoFondo') { ev.stopPropagation(); volver(); } }, true);
+      for (const t of ['pointerdown', 'keydown']) w.addEventListener(t, () => { i.solo = false; }, true);
       ajustar();
-      if (elegido === i) { i.marco.focus(); d.getElementById('selCliente').focus({ preventScroll: true }); }
     });
     items.push(i);
     $('vcCopias').appendChild(i.marco);
     return i;
   }
-  // Lo que ya estaba cargado en "Subir facturas" pasa a una copia nueva y espera su turno. Devuelve true recién cuando está en la lista.
+  // Lo cargado en el formulario pasa a una copia nueva. Devuelve 'corre' o 'espera' recién cuando está en la lista; '' si no se pudo.
   async function recibir(datos) {
-    await window.sesionLista;
+    $('vcAviso').textContent = '';
+    await window.sesionLista;   // con la clave puesta, la copia no la vuelve a pedir
     const i = crear();
     for (let n = 0; n < 150 && items.includes(i); n++) {   // hasta 30 s: que abra la copia y su lista de clientes
       await sleep(200);
       const w = ventana(i);
       if (!estado(i) || w.document.getElementById('selCliente').options.length < 2) continue;
-      if (w.copiaRecibir(datos) && i.enLista) return true;
+      if (w.copiaRecibir(datos) && i.enLista) return i.espera ? 'espera' : 'corre';
       break;
     }
     if (items.includes(i)) quitar(i);
-    return false;
+    return '';
   }
   // El mes de este CUIT que está en la lista sin terminar (w: quien pregunta, no se cuenta a sí mismo).
   function ocupado(cuit, w) {
@@ -374,10 +362,11 @@
     return i ? { id: i.id, periodo: i.periodo, pregunta: !!(e && e.pregunta), trabado: !!e && !i.espera && SE_QUITA.includes(comoQuedo(i, e)) } : null;
   }
   function abrir(id) {
-    irAVista('varios');
+    irAVista('facturas');
     const i = items.find(x => x.id === id), e = i && estado(i);
     if (!e) return;
     if (e.pregunta || e.aviso) mostrar(i, true); else if (!i.espera && !e.corre && !i.tieneTurno) { i.visto = true; mostrar(i); } else i.fila.focus();
+    if (!e.pregunta && !e.aviso) i.fila.scrollIntoView({ behavior: _scrollSuave(), block: 'center' });
   }
   function quitar(i) {
     if (i.resolver && i.espera) i.resolver(false);
@@ -386,7 +375,7 @@
     i.marco.remove();
     revisar();
     pintar();
-    if (vista.style.display !== 'none') $('vcAgregar').focus({ preventScroll: true });
+    if (i.enLista && aLaVista()) $($('vcPanel').hidden ? 'selCliente' : 'vcTitulo').focus({ preventScroll: true });
   }
   // Quitar uno que corrió y no quedó resuelto.
   async function quitarSinResolver(i) {
@@ -412,8 +401,7 @@
     alPasar = !!paso;
     i.marco.classList.add('ver');
     if (i.enLista) i.marco.title = `${i.cliente}, ${periodoLegible(i.periodo)}`;
-    $('vcCopiaTitulo').textContent = i.enLista ? `${i.cliente} · ${periodoLegible(i.periodo)}` : 'Cliente nuevo';
-    $('vcCancelar').hidden = i.enLista;
+    $('vcCopiaTitulo').textContent = `${i.cliente} · ${periodoLegible(i.periodo)}`;
     ajustar();
     pintar();
   }
@@ -434,14 +422,16 @@
   function ajustar() {
     const i = elegido, e = i && estado(i);
     if (i && e && alPasar && !e.ventana) { volver(); return; }
+    // Se abrió solo y después apareció una ventana: no tapa el formulario; se contesta desde la fila.
+    if (i && e && i.solo && e.ventana) { i.visto = false; ocultar(); pintar(); return; }
     const grande = !!(e && e.ventana);
     $('vcCopiaCabeza').hidden = !i || alPasar;
-    document.documentElement.classList.toggle('vc-sin-barra', grande && vista.style.display !== 'none');
+    document.documentElement.classList.toggle('vc-sin-barra', grande && aLaVista());
     // Solo al cambiar: la pantalla de la clave y las ventanas de la página manejan sus propios "inert".
-    const tapar = grande && vista.style.display !== 'none';
+    const tapar = grande && aLaVista();
     if (tapar !== tapado) {
       tapado = tapar;
-      for (const el of [document.querySelector('.balances-header'), $('vcPanel'), $('vcCopiaCabeza')]) el.inert = tapar;
+      for (const el of [document.querySelector('.balances-header'), ...[...pagina.children].filter(x => x !== vista), $('vcPanel'), $('vcCopiaCabeza')]) el.inert = tapar;
     }
     if (!i || !e) return;
     const w = ventana(i), entra = grande && !i.marco.classList.contains('grande');
@@ -452,7 +442,7 @@
       if (alto && i.marco.style.height !== alto + 'px') i.marco.style.height = alto + 'px';
     }
     if (grande) rotular(i, w);
-    if (entra && vista.style.display !== 'none') { i.marco.focus(); w._focoEnVentana(w._ventanaArriba()); }
+    if (entra && aLaVista()) { i.marco.focus(); w._focoEnVentana(w._ventanaArriba()); }
   }
   // En las ventanas de una copia de la lista se agrega de qué cliente son y, en la pregunta, la × para contestar después.
   function rotular(i, w) {
@@ -475,8 +465,6 @@
   }
 
   // ---------- Acciones ----------
-  $('vcAgregar').addEventListener('click', agregar);
-  $('vcCancelar').addEventListener('click', () => { $('vcAviso').textContent = ''; const b = borrador(); if (b) quitar(b); });
   $('vcLista').addEventListener('click', ev => {
     const boton = ev.target.closest('[data-accion]');
     const i = boton && items.find(x => x.fila === boton.closest('li'));
@@ -491,7 +479,9 @@
       revisar();
       return;
     }
-    if (boton.dataset.accion !== 'ver') { mostrar(i, true); return; }
+    i.solo = false;
+    if (boton.dataset.accion === 'reintentar') { if (elegido === i) ocultar(); if (ventana(i).copiaReintentar()) return; }
+    else if (boton.dataset.accion !== 'ver') { mostrar(i, true); return; }
     i.visto = true;
     mostrar(i);
     const titulo = $('vcCopiaTitulo');
@@ -499,7 +489,7 @@
     if (i.tipo === 'sinconfirmar') ventana(i).revisarCopia().then(revisar);
   });
   setInterval(revisar, 1000);
-  new MutationObserver(ajustar).observe(vista, { attributes: true, attributeFilter: ['style'] });   // al entrar o salir de esta vista
+  new MutationObserver(ajustar).observe(pagina, { attributes: true, attributeFilter: ['style'] });   // al entrar o salir de esta vista
 
   const copias = f => items.forEach(i => { try { f(ventana(i)); } catch (e) {} });   // una copia que todavía carga se saltea
   window.VariosClientes = {

@@ -664,6 +664,20 @@ document.addEventListener('click', ev => {
 document.addEventListener('click', ev => {
   if (ev.target.closest && ev.target.closest('.sesion-salir')) esperarNuevoIngreso();
 });
+// Salir de la página corta la corrida (las tandas sin subir están solo en esta pestaña).
+// Con una en marcha, las otras herramientas se abren en otra pestaña, y al recargar o cerrar Chrome pregunta.
+function hayCorridaEnCurso() {
+  return uploading || !!pollingInterval || !!window.__holistorBucleTandas || _procesandoDrive || !!(window.VariosClientes && window.VariosClientes.enCurso());
+}
+document.addEventListener('click', ev => {
+  const a = ev.target.closest && ev.target.closest('.balances-nav a[href$=".html"]');
+  if (!a || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || !hayCorridaEnCurso()) return;
+  if (window.open(a.href, '_blank')) ev.preventDefault();   // si Chrome no deja abrirla, sigue el enlace y pregunta antes de salir
+});
+// En una copia de "Varios clientes" no: pregunta la página principal.
+if (!EN_COPIA) window.addEventListener('beforeunload', ev => {
+  if (hayCorridaEnCurso()) { ev.preventDefault(); ev.returnValue = ''; }
+});
 function asegurarToken() {
   if (obtenerToken()) return true;
   pedirClaveDeNuevo('Ingresá la clave para seguir.');

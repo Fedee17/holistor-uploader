@@ -471,7 +471,6 @@
   });
   setInterval(revisar, 1000);
   new MutationObserver(ajustar).observe(vista, { attributes: true, attributeFilter: ['style'] });   // al entrar o salir de esta vista
-  window.addEventListener('beforeunload', ev => { if (enCurso()) { ev.preventDefault(); ev.returnValue = ''; } });
 
   const copias = f => items.forEach(i => { try { f(ventana(i)); } catch (e) {} });   // una copia que todavía carga se saltea
   window.VariosClientes = {

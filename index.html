@@ -12,6 +12,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="estilos-base.css?v=20261224">
 <script src="sesion.js?v=20261217"></script>
+<script>
+  // 24/12/2026: "Varios clientes" abre esta misma página en un marco por cliente (?copia=N). Todo lo de la copia depende de EN_COPIA.
+  const EN_COPIA = window.parent !== window && new URLSearchParams(location.search).has('copia');
+  if (EN_COPIA) document.documentElement.classList.add('copia');
+</script>
 <style>
   /* 16/12/2026: Facturas usa los colores, la fuente y la barra de estilos-base.css (igual que las otras páginas,
      con modo oscuro). Ningún color suelto: todo sale de --balances-*, --tabla-* o de estos --fac-*
@@ -263,6 +268,15 @@
     .mae-chips { max-width: 100%; justify-content: flex-start; }
     .nom-largo { display: none; }
   }
+  /* 24/12/2026: copia de la página dentro de "Varios clientes": sin encabezado ni menú. Al terminar, del bloque "Subir facturas"
+     queda solo el cartel del PRN. */
+  .copia .balances-header, .copia .saltar, .copia #vistaMaestros { display: none !important; }
+  .copia body { min-height: 0; padding: 0; }
+  .copia .container { max-width: none; padding: 0; }
+  .copia.copia-grande .container { max-width: 760px; padding: 1.5rem 1rem 0; }
+  .copia.copia-grande .container .container { padding: 0; }
+  .copia-termino #cardSubir { border: 0; padding: 0; background: none; }
+  .copia-termino #cardSubir > :not(#prnListo) { display: none !important; }
   /* ag6-11: con "reducir movimiento" no late ni gira nada */
   @media (prefers-reduced-motion: reduce) { .b-procesando, .excel-zone.highlight, .ti-loader { animation: none !important; } .excel-zone, .drop-zone, .concil-toggle { transition: none; } }
 </style>
@@ -277,6 +291,7 @@
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="#" id="menuOpcFacturas" class="on" onclick="irAVista('facturas');this.blur();return false;">Subir facturas</a>
+            <a href="#varios-clientes" id="menuOpcVarios" onclick="irAVista('varios');this.blur();return false;">Varios clientes</a>
             <a href="#clientes-y-proveedores" id="menuOpcMaestros" onclick="irAVista('maestros');this.blur();return false;">Clientes y proveedores</a>
           </div>
         </div>
@@ -305,6 +320,7 @@
 </header>
 <div class="container" id="contenido" tabindex="-1">
  <div class="container">
+  <div id="vistaVarios" style="display:none;"></div>
   <div id="vistaFacturas">
   <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1"></div>
   <div class="card" id="cardSubir">
@@ -605,6 +621,12 @@ function obtenerToken() {
 // habilitar _claveRechazada (lo que corta reintentos inútiles mientras la clave no sirve).
 function pedirClaveDeNuevo(mensaje) {
   if (document.documentElement.classList.contains('sesion-bloqueada')) return;   // ya se está pidiendo
+  if (EN_COPIA) {   // 24/12/2026: la clave la pide una sola vez la página principal, para todas las copias
+    if (_esperandoClave) return;
+    esperarNuevoIngreso();
+    window.parent.pedirClaveDeNuevo(mensaje);
+    return;
+  }
   sesionGuardar('');
   esperarNuevoIngreso();
   sesionMostrar(mensaje || 'La clave cambió o venció. Ingresala de nuevo.');
@@ -614,6 +636,7 @@ function pedirClaveDeNuevo(mensaje) {
 let _esperandoClave = false;
 function esperarNuevoIngreso() {
   _esperandoClave = true;
+  if (window.VariosClientes) window.VariosClientes.pausarClave();
   actualizarModoProceso();
   window.sesionLista = new Promise(resolver => {
     sesionAlEntrar = (clave) => {
@@ -622,14 +645,18 @@ function esperarNuevoIngreso() {
       resolver(clave);
       actualizarModoProceso();
       const v = _ventanaArriba(); if (v) _focoEnVentana(v);
+      if (window.VariosClientes) window.VariosClientes.claveLista(clave);
     };
   });
 }
+// Copia de "Varios clientes": quedar esperando la clave que se pide afuera, y seguir cuando la página principal la recibe.
+window.copiaEsperarClave = () => { if (EN_COPIA && !_esperandoClave) esperarNuevoIngreso(); };
+window.copiaClaveLista = (clave) => { const seguir = sesionAlEntrar; if (!EN_COPIA || !seguir) return; sesionAlEntrar = null; seguir(clave); };
 // "Salir": sesion.js borra la clave y muestra el ingreso; acá los pedidos quedan esperando el reingreso.
 // Con una corrida en marcha se pregunta antes (salir corta el seguimiento de la tanda).
 document.addEventListener('click', ev => {
   if (!(ev.target.closest && ev.target.closest('.sesion-salir'))) return;
-  const enCurso = uploading || !!pollingInterval || !!window.__holistorBucleTandas;
+  const enCurso = uploading || !!pollingInterval || !!window.__holistorBucleTandas || !!(window.VariosClientes && window.VariosClientes.enCurso());
   if (enCurso && !confirm('Hay una corrida en marcha. Si salís, el seguimiento queda en pausa hasta que vuelvas a entrar. ¿Salir igual?')) {
     ev.preventDefault(); ev.stopPropagation();
   }
@@ -939,6 +966,7 @@ function actualizarResultadoTrasRubro(aplicadas, totales) {
   R.manuales = R.manuales.filter(m => !(pdfs.has(sinCuit(m.pdf_nombre)) && String(m.motivo || '').trim().toLowerCase().startsWith('sin rubro:')));
   R.facturasCount += claves.size;
   R.prnReal = true;
+  _copia.descargado = false;   // hay líneas nuevas para bajar
   R.rubrosAplicados = (R.rubrosAplicados || 0) + claves.size;
   if (R.hayVerif) {
     const quedan = [];
@@ -1046,7 +1074,7 @@ async function marcarPrnDescargado(cuitClic, perClic) {
     if (!res.ok || data.ok === false) {
       logProceso(`No se pudo marcar el PRN como descargado (${data.mensaje || 'HTTP ' + res.status}).`);
       avisarPrnNoMarcado(data.mensaje || 'el servidor respondió con un error');
-    }
+    } else _copia.descargado = true;
   } catch (err) {
     logProceso(`No se pudo marcar el PRN como descargado (${err.message}).`);
     avisarPrnNoMarcado(textoError(err));
@@ -1361,7 +1389,67 @@ let _ordenRechazadaClave = false;
 let _ordenEnVuelo = false;   // la orden de procesar salió y todavía no volvió
 // 17/11/2026 (bajas): true cuando el escaneo terminó sin PDF de este cliente/período en la carpeta de entrada.
 let _corridaSinFacturas = false;
+// ──────────────────────────────────────────────────────────────────────────────
+// 24/12/2026: COPIA DENTRO DE "VARIOS CLIENTES" (varios-clientes.js). Fuera de una copia nada de esto cambia la página.
+// ──────────────────────────────────────────────────────────────────────────────
+// Lo que la lista necesita saber de la última corrida: turno = ya tuvo turno; fin = cómo terminó; corte = quedaron PDF en Drive
+// sin confirmar; incierto = la página dejó de esperar; critico = el servidor cortó la corrida.
+const _copia = { turno: false, cantidad: 0, fin: null, corte: false, incierto: false, critico: false, descargado: false, prnConfirmado: false, antes: null };
+let _esperandoTurno = false;
+async function turnoDeCopia(esReintento) {          // fuera de "Varios clientes" no espera nada
+  if (!EN_COPIA) return true;
+  _esperandoTurno = true;
+  _copia.cantidad = files.filter(f => f.status === 'pending').length || archivosFallidos.length;
+  setUploadControlsDisabled(true);
+  // El reintento empieza con el resumen vacío: se guarda lo que ya estaba en el PRN, así la fila cuenta todas.
+  const previo = esReintento ? window.estadoCopia() : null;
+  let ok = false;
+  try { ok = await window.parent.VariosClientes.pedirTurno(window); }
+  finally {
+    _esperandoTurno = false;
+    if (ok) { Object.assign(_copia, { turno: true, fin: null, corte: false, incierto: false, critico: false, descargado: false, prnConfirmado: false, antes: previo && previo.prnReal && !previo.descargado ? previo.facturas : null }); window._ultimoEstado = null; }
+    setUploadControlsDisabled(false);   // quien arranca la corrida los vuelve a bloquear como siempre
+  }
+  return ok;
+}
+function soltarTurno() { if (EN_COPIA) { _marcarCopiaTerminada(); window.parent.VariosClientes.soltarTurno(window); } }
+function _copiaCorre() { return uploading || !!pollingInterval || !!window.__holistorBucleTandas || _procesandoDrive; }
+// Al terminar se oculta el bloque "Subir facturas" (para otro cliente se usa "+ Agregar cliente"), salvo que haya algo para reintentar ahí.
+function _marcarCopiaTerminada() {
+  if (!EN_COPIA) return;
+  const fin = _copia.corte || _copia.incierto || !!(_copia.fin && _copia.fin.ok);
+  document.documentElement.classList.toggle('copia-termino', fin && !files.some(f => f.status === 'error' || f.status === 'pending'));
+}
+window.estadoCopia = () => {
+  const R = _resumenTandas, corre = _copiaCorre();
+  const otras = _ventanas.filter(v => v.fondo.isConnected && v.fondo.id !== 'modalEscaneoFondo' && v.fondo.id !== 'modalRubrosFondo');
+  return {
+    cliente: (clienteSeleccionado && clienteSeleccionado.nombre) || '', cuit: (clienteSeleccionado && clienteSeleccionado.cuit) || '', periodo: periodoStr(),
+    cantidad: _copia.cantidad, corre, avance: { ..._avance },
+    pregunta: !!document.getElementById('modalEscaneoFondo'), aviso: otras.length > 0, ventana: _ventanas.some(v => v.fondo.isConnected),
+    rubro: _pendRubro.size, // Si Drive no guardó el archivo, el PRN igual está para bajar (las líneas quedan en el servidor).
+    prnReal: R.prnReal || R.lineasPrn.length > 0 || _copia.prnConfirmado || _copia.antes !== null, facturas: R.facturasCount + (_copia.antes || 0), manuales: R.manuales.length, fallidos: R.fallidos.length,
+    omitidas: R.otrosCliente.length + R.naCount,
+    sinSubir: files.filter(f => f.status === 'pending' || (f.status === 'error' && !f.rechazado)).length, rechazados: files.filter(f => f.rechazado).length,
+    completo: !!(_copia.fin && _copia.fin.ok) && !_copia.critico, sinConfirmar: !corre && (_copia.corte || _copia.incierto), descargado: _copia.descargado
+  };
+};
+// Al abrir una copia "sin confirmar": si el servidor ya tiene el PRN terminado y no quedó nada en Drive, la corrida había terminado.
+window.revisarCopia = async () => {
+  if (_copiaCorre() || _esperandoTurno) return;
+  await consultarUltimoPrn();
+  const cartel = document.getElementById('prnListo');
+  if (!cartel || cartel.style.display === 'none' || (await consultarEsperando()) !== 0 || _copiaCorre() || _esperandoTurno) return;
+  Object.assign(_copia, { corte: false, incierto: false, prnConfirmado: true, fin: { ok: true } });
+  mostrarBotonProcesarDrive(false);
+  document.getElementById('estadoProceso').style.display = 'none';
+  document.getElementById('resetPanel').style.display = 'none';
+  _marcarCopiaTerminada();
+};
 function _corridaTerminada(ok) {
+  _copia.fin = { ok: ok !== false || _corridaSinFacturas };
+  if (window._ultimoEstado && String(window._ultimoEstado.error_critico || '').trim()) _copia.critico = true;
+  _marcarCopiaTerminada();
   if (typeof _resolverCorridaActual === 'function') { const r = _resolverCorridaActual; _resolverCorridaActual = null; r(ok !== false); }
   if (!window.__holistorBucleTandas) mostrarColaSiQuedan();   // en el bucle de tandas lo hace startUpload al final
 }
@@ -1679,6 +1767,8 @@ function mostrarAlertaPopupMultiple(items) {
 // "Subir facturas" sin salir de la página, y al recargar se queda donde estaba.
 // ──────────────────────────────────────────────────────────────────────────────
 const MAESTROS_HASH = '#clientes-y-proveedores';
+const VARIOS_HASH = '#varios-clientes';   // 24/12/2026: la lista está en varios-clientes.js
+function _vistaDeDireccion() { return location.hash === MAESTROS_HASH ? 'maestros' : location.hash === VARIOS_HASH ? 'varios' : 'facturas'; }
 let _maestros = null;              // { clientes: [...], proveedores: [...] } como lo manda el servidor
 let _pestanaMaestros = 'clientes';
 let _soloFaltan = false;           // "Solo sin actividad" / "Solo sin provincia"
@@ -1688,28 +1778,30 @@ const _tituloFacturas = document.title;
 
 // Cambia la dirección; el cambio de vista lo hace el aviso 'hashchange' (así funciona también "Atrás").
 function irAVista(vista) {
-  const destino = vista === 'maestros' ? MAESTROS_HASH : '';
+  const destino = vista === 'maestros' ? MAESTROS_HASH : vista === 'varios' ? VARIOS_HASH : '';
   if ((location.hash || '') === destino) { mostrarVista(vista); return; }
   if (destino) location.hash = destino;
   else history.pushState('', document.title, location.pathname + location.search);
   mostrarVista(vista);
 }
-window.addEventListener('hashchange', () => mostrarVista(location.hash === MAESTROS_HASH ? 'maestros' : 'facturas'));
-window.addEventListener('popstate', () => mostrarVista(location.hash === MAESTROS_HASH ? 'maestros' : 'facturas'));
+window.addEventListener('hashchange', () => mostrarVista(_vistaDeDireccion()));
+window.addEventListener('popstate', () => mostrarVista(_vistaDeDireccion()));
 
 function mostrarVista(vista) {
-  const enMaestros = vista === 'maestros';
+  const enMaestros = vista === 'maestros', enVarios = vista === 'varios';
   const vm = document.getElementById('vistaMaestros');
   const yaEstaba = vm.style.display !== 'none';
-  document.getElementById('vistaFacturas').style.display = enMaestros ? 'none' : '';
+  document.getElementById('vistaFacturas').style.display = enMaestros || enVarios ? 'none' : '';
+  document.getElementById('vistaVarios').style.display = enVarios ? '' : 'none';
   vm.style.display = enMaestros ? 'block' : 'none';
-  document.getElementById('menuOpcFacturas').classList.toggle('on', !enMaestros);
-  document.getElementById('menuOpcMaestros').classList.toggle('on', enMaestros);
-  // ag5-13: la opción activa lleva aria-current="page"; la otra no.
-  document.getElementById(enMaestros ? 'menuOpcMaestros' : 'menuOpcFacturas').setAttribute('aria-current', 'page');
-  document.getElementById(enMaestros ? 'menuOpcFacturas' : 'menuOpcMaestros').removeAttribute('aria-current');
-  document.title = enMaestros ? 'Holistor — Clientes y proveedores' : _tituloFacturas;
-  { const tv = document.getElementById('tituloVista'); if (tv) tv.textContent = enMaestros ? 'Clientes y proveedores' : 'Holistor — Subir facturas'; }
+  // ag5-13: la opción activa lleva aria-current="page"; las otras no.
+  for (const [id, activa] of [['menuOpcFacturas', !enMaestros && !enVarios], ['menuOpcVarios', enVarios], ['menuOpcMaestros', enMaestros]]) {
+    const op = document.getElementById(id);
+    op.classList.toggle('on', activa);
+    if (activa) op.setAttribute('aria-current', 'page'); else op.removeAttribute('aria-current');
+  }
+  document.title = enMaestros ? 'Holistor — Clientes y proveedores' : enVarios ? 'Holistor — Varios clientes' : _tituloFacturas;
+  { const tv = document.getElementById('tituloVista'); if (tv) tv.textContent = enMaestros ? 'Clientes y proveedores' : enVarios ? 'Holistor — Varios clientes' : 'Holistor — Subir facturas'; }
   if (!enMaestros) { const f = document.getElementById('modalMaestroFondo'); if (f && !f.dataset.guardando) cerrarVentana(f); }
   if (enMaestros && !yaEstaba) { window.scrollTo(0, 0); cargarMaestros(); }   // siempre trae la lista al día
   // ag2-11: al entrar, el foco va al buscador (no en pantallas táctiles: abriría el teclado).
@@ -1717,7 +1809,7 @@ function mostrarVista(vista) {
     document.getElementById('buscarMaestros').focus({ preventScroll: true });
   }
 }
-document.addEventListener('DOMContentLoaded', () => { if (location.hash === MAESTROS_HASH) window.sesionLista.then(() => mostrarVista('maestros')); });
+document.addEventListener('DOMContentLoaded', () => { if (_vistaDeDireccion() !== 'facturas') window.sesionLista.then(() => mostrarVista(_vistaDeDireccion())); });
 
 // Aviso chico abajo al centro (no corre la lista de lugar).
 function avisoMaestros(msg, tipo) {
@@ -3723,6 +3815,7 @@ function mostrarEstadoProceso(estado, fallidos, prnReal, naCount, prnFileId, prn
     if (q) q.style.display = 'none';
     _corridaEnPantalla = files.length > 0;   // 26/11/2026
   } else if (estado === 'listo') {
+    _copia.incierto = prnReal === null;
     el.style.display = 'flex';
     // 27/11/2026: "Liberar proceso" solo cuando no se pudo confirmar el final (prnReal === null:
     // posible corrida trabada). Con el final confirmado no sirve y se oculta.
@@ -3934,8 +4027,9 @@ function buildDupSection(duplicadosEnLote) {
 // ──────────────────────────────────────────────────────────────────────────────
 async function reintentar() {
   _avance.tandas = 1;   // 25/11/2026: el cartel no muestra tandas en un reintento
-  if (!archivosFallidos.length) return;
+  if (!archivosFallidos.length || _esperandoTurno) return;
   if (!exigirRegistro()) return;
+  if (EN_COPIA && !(await turnoDeCopia(true))) return;
   if (_reintentoCliente) clienteSeleccionado = _reintentoCliente;
   if (_reintentoPeriodo) periodo = _reintentoPeriodo;
   // 17/11/2026 (hallazgo 31): los selectores muestran el cliente/período de la corrida que falló; si no,
@@ -3966,6 +4060,7 @@ async function reintentar() {
     showAlert('Error al reintentar.', 'error');
   } finally {
     document.querySelectorAll('#cardFallidos button').forEach(b => b.disabled = false);
+    soltarTurno();
   }
 }
 
@@ -5011,6 +5106,7 @@ function setUploadControlsDisabled(disabled) {
     const el = document.getElementById(id);
     if (el) el.disabled = disabled;
   });
+  if (_copia.turno) ['selCliente', 'selMes', 'selAnio'].forEach(id => { document.getElementById(id).disabled = true; });   // copia que ya corrió: cliente y período fijos
 }
 
 // 21/12/2026: antes de reintentar una subida se mira si el archivo ya llegó a Drive (la respuesta se pudo perder
@@ -5129,7 +5225,8 @@ async function consultarCandado() {
 // await, así un doble clic no arranca dos corridas) y siguen bloqueados durante TODAS las tandas; se
 // liberan solo al terminar o cortar el bucle.
 async function startUpload() {
-  if (uploading || window.__holistorBucleTandas) return;
+  if (uploading || window.__holistorBucleTandas || _esperandoTurno) return;
+  if (EN_COPIA && !(await turnoDeCopia())) return;
   window.__holistorBucleTandas = true;
   setUploadControlsDisabled(true);
   ocultarEsperando();   // 18/12/2026: la corrida procesa también las que estaban esperando en Drive
@@ -5143,6 +5240,7 @@ async function startUpload() {
     actualizarModoProceso();   // el bloque "Subir facturas" vuelve siempre
     mostrarColaSiQuedan();   // ag1-08
     setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
+    soltarTurno();
   }
 }
 
@@ -5150,6 +5248,7 @@ async function _startUploadTandas() {
   actualizarPeriodo(true); // mismo motivo
   if (uploading) return;
   if (!validarPrecondiciones()) return;
+  if (EN_COPIA) await window.sesionLista;   // la clave venció en otra copia: se espera el ingreso en vez de cortar
   if (!asegurarToken()) return;   // se ve la pantalla de ingreso
   ocultarCartelPrn(); // arranca una corrida: el cartel "Tenés un PRN listo" sale de la pantalla
   mostrarBotonProcesarDrive(false);
@@ -5462,6 +5561,8 @@ function quedanTandas(n) { return n === 1 ? 'Queda 1 tanda' : `Quedan ${n} tanda
 function mostrarBotonProcesarDrive(mostrar) {
   const p = document.getElementById('procesarDrivePanel');
   if (p) p.style.display = mostrar ? 'block' : 'none';
+  // Sin la tarjeta "Facturas esperando en Drive" a la vista, el botón es el de una corrida cortada.
+  if (EN_COPIA && mostrar && document.getElementById('cardEsperando').style.display === 'none') { _copia.corte = true; _marcarCopiaTerminada(); }
 }
 
 async function escanearYProcesar() {
@@ -5654,6 +5755,7 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
   actualizarPeriodo(true); // releer el desplegable antes de mandar nada a n8n, por la misma razón que en el Excel
   // 16/12/2026 (revisión): si no sale la orden, la corrida se da por no iniciada (nunca queda esperando).
   if (!validarPrecondiciones()) { _corridaTerminada(false); return; }
+  if (EN_COPIA) await window.sesionLista;   // ídem
   if (!asegurarToken()) { _corridaTerminada(false); return; }   // se ve la pantalla de ingreso
   escaneoEnCurso = soloEscanear === true;
   _ordenRechazadaClave = false;
@@ -5728,15 +5830,17 @@ async function sendFlush(forzar, soloEscanear, reintentarPdfs, forzarPdfs) {
 }
 
 async function procesarAhoraConEspera() {
-  if (_procesandoDrive || window.__holistorBucleTandas || pollingInterval || uploading) return;
+  if (_procesandoDrive || window.__holistorBucleTandas || pollingInterval || uploading || _esperandoTurno) return;
   _avance.tandas = 1;   // 25/11/2026: el cartel no muestra tandas sin el bucle de tandas
   if (!exigirRegistro()) return;
+  if (EN_COPIA && !(await turnoDeCopia())) return;
   // 16/12/2026 (revisión): si la última orden la rechazó el servidor porque otra persona procesa este cliente y
   // período, primero se pregunta (solo lectura) si esa corrida terminó. Nunca se sugiere "Liberar proceso".
   if (_otraSesionActiva) {
     const c = await consultarCandado();
     if (c && c.bloqueado === true) {
       showAlert('Hay otra corrida en curso para este cliente y período: esperá a que termine y volvé a tocar "Procesar lo que ya está en Drive".', 'error', true);
+      if (EN_COPIA) { _copia.corte = true; soltarTurno(); }   // sigue sin confirmarse
       return;
     }
   }
@@ -5768,6 +5872,7 @@ async function procesarAhoraConEspera() {
     if (!pollingInterval) detenerCountdown();
     actualizarModoProceso();   // el bloque vuelve siempre
     setTimeout(consultarEsperando, DRIVE_INDEX_DELAY_MS);   // 18/12/2026: las ya procesadas salen de la tarjeta (Drive tarda en reflejar lo movido)
+    soltarTurno();
   }
   if (ok) return;
   // No terminó bien: el botón vuelve con lo que hay que hacer (nunca se reintenta solo).
@@ -5936,7 +6041,7 @@ function initApp() {
   document.getElementById('selAnio').value = anioAnt;
   actualizarPeriodo();
   resetProcesoUX();
-  if (location.hash !== MAESTROS_HASH) document.getElementById('menuOpcFacturas').setAttribute('aria-current', 'page');   // ag5-13
+  if (_vistaDeDireccion() === 'facturas') document.getElementById('menuOpcFacturas').setAttribute('aria-current', 'page');   // ag5-13
 }
 
 
@@ -5970,7 +6075,7 @@ console.log('Holistor uploader inline JS cargado OK');
   function periodoActual(){ const mes=qs('selMes')?.value||''; const anio=qs('selAnio')?.value||''; return anio && mes ? `${anio}-${String(mes).padStart(2,'0')}` : ''; }
   function clienteActual(){ return qs('selCliente')?.value || ''; }
   function keyActual(body){ return String(body?.cliente_cuit || clienteActual() || '') + '|' + String(body?.periodo || periodoActual() || ''); }
-  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnSoloSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled; }); }
+  function setProcesarDisabled(disabled){ if (!disabled && window.__holistorBucleTandas) return; /* 17/11/2026 (hallazgo 11) */ ['btnSubir','btnSoloSubir','btnProcesar','selCliente','selMes','selAnio'].forEach(id => { const el=qs(id); if (el) el.disabled = !!disabled || (_copia.turno && id.startsWith('sel')); }); }
   function jsonResponse(obj){ return new Response(JSON.stringify(obj), { status:200, headers:{'Content-Type':'application/json'} }); }
   // Hook para que el timeout de iniciarPolling() (definido en el otro bloque
   // <script>, fuera de esta IIFE, sin acceso a `state`) pueda liberar el
@@ -6054,6 +6159,7 @@ console.log('Holistor uploader inline JS cargado OK');
   }, true);
 })();
 </script>
+<script src="varios-clientes.js?v=20261224"></script>
 
 </body>
 </html>

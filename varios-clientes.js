@@ -156,12 +156,15 @@
       f.ancho = a.paso === 'prn' ? 100 : cuenta ? Math.min(100, Math.round(a.hechos / a.total * 100)) : 0;
     } else if (tipo === 'sinconfirmar') Object.assign(f, { chip: 'Sin confirmar', tono: 'alerta' });
     else {
-      const partes = [per];
+      const partes = [per], sinSubir = e.sinSubir + e.rechazados;
       if (e.prnReal && e.facturas) partes.push(facturas(e.facturas) + ' en el PRN');
       if (e.fallidos) partes.push(`${e.fallidos} con error`);
-      if (e.sinSubir + e.rechazados) partes.push(`${e.sinSubir + e.rechazados} sin subir`);
+      // Terminó pero le quedaron archivos sin subir: va en la etiqueta, en naranja (el PRN se descarga igual).
+      const faltan = sinSubir > 0 && e.completo && !e.fallidos && !['rubro', 'manual'].includes(tipo);
+      if (sinSubir && !faltan) partes.push(`${sinSubir} sin subir`);
       f.detalle = partes.join(' · ');
-      if (tipo === 'incompleto') Object.assign(f, { chip: 'No se completó', tono: 'error' });
+      if (faltan) Object.assign(f, { chip: `${sinSubir} sin subir`, tono: 'alerta' });
+      else if (tipo === 'incompleto') Object.assign(f, { chip: 'No se completó', tono: 'error' });
       else if (tipo === 'rubro') Object.assign(f, { chip: `Falta rubro en ${e.rubro}`, tono: 'alerta' });
       else if (tipo === 'manual') Object.assign(f, { chip: `${e.manuales} para cargar a mano`, tono: 'alerta' });
       else if (e.descargado) f.chip = 'PRN descargado';

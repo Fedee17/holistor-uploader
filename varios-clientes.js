@@ -12,7 +12,12 @@
   let elegido = null;        // copia que se ve
   let alPasar = false;       // se abrió por "Responder" o "Ver aviso": al cerrar su ventana se vuelve a la lista
   let avisos = [];
-  const quitados = new Map();   // CUIT -> meses que ya habían corrido y se quitaron sin resolver: pueden quedar PDF suyos en Drive
+  // CUIT -> { mes: orden } de los que corrieron fuera de la lista (se quitaron sin resolver, o corrieron en "Subir facturas"):
+  // pueden quedar PDF suyos en Drive.
+  const porRevisar = new Map();
+  const arranques = new Map();   // CUIT|mes -> último orden que ya estaba revisado cuando arrancó
+  let ordenRevisar = 0;
+  let enPrincipal = null;    // lo que corre ahora en "Subir facturas" de esta pestaña
   let tapado = false;        // el resto de la página está inerte por una copia a pantalla completa
 
   const css = document.createElement('style');
@@ -126,6 +131,7 @@
   const TEXTO_DRIVE = {
     revisando: () => 'revisando si quedan PDF en Drive…',
     quedan: n => `${n === 1 ? 'Queda' : 'Quedan'} ${n} PDF de este cliente en Drive`,
+    procesando: m => `${m} todavía se está procesando`,
     error: () => 'No se pudo revisar si quedan PDF en Drive',
     libre: () => 'espera su turno',
   };
@@ -139,7 +145,7 @@
       const eo = otro && estado(otro);
       const sigue = otro && (!eo || ['corre', 'pregunta'].includes(comoQuedo(otro, eo)));
       f.chip = 'En espera';
-      f.revisar = !otro && !enSubir(i) && !!i.drive && ['quedan', 'error'].includes(i.drive.estado);
+      f.revisar = !otro && !enSubir(i) && !!i.drive && ['quedan', 'procesando', 'error'].includes(i.drive.estado);
       if ((otro && !sigue) || f.revisar) f.tono = 'alerta';
       f.detalle = per + (e.cantidad ? ' · ' + facturas(e.cantidad) : '') +
         (enSubir(i) ? ' · empieza al terminar "Subir facturas"' : !otro && i.drive ? ' · ' + TEXTO_DRIVE[i.drive.estado](i.drive.n) : otro ? (sigue ? ` · empieza al terminar ${mes(otro.periodo, i.periodo)}` : ` · espera a que se resuelva ${mes(otro.periodo, i.periodo)}`) : '');
@@ -190,6 +196,7 @@
       const f = filaDe(i, e);
       if (TERMINADOS.includes(f.tipo)) terminados++;
       if (f.tipo !== i.tipo) {
+        if (TERMINADOS.includes(f.tipo)) resuelto(i);
         // Un solo anuncio por cambio de estado (el avance no se anuncia).
         if (['espera', 'corre'].includes(f.tipo)) i.visto = false;
         else if (i.tipo) avisos.push(`${i.cliente}, ${periodoLegible(i.periodo)}: ${f.chip}.`);
@@ -198,9 +205,10 @@
       // La fila se vuelve a escribir solo si cambió lo que dice (así no se pierde el foco cada segundo).
       const html = htmlFila(i, f);
       if (i.html !== html) {
-        const a = document.activeElement, conFoco = i.fila.contains(a) && a !== i.fila;
+        const a = document.activeElement, conFoco = i.fila.contains(a) && a !== i.fila, accion = a.dataset.accion;
         i.fila.innerHTML = i.html = html;
-        if (conFoco) (i.fila.querySelector('[data-accion]') || i.fila).focus({ preventScroll: true });
+        // Si el botón enfocado ya no está, el foco va a la fila y no a otro botón (un segundo Enter no puede quitar al cliente).
+        if (conFoco) (i.fila.querySelector(`[data-accion="${accion}"]`) || i.fila).focus({ preventScroll: true });
       }
       if (f.tipo === 'corre') {
         i.fila.querySelector('.vc-tanda').textContent = f.tanda;
@@ -250,42 +258,64 @@
     if (i) i.tieneTurno = false;
     setTimeout(revisar, 0);   // cuando la copia ya anotó cómo terminó
   }
-  // Al quitar un mes sin resolver pueden quedar PDF suyos en Drive, y el servidor toma todos los del CUIT: otro mes del mismo
-  // cliente no empieza hasta comprobar que no hay ninguno sin período o de su propio mes. Si no se puede saber, no empieza.
-  function faltaRevisarDrive(i) {
-    const meses = quitados.get(i.cuit);
-    return !i.corrio && !!meses && [...meses].some(m => m !== i.periodo) && !(i.drive && i.drive.estado === 'libre');
+  // El servidor toma todos los PDF del CUIT. Si de otro mes del mismo cliente pudo quedar algo en Drive, este no empieza hasta
+  // comprobar que no hay ninguno sin período o de su propio mes. Si no se puede saber, no empieza.
+  function anotarPorRevisar(cuit, periodo) {
+    if (!porRevisar.has(cuit)) porRevisar.set(cuit, {});
+    porRevisar.get(cuit)[periodo] = ++ordenRevisar;
+    items.forEach(o => { if (o.cuit === cuit) o.drive = null; });
+  }
+  function resuelto(i) {   // terminó bien: de ese mes ya no queda nada, y los que esperan se vuelven a revisar
+    if (!porRevisar.has(i.cuit)) return;
+    delete porRevisar.get(i.cuit)[i.periodo];
+    items.forEach(o => { if (o.cuit === i.cuit) o.drive = null; });
+  }
+  // Los otros meses que corrieron después del último arranque de este. Los de antes ya se revisaron en ese arranque: lo que haya
+  // quedado desde entonces es de este mismo mes, y no puede frenarlo cuando se vuelve a cargar.
+  const mesesPorRevisar = i => Object.entries(porRevisar.get(i.cuit) || {}).filter(([m, orden]) => m !== i.periodo && orden > (arranques.get(`${i.cuit}|${i.periodo}`) || 0)).map(([m]) => m);
+  const driveLibre = i => !!i.drive && i.drive.estado === 'libre' && Date.now() - i.drive.hora < 15000;   // la respuesta vale solo para arrancar en el momento
+  function mirarPrincipal() {
+    const ahora = _copiaCorre() && clienteSeleccionado ? { cuit: clienteSeleccionado.cuit, periodo: periodoStr() } : null;
+    if (enPrincipal && !ahora) anotarPorRevisar(enPrincipal.cuit, enPrincipal.periodo);
+    enPrincipal = ahora;
   }
   async function revisarDrive(i, primera) {
     const esta = i.drive = { estado: 'revisando' };
     pintar();
     let nuevo = { estado: 'error' };
+    const pedir = async url => { const res = await fetchConTimeout(url, {}, 20000); const data = res.ok ? await jsonSeguro(res) : null; if (!data || data.ok !== true) throw new Error('respuesta con error'); return data; };
     try {
       if (primera) await sleep(DRIVE_INDEX_DELAY_MS);   // Drive tarda en mostrar lo recién subido
-      const res = await fetchConTimeout(`${WEBHOOK.esperando()}?cliente_cuit=${encodeURIComponent(i.cuit)}`, {}, 20000);
-      const data = res.ok ? await jsonSeguro(res) : null;
-      if (data && data.ok === true && Array.isArray(data.archivos)) {
-        const n = data.archivos.filter(a => !a || !a.periodo || a.periodo === i.periodo).length;
-        nuevo = n ? { estado: 'quedan', n } : { estado: 'libre' };
+      const cuit = encodeURIComponent(i.cuit);
+      let ocupado = '';
+      for (const m of mesesPorRevisar(i)) if ((await pedir(`${WEBHOOK.candado()}?cliente_cuit=${cuit}&periodo=${encodeURIComponent(m)}`)).bloqueado !== false) ocupado = m;
+      if (ocupado) nuevo = { estado: 'procesando', n: mes(ocupado, i.periodo) };
+      else {
+        const { archivos } = await pedir(`${WEBHOOK.esperando()}?cliente_cuit=${cuit}`);
+        if (!Array.isArray(archivos)) throw new Error('respuesta sin la lista de archivos');
+        const n = archivos.filter(x => !x || !x.periodo || x.periodo === i.periodo).length;
+        nuevo = n ? { estado: 'quedan', n } : { estado: 'libre', hora: Date.now() };
       }
     } catch (e) { logProceso(`No se pudo revisar si quedan PDF en Drive (${e.message}).`); }
-    if (i.drive !== esta) return;   // se quitó otro mes mientras tanto: vale la revisión nueva
+    if (i.drive !== esta) return;   // cambió otro mes mientras tanto: vale la revisión nueva
     i.drive = nuevo;
     revisar();
   }
   function repartir() {
+    mirarPrincipal();
     if (_esperandoClave) { pintar(); return; }   // sin clave no se entrega ningún turno: la cola espera el ingreso
     const activos = () => items.filter(i => { const e = i.enLista && estado(i); return e && (i.tieneTurno || e.corre) && !e.pregunta; }).length + (_copiaCorre() ? 1 : 0);
     for (const i of items.filter(x => x.espera).sort((a, b) => a.pedido - b.pedido)) {
       if (activos() >= MAXIMO) break;
       if (enSubir(i) || trabadoPor(i)) continue;   // pasa el que sigue
-      if (faltaRevisarDrive(i)) { if (!i.drive) revisarDrive(i, true); continue; }
+      if (mesesPorRevisar(i).length && !driveLibre(i)) { if (!i.drive || i.drive.estado === 'libre') revisarDrive(i, !i.drive); continue; }
       Object.assign(i, { espera: false, tieneTurno: true, corrio: true, drive: null });
+      arranques.set(`${i.cuit}|${i.periodo}`, ordenRevisar);
       i.resolver(true);
     }
     pintar();
   }
-  function revisar() { if (items.length) { repartir(); ajustar(); } }
+  function revisar() { mirarPrincipal(); if (items.length) { repartir(); ajustar(); } }
   function enCurso() {
     return items.some(i => { const e = estado(i); return i.espera || i.tieneTurno || !!(e && (e.corre || e.pregunta)); });
   }
@@ -334,17 +364,13 @@
     i.quitando = true;
     aviso('');
     try {
-      if (i.tipo === 'sinconfirmar') {
-        const candado = await ventana(i).consultarCandado();
-        if (!candado || candado.ok !== true || typeof candado.bloqueado !== 'boolean') { aviso(`No se quitó ${quien}: no se pudo saber si se sigue procesando. Probá de nuevo en un minuto.`); return; }
-        if (candado.bloqueado) { aviso(`No se quitó ${quien}: todavía se está procesando. Probá de nuevo cuando termine.`); return; }
-      }
+      const candado = await ventana(i).consultarCandado();   // también si "No se completó": la orden pudo llegar y perderse la respuesta
+      if (!candado || candado.ok !== true || typeof candado.bloqueado !== 'boolean') { aviso(`No se quitó ${quien}: no se pudo saber si se sigue procesando. Probá de nuevo en un minuto.`); return; }
+      if (candado.bloqueado) { aviso(`No se quitó ${quien}: todavía se está procesando. Probá de nuevo cuando termine.`); return; }
       const e = estado(i);
-      if (!items.includes(i) || !e || !SE_QUITA.includes(tipoDe(i, e))) return;   // cambió mientras se consultaba
+      if (!items.includes(i) || !e || !SE_QUITA.includes(tipoDe(i, e))) { aviso(`No se quitó ${quien}: cambió mientras se consultaba. Mirá la fila y probá de nuevo.`); return; }
       if (!confirm(`¿Quitar ${quien}, de la lista?`)) return;
-      if (!quitados.has(i.cuit)) quitados.set(i.cuit, new Set());
-      quitados.get(i.cuit).add(i.periodo);
-      items.forEach(o => { if (o.cuit === i.cuit) o.drive = null; });
+      anotarPorRevisar(i.cuit, i.periodo);
       quitar(i);
     } finally { i.quitando = false; }
   }

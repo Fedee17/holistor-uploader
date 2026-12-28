@@ -329,6 +329,9 @@
     if (borrador()) { mostrar(borrador()); return; }
     await window.sesionLista;   // con la clave puesta, la copia no la vuelve a pedir
     if (borrador()) return;
+    mostrar(crear());
+  }
+  function crear() {
     const i = { id: ++numero, marco: document.createElement('iframe'), enLista: false, visto: false };
     i.marco.className = 'vc-marco';
     i.marco.title = 'Cliente nuevo';
@@ -348,7 +351,33 @@
     });
     items.push(i);
     $('vcCopias').appendChild(i.marco);
-    mostrar(i);
+    return i;
+  }
+  // Lo que ya estaba cargado en "Subir facturas" pasa a una copia nueva y espera su turno. Devuelve true recién cuando está en la lista.
+  async function recibir(datos) {
+    await window.sesionLista;
+    const i = crear();
+    for (let n = 0; n < 150 && items.includes(i); n++) {   // hasta 30 s: que abra la copia y su lista de clientes
+      await sleep(200);
+      const w = ventana(i);
+      if (!estado(i) || w.document.getElementById('selCliente').options.length < 2) continue;
+      if (w.copiaRecibir(datos) && i.enLista) return true;
+      break;
+    }
+    if (items.includes(i)) quitar(i);
+    return false;
+  }
+  // El mes de este CUIT que está en la lista sin terminar (w: quien pregunta, no se cuenta a sí mismo).
+  function ocupado(cuit, w) {
+    const sinTerminar = items.filter(i => { if (!i.enLista || i.cuit !== cuit || ventana(i) === w) return false; const e = estado(i); return !e || i.espera || !TERMINADOS.includes(comoQuedo(i, e)); });
+    const i = sinTerminar.find(x => !x.espera) || sinTerminar[0], e = i && estado(i);
+    return i ? { id: i.id, periodo: i.periodo, pregunta: !!(e && e.pregunta), trabado: !!e && !i.espera && SE_QUITA.includes(comoQuedo(i, e)) } : null;
+  }
+  function abrir(id) {
+    irAVista('varios');
+    const i = items.find(x => x.id === id), e = i && estado(i);
+    if (!e) return;
+    if (e.pregunta || e.aviso) mostrar(i, true); else if (!i.espera && !e.corre && !i.tieneTurno) { i.visto = true; mostrar(i); } else i.fila.focus();
   }
   function quitar(i) {
     if (i.resolver && i.espera) i.resolver(false);
@@ -474,7 +503,7 @@
 
   const copias = f => items.forEach(i => { try { f(ventana(i)); } catch (e) {} });   // una copia que todavía carga se saltea
   window.VariosClientes = {
-    pedirTurno, soltarTurno, enCurso,
+    pedirTurno, soltarTurno, enCurso, recibir, ocupado, abrir,
     pausarClave: () => copias(w => w.copiaEsperarClave()),
     claveLista: clave => { copias(w => w.copiaClaveLista(clave)); setTimeout(revisar, 0); },
   };

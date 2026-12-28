@@ -1415,6 +1415,51 @@ let _corridaSinFacturas = false;
 // sin confirmar; incierto = la página dejó de esperar; critico = el servidor cortó la corrida.
 const _copia = { turno: false, cantidad: 0, fin: null, corte: false, incierto: false, critico: false, descargado: false, prnConfirmado: false, antes: null };
 let _esperandoTurno = false;
+// El servidor toma todos los PDF del CUIT: con el cliente sin terminar en "Varios clientes" no se sube ni se procesa por otro lado.
+// Un mes por cliente a la vez: otro mes pasa solo a la cola de la lista. enDrive: los PDF ya están en Drive, no hay nada para pasar.
+function frenadoPorLista(enDrive) {
+  const lista = (EN_COPIA ? window.parent : window).VariosClientes;
+  const otro = clienteSeleccionado && lista ? lista.ocupado(clienteSeleccionado.cuit, window) : null;
+  if (!otro) return false;
+  const de = periodoLegible(otro.periodo), este = periodoLegible(periodoStr()), quien = escapeHtml(clienteSeleccionado.nombre || '');
+  const estado = otro.pregunta ? `${de} espera tu respuesta.` : otro.trabado ? `${de} no se completó.` : `${de} ya se está procesando.`;
+  if (enDrive || otro.periodo === periodoStr()) avisoBloqueo(`<b>${quien}</b><br>${estado} ${otro.trabado ? 'Resolvelo y volvé a intentar.' : 'Cuando termine, volvé a intentar.'}`, { texto: otro.pregunta ? 'Responder' : `Ver ${de}`, alHacer: () => lista.abrir(otro.id) });
+  else if (!registroVigente()) avisoBloqueo(`<b>${quien}</b><br>${estado} Para poner ${este} en la cola falta el Excel de ARCA.`, { texto: 'Subir el Excel', alHacer: focusExcelZone });
+  else pasarALista(lista);
+  return true;
+}
+// Pasa a la lista lo ya cargado (cliente, período, Excel y PDF). Acá se borra recién cuando la lista lo recibió.
+let _pasandoALista = false;
+async function pasarALista(lista) {
+  if (EN_COPIA) { startUpload(); return; }
+  if (_pasandoALista) return;   // doble clic
+  _pasandoALista = true;
+  setUploadControlsDisabled(true);
+  const este = periodoLegible(periodoStr()), pasan = files.slice();
+  const ok = await lista.recibir({ cuit: clienteSeleccionado.cuit, periodo, files: pasan, excel: [_registroPeriodoGuardado, _registroCantidadGuardada, _registroRangoTexto, _fechasArca] }).catch(() => false);
+  _pasandoALista = false;
+  setUploadControlsDisabled(false);
+  if (!ok) { avisoBloqueo('No se pudo poner en la cola. Lo que cargaste sigue acá: probá de nuevo.'); return; }
+  files = files.filter(f => !pasan.includes(f));
+  renderQueue();
+  resetRegistro();
+  irAVista('varios');
+  avisoMaestros(`${este} queda en espera.`, 'success');
+}
+window.copiaRecibir = d => {
+  const sel = document.getElementById('selCliente');
+  sel.value = d.cuit;
+  if (sel.value !== d.cuit) return false;
+  onClienteChange();
+  usarPeriodo(`${d.periodo.anio}-${String(d.periodo.mes).padStart(2, '0')}`);
+  files = d.files.slice();
+  registroSubido = true;
+  [_registroPeriodoGuardado, _registroCantidadGuardada, _registroRangoTexto, _fechasArca] = d.excel;
+  pintarZonaExcelSegunPeriodo();
+  renderQueue();
+  startUpload();
+  return true;
+};
 async function turnoDeCopia(esReintento) {          // fuera de "Varios clientes" no espera nada
   if (!EN_COPIA) return true;
   _esperandoTurno = true;
@@ -3144,6 +3189,7 @@ async function subirSinProcesar() {
     if (!duplicates.length) { avisoBloqueo('No hay archivos para subir: agregá los PDF o las fotos de las facturas.'); return; }
     duplicates.forEach(f => { f.status = 'pending'; });
   }
+  if (frenadoPorLista()) return;
   if (!asegurarToken()) return;   // se ve la pantalla de ingreso
 
   // Se bloquea en el mismo toque (antes del primer await): un doble toque no sube dos veces.
@@ -5245,6 +5291,7 @@ async function consultarCandado() {
 // liberan solo al terminar o cortar el bucle.
 async function startUpload() {
   if (uploading || window.__holistorBucleTandas || _esperandoTurno) return;
+  if (!EN_COPIA && frenadoPorLista()) return;
   if (EN_COPIA && !(await turnoDeCopia())) return;
   window.__holistorBucleTandas = true;
   setUploadControlsDisabled(true);
@@ -5852,6 +5899,7 @@ async function procesarAhoraConEspera() {
   if (_procesandoDrive || window.__holistorBucleTandas || pollingInterval || uploading || _esperandoTurno) return;
   _avance.tandas = 1;   // 25/11/2026: el cartel no muestra tandas sin el bucle de tandas
   if (!exigirRegistro()) return;
+  if (!EN_COPIA && frenadoPorLista(true)) return;
   if (EN_COPIA && !(await turnoDeCopia())) return;
   // 16/12/2026 (revisión): si la última orden la rechazó el servidor porque otra persona procesa este cliente y
   // período, primero se pregunta (solo lectura) si esa corrida terminó. Nunca se sugiere "Liberar proceso".

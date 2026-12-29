@@ -49,6 +49,7 @@ const deTest = [
   ['marca [TEST]', /\[TEST\]/],
   ['barra de prueba', /test-banner/],
 ];
+reales.push(...archivos.filter(f => /^vacaciones\.(html|js)$/.test(f)));
 for (const f of reales) {
   const t = leer(f);
   for (const [nombre, re] of deTest) {

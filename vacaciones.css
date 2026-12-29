@@ -1,0 +1,135 @@
+/* Estilos propios de la calculadora de vacaciones. Tokens, barra superior, notas y mensajes están en
+   estilos-base.css. Ningún color suelto acá: solo variables --balances-color-*. */
+
+.vacaciones-main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.vacaciones-card {
+  background: var(--balances-color-superficie);
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 12px;
+  padding: 1.25rem 1.4rem;
+  min-width: 0;
+}
+
+.vacaciones-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 0.9rem;
+}
+
+.vacaciones-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.vacaciones-campo > label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--balances-color-texto-secundario);
+}
+
+.vacaciones-campo input,
+.vacaciones-campo select {
+  font: inherit;
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--balances-color-borde);
+  border-radius: 8px;
+  background: var(--balances-color-superficie);
+  color: var(--balances-color-texto);
+  width: 100%;
+}
+
+.vacaciones-campo :focus-visible {
+  outline: 2px solid var(--balances-color-primario);
+  outline-offset: 1px;
+}
+
+.vacaciones-campo [aria-invalid="true"] {
+  border-color: var(--balances-color-error);
+}
+
+.vacaciones-opc {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.vacaciones-ayuda {
+  font-size: 0.8rem;
+}
+
+.vacaciones-dias {
+  margin: 0;
+  font-size: 2.4rem;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.vacaciones-dias small {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.vacaciones-detalle {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  gap: 0.45rem 1rem;
+  margin: 1rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--balances-color-borde);
+  font-size: 0.92rem;
+}
+
+.vacaciones-detalle dt {
+  color: var(--balances-color-texto-secundario);
+}
+
+.vacaciones-detalle dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.vacaciones-main [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  .vacaciones-card {
+    padding: 1rem;
+  }
+
+  .vacaciones-campos {
+    grid-template-columns: 1fr;
+  }
+
+  .vacaciones-detalle {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+
+  .vacaciones-detalle dd {
+    margin-bottom: 0.55rem;
+  }
+}
+
+.vacaciones-mensaje {
+  margin: 1rem 0 0;
+}
+
+/* Un aviso por renglón */
+.vacaciones-aviso {
+  margin: 1rem 0 0;
+  white-space: pre-line;
+}

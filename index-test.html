@@ -265,6 +265,65 @@
     .mae-chips { max-width: 100%; justify-content: flex-start; }
     .nom-largo { display: none; }
   }
+  /* 24/12/2026: pantalla "Procesados por período" y ventana de las facturas que faltan */
+  .proc-arriba { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; margin-bottom: 16px; }
+  .proc-arriba .select-standard { width: auto; }
+  .proc-arriba .mae-buscar { margin-bottom: 0; }
+  .proc-arriba .select-standard, .proc-arriba .mae-buscar { height: 38px; }
+  .proc-periodo { display: flex; gap: 8px; }
+  .proc-busca { flex: 1 1 220px; min-width: 0; }
+  .proc-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .proc-cifra { font: inherit; text-align: left; padding: 11px 14px; border-radius: 10px; cursor: pointer; color: var(--balances-color-texto); background: var(--balances-color-fondo); border: 1px solid var(--balances-color-borde); }
+  .proc-cifra span { display: block; font-size: 12px; color: var(--balances-color-texto-secundario); }
+  .proc-cifra b { display: block; margin-top: 2px; font-family: var(--tabla-fuente-mono); font-size: 22px; font-weight: 500; }
+  .proc-cifra[aria-pressed="true"] { background: var(--balances-color-superficie); border-color: var(--balances-color-primario); box-shadow: inset 0 0 0 1px var(--balances-color-primario); }
+  .proc-cifra:focus-visible, .proc-falta:focus-visible, .proc-lista:focus-visible, .falt-cerrar:focus-visible { outline: 2px solid var(--balances-color-primario); outline-offset: 2px; }
+  .proc-lista { max-height: 60vh; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--balances-color-borde); border-radius: 10px; }
+  .proc-lista .btn-secondary { margin-top: 12px; }
+  .proc-tabla { width: 100%; min-width: 600px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  .proc-tabla th, .proc-tabla td { padding: 9px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--balances-color-borde); }
+  .proc-tabla tbody tr:last-child > * { border-bottom: 0; }
+  .proc-tabla thead th { position: sticky; top: 0; z-index: 1; font-size: 12px; font-weight: 600; color: var(--balances-color-texto-secundario); background: var(--balances-color-fondo); }
+  .proc-tabla tbody th { font-weight: 500; overflow-wrap: anywhere; }
+  .proc-tabla .num { text-align: right; white-space: nowrap; }
+  .proc-tabla td.num { font-family: var(--tabla-fuente-mono); font-size: 13px; }
+  .proc-gris { color: var(--balances-color-texto-secundario); }
+  .proc-chico { display: block; font-size: 12px; font-weight: 400; color: var(--balances-color-texto-secundario); }
+  .proc-cel { display: none; }
+  .proc-estado { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 6px; white-space: nowrap; }
+  .proc-estado.e-gris { background: var(--balances-color-info-fondo); color: var(--balances-color-info); }
+  .proc-estado.e-falta { background: var(--balances-color-alerta-fondo); color: var(--balances-color-alerta); }
+  .proc-estado.e-ok { background: var(--balances-color-exito-fondo); color: var(--balances-color-exito); }
+  .proc-estado.e-error { background: var(--balances-color-error-fondo); color: var(--balances-color-error); }
+  .proc-falta { font: inherit; display: inline-flex; align-items: center; min-height: 44px; margin: -6px 0; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+  .falt-caja { display: flex; flex-direction: column; width: 100%; max-width: 720px; max-height: min(100%, 640px); padding: 0; margin: 0; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  .falt-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 10px 12px 20px; border-bottom: 1px solid var(--balances-color-borde); }
+  .falt-cabeza h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .falt-cabeza .proc-chico { font-size: 13px; overflow-wrap: anywhere; }
+  .falt-cerrar { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--balances-color-texto); font-size: 18px; cursor: pointer; }
+  .falt-cuerpo { flex: 1 1 auto; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+  .falt-cuerpo tr > :first-child { padding-left: 20px; }
+  .falt-cuerpo tr > :last-child { padding-right: 20px; }
+  @media (min-width: 521px) { .falt-cuerpo tbody th { font-weight: 400; } }
+  @media (max-width: 520px) {
+    .proc-arriba > div { flex: 1 1 100%; }
+    .proc-periodo .select-standard { flex: 1 1 0; }
+    .proc-arriba .select-standard, .proc-arriba .mae-buscar { height: 44px; font-size: 16px; }
+    .proc-cifras { gap: 8px; }
+    .proc-cifra { min-height: 44px; padding: 8px 10px; }
+    .proc-cifra span { white-space: nowrap; }
+    .proc-cifra b { font-size: 20px; }
+    .proc-lista .btn-secondary { min-height: 44px; }
+    .proc-tabla thead { display: none; }
+    .proc-tabla, .proc-tabla tbody { display: block; min-width: 0; }
+    .proc-tabla tr { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--balances-color-borde); }
+    .proc-tabla tbody tr:last-child { border-bottom: 0; }
+    .proc-tabla tbody tr > * { padding: 0; border: 0; }
+    .proc-tabla tbody th { flex: 1 1 auto; min-width: 0; }
+    .proc-tabla .proc-ancho { display: none; }
+    .proc-tabla .proc-cel { display: block; }
+    .proc-tabla tr > :last-child { flex-shrink: 0; }
+  }
   /* ag6-11: con "reducir movimiento" no late ni gira nada */
   @media (prefers-reduced-motion: reduce) { .b-procesando, .excel-zone.highlight, .ti-loader { animation: none !important; } .excel-zone, .drop-zone, .concil-toggle { transition: none; } }
 </style>
@@ -280,6 +339,7 @@
         <div class="balances-nav-dropdown">
           <div class="balances-nav-dropdown-caja">
             <a href="#" id="menuOpcFacturas" class="on" onclick="irAVista('facturas');this.blur();return false;">Subir facturas</a>
+            <a href="#procesados-por-periodo" id="menuOpcProcesados" onclick="irAVista('procesados');this.blur();return false;">Procesados por período</a>
             <a href="#clientes-y-proveedores" id="menuOpcMaestros" onclick="irAVista('maestros');this.blur();return false;">Clientes y proveedores</a>
           </div>
         </div>
@@ -478,6 +538,29 @@
     <div id="historyList" style="max-height:280px; overflow-y:auto;"><div class="empty"><i class="ti ti-inbox"></i>Todavía no se subieron archivos</div></div>
   </div>
   </div>
+  <div id="vistaProcesados" style="display:none;">
+    <div class="card">
+      <div class="proc-arriba">
+        <div>
+          <label class="field-label" for="procMes">Período</label>
+          <div class="proc-periodo">
+            <select id="procMes" class="select-standard" onchange="cambiarPeriodoProcesados()"></select>
+            <select id="procAnio" class="select-standard" aria-label="Año" onchange="cambiarPeriodoProcesados()"></select>
+          </div>
+        </div>
+        <div class="proc-busca">
+          <label class="field-label" for="buscarProcesados">Buscar</label>
+          <input id="buscarProcesados" class="mae-buscar" type="search" placeholder="Nombre o CUIT" oninput="renderProcesados(true)" autocomplete="off">
+        </div>
+      </div>
+      <div class="proc-cifras">
+        <button type="button" class="proc-cifra" data-filtro="todos" aria-pressed="true" onclick="filtrarProcesados('todos')"><span>Todos</span><b>—</b></button>
+        <button type="button" class="proc-cifra" data-filtro="procesados" aria-pressed="false" onclick="filtrarProcesados('procesados')"><span>Procesados</span><b>—</b></button>
+        <button type="button" class="proc-cifra" data-filtro="sin" aria-pressed="false" onclick="filtrarProcesados('sin')"><span>Sin procesar</span><b>—</b></button>
+      </div>
+      <div id="listaProcesados" class="proc-lista" tabindex="0" role="region" aria-label="Clientes del período"></div>
+    </div>
+  </div>
   <div id="vistaMaestros" style="display:none;">
     <div class="card">
       <div class="mae-tabs">
@@ -523,6 +606,8 @@ const WEBHOOK = {
   // 18/11/2026: pantalla "Clientes y proveedores" (flujo "Holistor Clientes y Proveedores - TEST").
   maestros:        () => BASE_WEBHOOK + '/holistor-maestros-test',
   maestrosGuardar: () => BASE_WEBHOOK + '/holistor-maestros-guardar-test',
+  // 24/12/2026: pantalla "Procesados por período" (mismo flujo, solo lectura).
+  procesados:      () => BASE_WEBHOOK + '/holistor-procesados-test',
   prnDescargado:  () => BASE_WEBHOOK + '/holistor-prn-descargado-test',
   // 18/12/2026: facturas del cliente que están en la carpeta de entrada esperando ser procesadas (solo lectura).
   esperando: () => BASE_WEBHOOK + '/holistor-esperando-test',
@@ -1684,6 +1769,10 @@ function mostrarAlertaPopupMultiple(items) {
 // "Subir facturas" sin salir de la página, y al recargar se queda donde estaba.
 // ──────────────────────────────────────────────────────────────────────────────
 const MAESTROS_HASH = '#clientes-y-proveedores';
+const PROCESADOS_HASH = '#procesados-por-periodo';
+function _vistaDeDireccion() {
+  return location.hash === MAESTROS_HASH ? 'maestros' : location.hash === PROCESADOS_HASH ? 'procesados' : 'facturas';
+}
 let _maestros = null;              // { clientes: [...], proveedores: [...] } como lo manda el servidor
 let _pestanaMaestros = 'clientes';
 let _soloFaltan = false;           // "Solo sin actividad" / "Solo sin provincia"
@@ -1693,28 +1782,32 @@ const _tituloFacturas = document.title;
 
 // Cambia la dirección; el cambio de vista lo hace el aviso 'hashchange' (así funciona también "Atrás").
 function irAVista(vista) {
-  const destino = vista === 'maestros' ? MAESTROS_HASH : '';
+  const destino = vista === 'maestros' ? MAESTROS_HASH : vista === 'procesados' ? PROCESADOS_HASH : '';
   if ((location.hash || '') === destino) { mostrarVista(vista); return; }
   if (destino) location.hash = destino;
   else history.pushState('', document.title, location.pathname + location.search);
   mostrarVista(vista);
 }
-window.addEventListener('hashchange', () => mostrarVista(location.hash === MAESTROS_HASH ? 'maestros' : 'facturas'));
-window.addEventListener('popstate', () => mostrarVista(location.hash === MAESTROS_HASH ? 'maestros' : 'facturas'));
+window.addEventListener('hashchange', () => mostrarVista(_vistaDeDireccion()));
+window.addEventListener('popstate', () => mostrarVista(_vistaDeDireccion()));
 
 function mostrarVista(vista) {
-  const enMaestros = vista === 'maestros';
-  const vm = document.getElementById('vistaMaestros');
-  const yaEstaba = vm.style.display !== 'none';
-  document.getElementById('vistaFacturas').style.display = enMaestros ? 'none' : '';
+  const enMaestros = vista === 'maestros', enProcesados = vista === 'procesados';
+  const vm = document.getElementById('vistaMaestros'), vp = document.getElementById('vistaProcesados');
+  const yaEstaba = vm.style.display !== 'none', yaEstabaProc = vp.style.display !== 'none';
+  document.getElementById('vistaFacturas').style.display = enMaestros || enProcesados ? 'none' : '';
   vm.style.display = enMaestros ? 'block' : 'none';
-  document.getElementById('menuOpcFacturas').classList.toggle('on', !enMaestros);
-  document.getElementById('menuOpcMaestros').classList.toggle('on', enMaestros);
-  // ag5-13: la opción activa lleva aria-current="page"; la otra no.
-  document.getElementById(enMaestros ? 'menuOpcMaestros' : 'menuOpcFacturas').setAttribute('aria-current', 'page');
-  document.getElementById(enMaestros ? 'menuOpcFacturas' : 'menuOpcMaestros').removeAttribute('aria-current');
-  document.title = enMaestros ? '[TEST] Holistor — Clientes y proveedores' : _tituloFacturas;
-  { const tv = document.getElementById('tituloVista'); if (tv) tv.textContent = enMaestros ? '[TEST] Clientes y proveedores' : '[TEST] Holistor — Subir facturas'; }
+  vp.style.display = enProcesados ? 'block' : 'none';
+  // ag5-13: la opción activa lleva aria-current="page"; las otras no.
+  for (const [id, activa] of [['menuOpcFacturas', !enMaestros && !enProcesados], ['menuOpcProcesados', enProcesados], ['menuOpcMaestros', enMaestros]]) {
+    const op = document.getElementById(id);
+    op.classList.toggle('on', activa);
+    if (activa) op.setAttribute('aria-current', 'page'); else op.removeAttribute('aria-current');
+  }
+  document.title = enMaestros ? '[TEST] Holistor — Clientes y proveedores' : enProcesados ? '[TEST] Holistor — Procesados por período' : _tituloFacturas;
+  { const tv = document.getElementById('tituloVista'); if (tv) tv.textContent = enMaestros ? '[TEST] Clientes y proveedores' : enProcesados ? '[TEST] Procesados por período' : '[TEST] Holistor — Subir facturas'; }
+  if (enProcesados && !yaEstabaProc) entrarProcesados();
+  if (!enProcesados && yaEstabaProc) salirProcesados();
   if (!enMaestros) { const f = document.getElementById('modalMaestroFondo'); if (f && !f.dataset.guardando) cerrarVentana(f); }
   if (enMaestros && !yaEstaba) { window.scrollTo(0, 0); cargarMaestros(); }   // siempre trae la lista al día
   // ag2-11: al entrar, el foco va al buscador (no en pantallas táctiles: abriría el teclado).
@@ -1722,7 +1815,7 @@ function mostrarVista(vista) {
     document.getElementById('buscarMaestros').focus({ preventScroll: true });
   }
 }
-document.addEventListener('DOMContentLoaded', () => { if (location.hash === MAESTROS_HASH) window.sesionLista.then(() => mostrarVista('maestros')); });
+document.addEventListener('DOMContentLoaded', () => { if (_vistaDeDireccion() !== 'facturas') window.sesionLista.then(() => mostrarVista(_vistaDeDireccion())); });
 
 // Aviso chico abajo al centro (no corre la lista de lugar).
 function avisoMaestros(msg, tipo) {
@@ -1848,6 +1941,197 @@ function renderMaestros(volverArriba) {
   document.getElementById('cuentaMaestros').textContent =
     (lista.length !== todos.length ? `${lista.length} de ${nombreTotal}` : nombreTotal) + ' · ' + faltanTxt;
   if (volverArriba) cont.scrollTop = 0;
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// PROCESADOS POR PERÍODO (24/12/2026): qué clientes se procesaron en un período, cuántas facturas faltan y
+// cuáles son. Solo lee. La cuenta la hace la base (función facturas_periodo). Cada pedido es una ejecución de
+// n8n: se consulta al entrar, al cambiar el período, al abrir "Faltan" y al reintentar, nunca solo.
+// El período de esta pantalla es propio: no lee ni cambia el de "Subir facturas".
+// ──────────────────────────────────────────────────────────────────────────────
+const PROC_DESDE = { anio: 2026, mes: 10 };   // antes de octubre de 2026 no hay datos
+const PROC_ERROR = 'No se pudo cargar la lista. Probá de nuevo.';
+let _procesados = null;        // clientes del período elegido, ya ordenados
+let _filtroProcesados = 'todos';
+let _pedidoProcesados = 0;     // solo vale la respuesta del último pedido
+let _pedidoFaltan = 0;
+
+function _periodoProcesados() {
+  return document.getElementById('procAnio').value + '-' + document.getElementById('procMes').value.padStart(2, '0');
+}
+// Ofrece desde octubre de 2026 hasta el mes actual; si el mes quedó fuera de rango, pasa al más cercano.
+function _opcionesPeriodoProcesados(anio, mes) {
+  const hoy = new Date(), anioHoy = hoy.getFullYear(), mesHoy = hoy.getMonth() + 1;
+  const a = Math.min(Math.max(anio, PROC_DESDE.anio), anioHoy);
+  const desde = a === PROC_DESDE.anio ? PROC_DESDE.mes : 1, hasta = a === anioHoy ? mesHoy : 12;
+  const m = a !== anio ? (anio < a ? desde : hasta) : Math.min(Math.max(mes, desde), hasta);
+  let anios = '', meses = '';
+  for (let i = PROC_DESDE.anio; i <= anioHoy; i++) anios += `<option value="${i}">${i}</option>`;
+  for (let i = desde; i <= hasta; i++) meses += `<option value="${i}">${_MESES[i]}</option>`;
+  const sa = document.getElementById('procAnio'), sm = document.getElementById('procMes');
+  sa.innerHTML = anios; sa.value = String(a);
+  sm.innerHTML = meses; sm.value = String(m);
+}
+function entrarProcesados() {
+  const sa = document.getElementById('procAnio'), sm = document.getElementById('procMes');
+  if (sa.value) _opcionesPeriodoProcesados(Number(sa.value), Number(sm.value));   // al volver, sigue el período elegido
+  else {
+    const hoy = new Date(), ant = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);   // arranca en el mes anterior
+    _opcionesPeriodoProcesados(ant.getFullYear(), ant.getMonth() + 1);
+  }
+  window.scrollTo(0, 0);
+  cargarProcesados();
+  if (!(window.matchMedia && matchMedia('(hover: none)').matches)) document.getElementById('buscarProcesados').focus({ preventScroll: true });
+}
+function salirProcesados() {
+  _pedidoProcesados++; _pedidoFaltan++;   // lo que llegue tarde se descarta
+  const f = document.getElementById('modalFaltanFondo'); if (f) cerrarVentana(f);
+}
+function cambiarPeriodoProcesados() {
+  _opcionesPeriodoProcesados(Number(document.getElementById('procAnio').value), Number(document.getElementById('procMes').value));
+  cargarProcesados();
+}
+
+// Un pedido al servidor. campo: 'clientes' o 'faltantes'. Si la respuesta no es confiable, falla.
+async function _pedirProcesados(consulta, campo) {
+  const res = await fetchConTimeout(WEBHOOK.procesados() + '?' + consulta, {}, 30000);
+  if (res.status === 401 || res.status === 403) throw new Error('clave');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  if (!data || data.ok !== true || !Array.isArray(data[campo])) throw new Error('respuesta inválida');
+  return data[campo];
+}
+const _procVacio = (icono, html) => `<div class="empty"><i class="ti ti-${icono}" aria-hidden="true"></i>${html}</div>`;
+
+async function cargarProcesados() {
+  const pedido = ++_pedidoProcesados;
+  const cont = document.getElementById('listaProcesados');
+  _procesados = null;   // nunca queda a la vista la lista de otro período
+  _pintarCifrasProcesados();
+  cont.innerHTML = _procVacio('loader', 'Cargando…');
+  try {
+    const lista = await _pedirProcesados('periodo=' + encodeURIComponent(_periodoProcesados()), 'clientes');
+    if (pedido !== _pedidoProcesados) return;
+    _procesados = lista.map(c => ({
+      id: Number(c.id), cuit: c.cuit, nombre: c.nombre, ultima: c.ultima,
+      total: c.total == null ? null : Number(c.total), procesadas: Number(c.procesadas) || 0
+    })).sort((a, b) => ((b.procesadas > 0) - (a.procesadas > 0)) || String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+    renderProcesados(true);
+  } catch (e) {
+    if (pedido !== _pedidoProcesados) return;
+    // Con la clave vencida se ve la pantalla de ingreso y, al volver a entrar, se pide de nuevo sola.
+    if (e.message === 'clave') window.sesionLista.then(() => { if (pedido === _pedidoProcesados) cargarProcesados(); });
+    cont.innerHTML = e.message === 'clave'
+      ? _procVacio('lock', 'Ingresá la clave para ver la lista.')
+      : _procVacio('alert-circle', `${PROC_ERROR}<br><button type="button" class="btn-secondary" onclick="cargarProcesados()">Reintentar</button>`);
+  }
+}
+
+function filtrarProcesados(filtro) {
+  _filtroProcesados = filtro;
+  _pintarCifrasProcesados();
+  renderProcesados(true);
+}
+// Los números son del período completo: no cambian al buscar.
+function _pintarCifrasProcesados() {
+  const n = _procesados ? _procesados.filter(c => c.procesadas > 0).length : 0;
+  const valor = _procesados ? { todos: _procesados.length, procesados: n, sin: _procesados.length - n } : {};
+  document.querySelectorAll('.proc-cifra').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.filtro === _filtroProcesados ? 'true' : 'false');
+    b.querySelector('b').textContent = _procesados ? valor[b.dataset.filtro] : '—';
+  });
+}
+function _fechaProcesados(iso) {
+  const d = new Date(iso || NaN);
+  return isNaN(d) ? '—' : d.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function _filaProcesados(c) {
+  const facturas = c.total ? `${c.procesadas} de ${c.total}` : (c.procesadas ? String(c.procesadas) : '—');
+  const fecha = _fechaProcesados(c.ultima), cuit = escapeHtml(_cuitConGuiones(c.cuit)), faltan = c.total - c.procesadas;
+  let estado;
+  if (!c.procesadas) estado = '<span class="proc-estado e-gris">Sin procesar</span>';
+  else if (c.total === null) estado = '<span class="proc-estado e-error">No se pudo calcular</span>';
+  else if (faltan > 0) estado = `<button type="button" class="proc-falta" aria-haspopup="dialog" aria-label="${faltan === 1 ? 'Falta 1 factura' : `Faltan ${faltan} facturas`} de ${escapeHtml(c.nombre)}: ver la lista" onclick="abrirFaltan(${c.id}, this)"><span class="proc-estado e-falta">${faltan === 1 ? 'Falta' : 'Faltan'} ${faltan} ›</span></button>`;
+  else estado = '<span class="proc-estado e-ok">Completo</span>';
+  return `<tr><th scope="row">${escapeHtml(c.nombre)}<span class="proc-chico proc-ancho">${cuit}</span><span class="proc-chico proc-cel">${c.procesadas ? `${facturas} · ${fecha}` : cuit}</span></th>
+    <td class="num proc-ancho">${facturas}</td><td class="proc-gris proc-ancho">${fecha}</td><td>${estado}</td></tr>`;
+}
+function renderProcesados(volverArriba) {
+  if (!_procesados) return;
+  _pintarCifrasProcesados();
+  const cont = document.getElementById('listaProcesados');
+  const visible = document.getElementById('buscarProcesados').value.trim();
+  const q = _sinTildes(visible), qDig = q.replace(/[^0-9]/g, '');
+  const lista = _procesados.filter(c => (_filtroProcesados === 'todos' || (_filtroProcesados === 'procesados') === (c.procesadas > 0))
+    && (!q || _sinTildes(c.nombre).includes(q) || (qDig.length >= 3 && String(c.cuit || '').includes(qDig))));
+  if (lista.length) {
+    cont.innerHTML = `<table class="proc-tabla"><thead><tr><th scope="col" style="width:40%">Cliente</th><th scope="col" class="num" style="width:18%">Facturas</th><th scope="col" style="width:18%">Última vez</th><th scope="col" style="width:24%">Estado</th></tr></thead><tbody>${lista.map(_filaProcesados).join('')}</tbody></table>`;
+  } else if (!_procesados.length) cont.innerHTML = _procVacio('inbox', 'No hay clientes cargados');
+  else if (q) cont.innerHTML = _procVacio('search', `Ningún cliente coincide con «${escapeHtml(visible)}».`);
+  else cont.innerHTML = _procVacio('inbox', _filtroProcesados === 'procesados' ? 'No se procesó ningún cliente en este período.' : 'No quedan clientes sin procesar en este período.');
+  if (volverArriba) cont.scrollTop = 0;
+}
+
+// Tipos que el sistema no puede cargar (Generar PRN no tiene categoría de Holistor o no acepta el código).
+const _TIPOS_A_MANO = new Set([18, 51, 52, 53, 81]);
+function _comprobanteFaltante(clave) {
+  const m = String(clave || '').match(/^\d{11}-(\d+)-(\d+)-(\d+)$/);
+  let cbte = claveLegible(clave).cbte;
+  // claveLegible devuelve la clave cruda si no conoce el tipo: acá se muestra con el número de tipo.
+  if (m && cbte === String(clave)) cbte = `Comprobante ${Number(m[1])} ${m[2].padStart(5, '0')}-${m[3].padStart(8, '0')}`;
+  return { cbte, aMano: !!m && _TIPOS_A_MANO.has(Number(m[1])) };
+}
+function _totalFaltante(total, moneda) {
+  const t = String(total == null ? '' : total).trim(), n = Number(t);
+  if (!t || !Number.isFinite(n)) return t;
+  return (moneda === 'USD' ? 'USD ' : '$ ') + formatoImporte(n);
+}
+function _filaFaltante(x) {
+  const c = _comprobanteFaltante(x.clave), fecha = escapeHtml(x.fecha), emisor = escapeHtml(x.emisor);
+  const cbte = escapeHtml(c.cbte) + (c.aMano ? '<span class="proc-chico">Se carga a mano</span>' : '');
+  return `<tr><td class="proc-gris proc-ancho">${fecha}</td><td class="proc-ancho">${cbte}</td>
+    <th scope="row">${emisor}<span class="proc-chico proc-cel">${cbte}</span><span class="proc-chico proc-cel">${fecha}</span></th>
+    <td class="num">${escapeHtml(_totalFaltante(x.total, x.moneda))}</td></tr>`;
+}
+function abrirFaltan(id, boton) {
+  const cliente = (_procesados || []).find(c => c.id === id);
+  if (!cliente || document.getElementById('modalFaltanFondo')) return;
+  if (boton) boton.focus({ preventScroll: true });   // al cerrar, el foco vuelve acá (Safari no enfoca los botones al tocarlos)
+  const periodo = _periodoProcesados();
+  const fondo = crearFondoVentana('modalFaltanFondo', 9998);
+  fondo.innerHTML = `<div class="card falt-caja">
+      <div class="falt-cabeza"><div style="min-width:0;"><h2 id="faltanTitulo">Facturas que faltan</h2>
+        <span class="proc-chico">${escapeHtml(cliente.nombre)} · ${escapeHtml(periodoLegible(periodo))}</span></div>
+        <button type="button" class="falt-cerrar" aria-label="Cerrar" title="Cerrar"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+      <div id="faltanCuerpo" class="proc-lista falt-cuerpo" tabindex="0" role="region" aria-labelledby="faltanTitulo"></div></div>`;
+  document.body.appendChild(fondo);
+  const cerrar = () => { _pedidoFaltan++; cerrarVentana(fondo); };
+  const btn = fondo.querySelector('.falt-cerrar');
+  btn.addEventListener('click', cerrar);
+  fondo.addEventListener('click', e => { if (e.target === fondo) cerrar(); });
+  prepararVentana(fondo, { titulo: 'faltanTitulo', inicial: btn, alEscape: cerrar });
+  cargarFaltan(cliente.cuit, periodo);
+}
+async function cargarFaltan(cuit, periodo) {
+  const pedido = ++_pedidoFaltan;
+  const cuerpo = document.getElementById('faltanCuerpo'), titulo = document.getElementById('faltanTitulo');
+  cuerpo.innerHTML = _procVacio('loader', 'Cargando…');
+  try {
+    const lista = await _pedirProcesados(`periodo=${encodeURIComponent(periodo)}&cuit=${encodeURIComponent(cuit)}`, 'faltantes');
+    if (pedido !== _pedidoFaltan) return;
+    // El número sale de esta lista, que es la más nueva.
+    titulo.textContent = !lista.length ? 'No faltan facturas' : lista.length === 1 ? 'Falta 1 factura' : `Faltan ${lista.length} facturas`;
+    cuerpo.innerHTML = lista.length
+      ? `<table class="proc-tabla"><thead><tr><th scope="col" style="width:17%">Fecha</th><th scope="col" style="width:35%">Comprobante</th><th scope="col" style="width:26%">Emisor</th><th scope="col" class="num" style="width:22%">Total</th></tr></thead><tbody>${lista.map(_filaFaltante).join('')}</tbody></table>`
+      : _procVacio('circle-check', 'Ya están todas procesadas.');
+  } catch (e) {
+    if (pedido !== _pedidoFaltan) return;
+    if (e.message === 'clave') window.sesionLista.then(() => { if (pedido === _pedidoFaltan) cargarFaltan(cuit, periodo); });
+    cuerpo.innerHTML = e.message === 'clave'
+      ? _procVacio('lock', 'Ingresá la clave para ver la lista.')
+      : _procVacio('alert-circle', `${PROC_ERROR}<br><button type="button" class="btn-secondary">Reintentar</button>`);
+    const b = cuerpo.querySelector('button'); if (b) b.addEventListener('click', () => cargarFaltan(cuit, periodo));
+  }
 }
 
 // Ventana para editar (mismo estilo que la de "Factura sin rubro").
@@ -5941,7 +6225,7 @@ function initApp() {
   document.getElementById('selAnio').value = anioAnt;
   actualizarPeriodo();
   resetProcesoUX();
-  if (location.hash !== MAESTROS_HASH) document.getElementById('menuOpcFacturas').setAttribute('aria-current', 'page');   // ag5-13
+  if (_vistaDeDireccion() === 'facturas') document.getElementById('menuOpcFacturas').setAttribute('aria-current', 'page');   // ag5-13
 }
 
 

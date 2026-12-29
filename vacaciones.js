@@ -135,5 +135,20 @@ function vacacionesMostrar() {
   vacacionesEl('aviso').hidden = !avisos.length; vacacionesEl('aviso').textContent = avisos.join('\n');
 }
 
+// Pone las barras de la fecha mientras se escribe. Al borrar o corregir en el medio no toca nada.
+function vacacionesBarras(e) {
+  const campo = e.target, texto = campo.value;
+  if ((e.inputType || '').startsWith('delete') || campo.selectionStart !== texto.length || /^\d{4}\D/.test(texto)) return;
+  let fecha = '', parte = 0, largo = 0;
+  for (const c of texto) {
+    const digito = c >= '0' && c <= '9';
+    if (parte < 2 && largo > 0 && (!digito || largo === 2)) { fecha += '/'; parte++; largo = 0; }
+    if (digito && largo < 4) { fecha += c; largo++; }
+  }
+  if (parte < 2 && largo === 2) fecha += '/';
+  if (fecha !== texto) campo.value = fecha;
+}
+
+for (const id of ['ingreso', 'inicio']) vacacionesEl(id).addEventListener('input', vacacionesBarras);
 for (const id of ['ingreso', 'anio', 'semana', 'faltas', 'inicio', 'sueldo']) vacacionesEl(id).addEventListener('input', vacacionesMostrar);
 for (const id of ['ingreso', 'inicio', 'sueldo']) vacacionesEl(id).addEventListener('blur', () => setTimeout(vacacionesMostrar));

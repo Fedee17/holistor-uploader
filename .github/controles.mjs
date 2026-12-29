@@ -41,7 +41,7 @@ for (const f of deTexto) {
 }
 
 // 3. Las páginas reales no pueden apuntar a prueba.
-const reales = archivos.filter(f => /^(index\.html|sesion\.js|(balances|monitor|monitor-clientes|recibos|vacaciones)\.(html|js)|tabla-datos\.(html|js))$/.test(f));
+const reales = archivos.filter(f => /^(index\.html|sesion\.js|(balances|monitor|monitor-clientes|recibos)\.(html|js)|tabla-datos\.(html|js))$/.test(f));
 const deTest = [
   ['webhook de prueba', /\/[a-z0-9-]+-test(-v\d+)?(?=['"`/?])/],
   ['dirección local', /localhost|127\.0\.0\.1/],
@@ -49,6 +49,7 @@ const deTest = [
   ['marca [TEST]', /\[TEST\]/],
   ['barra de prueba', /test-banner/],
 ];
+reales.push(...archivos.filter(f => /^vacaciones\.(html|js)$/.test(f)));
 for (const f of reales) {
   const t = leer(f);
   for (const [nombre, re] of deTest) {

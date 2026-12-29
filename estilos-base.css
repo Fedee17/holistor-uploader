@@ -1,5 +1,5 @@
-/* Estilos compartidos por las 7 páginas del panel (Facturas index/index-test, balances, tabla-datos,
-   monitor, monitor-clientes y recibos).
+/* Estilos compartidos por las 8 páginas del panel (Facturas index/index-test, balances, tabla-datos,
+   monitor, monitor-clientes, recibos y vacaciones).
    Acá viven los tokens (colores, fuentes, radio), la barra superior, las notas/mensajes, las tarjetas de aviso
    y los chips de banco. Lo propio de cada página queda en su CSS (balances.css, monitor.css, …) o, en Facturas,
    en su <style>. Se carga con versión (?v=…): al cambiar este archivo, subir la marca en todas las páginas. */
@@ -208,6 +208,11 @@ body {
   padding-top: 0.5rem;
   min-width: 180px;
   z-index: 30;
+}
+
+/* Calculadoras está al final del menú: con el ancho mínimo se salía por la derecha. */
+.balances-nav-dropdown.balances-nav-dropdown-angosto {
+  min-width: 0;
 }
 
 .balances-nav-item:hover .balances-nav-dropdown,

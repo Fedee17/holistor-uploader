@@ -1103,7 +1103,10 @@ async function marcarPrnDescargado(cuitClic, perClic) {
     if (!res.ok || data.ok === false) {
       logProceso(`No se pudo marcar el PRN como descargado (${data.mensaje || 'HTTP ' + res.status}).`);
       avisarPrnNoMarcado(data.mensaje || 'el servidor respondió con un error');
-    } else _copia.descargado = true;
+    } else {
+      _copia.descargado = true;
+      if (EN_COPIA) window.parent.prnBajadoEnLista(cuit, per);
+    }
   } catch (err) {
     logProceso(`No se pudo marcar el PRN como descargado (${err.message}).`);
     avisarPrnNoMarcado(textoError(err));
@@ -1118,6 +1121,11 @@ function ocultarCartelPrn() {
   _prnConsultaSeq++;
   const box = document.getElementById('prnListo');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
+
+// 29/12/2026: el PRN se bajó desde la lista de abajo: si el formulario tiene elegido ese cliente y período, saca el cartel viejo.
+function prnBajadoEnLista(cuit, per) {
+  if (clienteSeleccionado && clienteSeleccionado.cuit === cuit && periodoStr() === per) ocultarCartelPrn();
 }
 
 function mostrarCartelPrn(data) {

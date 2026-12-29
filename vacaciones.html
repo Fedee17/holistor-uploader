@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estudio Riorda — Vacaciones</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="estilos-base.css?v=20261224">
+  <link rel="stylesheet" href="vacaciones.css?v=20261229">
+  <script src="sesion.js?v=20261217"></script>
+</head>
+<body>
+  <a href="#contenido" class="saltar">Ir al contenido</a>
+
+  <header class="balances-header">
+    <h1>Vacaciones</h1>
+    <nav class="balances-nav">
+      <div class="balances-nav-item">
+        <a href="index.html">Facturas <span aria-hidden="true">▾</span></a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="index.html">Subir facturas</a>
+            <a href="index.html#clientes-y-proveedores">Clientes y proveedores</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="balances.html">Balances bancarios <span aria-hidden="true">▾</span></a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="balances.html">Cargar resúmenes</a>
+            <a href="tabla-datos.html">Saldos por cuenta</a>
+          </div>
+        </div>
+      </div>
+      <div class="balances-nav-item">
+        <a href="monitor.html">Monitor de topes <span aria-hidden="true">▾</span></a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="monitor.html">Control de topes</a>
+            <a href="monitor-clientes.html">Clientes del monitor</a>
+          </div>
+        </div>
+      </div>
+      <a href="recibos.html">Recibos de sueldo</a>
+      <div class="balances-nav-item">
+        <a href="vacaciones.html" aria-current="true">Calculadoras <span aria-hidden="true">▾</span></a>
+        <div class="balances-nav-dropdown">
+          <div class="balances-nav-dropdown-caja">
+            <a href="vacaciones.html" class="balances-nav-activa" aria-current="page">Vacaciones</a>
+          </div>
+        </div>
+      </div>
+      <a href="#" class="sesion-salir">Salir</a>
+    </nav>
+  </header>
+
+  <main class="vacaciones-main" id="contenido">
+    <section class="vacaciones-card">
+      <div class="vacaciones-campos">
+        <div class="vacaciones-campo"><label for="vacaciones-ingreso">Fecha de ingreso</label><input type="text" inputmode="numeric" id="vacaciones-ingreso" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" aria-describedby="vacaciones-mensaje" autofocus></div>
+        <div class="vacaciones-campo"><label for="vacaciones-anio">Vacaciones del año</label><select id="vacaciones-anio"></select></div>
+        <div class="vacaciones-campo"><label for="vacaciones-semana">Trabaja</label><select id="vacaciones-semana"><option value="5">Lunes a viernes</option><option value="6">Lunes a sábado</option></select></div>
+        <div class="vacaciones-campo"><label for="vacaciones-faltas">Faltas y licencias sin goce</label><input type="text" inputmode="numeric" id="vacaciones-faltas" value="0" maxlength="3" aria-describedby="vacaciones-ayuda vacaciones-mensaje">
+          <p id="vacaciones-ayuda" class="balances-nota vacaciones-ayuda">Días del año. Enfermedad, accidente y licencias de ley no se descuentan.</p></div>
+        <div class="vacaciones-campo"><label for="vacaciones-inicio">Primer día de vacaciones <span class="vacaciones-opc">(opcional)</span></label><input type="text" inputmode="numeric" id="vacaciones-inicio" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" aria-describedby="vacaciones-mensaje"></div>
+        <div class="vacaciones-campo"><label for="vacaciones-sueldo">Sueldo bruto mensual <span class="vacaciones-opc">(opcional)</span></label><input type="text" inputmode="decimal" id="vacaciones-sueldo" maxlength="18" autocomplete="off" aria-describedby="vacaciones-ayuda-s vacaciones-mensaje">
+          <p id="vacaciones-ayuda-s" class="balances-nota vacaciones-ayuda">Con adicionales fijos. Comisiones y horas extras no están incluidas.</p></div>
+      </div>
+      <p id="vacaciones-mensaje" class="balances-mensaje balances-mensaje-error vacaciones-mensaje" role="alert" hidden></p>
+    </section>
+    <section class="vacaciones-card" aria-live="polite">
+      <p id="vacaciones-vacio" class="balances-nota">Cargá la fecha de ingreso para ver los días.</p>
+      <div id="vacaciones-resultado" hidden>
+        <p class="vacaciones-dias"><span id="vacaciones-dias"></span> <small id="vacaciones-unidad"></small></p>
+        <dl class="vacaciones-detalle">
+          <dt id="vacaciones-ant-et"></dt><dd id="vacaciones-ant"></dd>
+          <dt id="vacaciones-trab-et"></dt><dd id="vacaciones-trab"></dd>
+          <dt>Cómo sale</dt><dd id="vacaciones-regla"></dd>
+        </dl>
+        <dl id="vacaciones-bloque-fechas" class="vacaciones-detalle" hidden>
+          <dt>Último día</dt><dd id="vacaciones-fin"></dd>
+          <dt>Vuelve a trabajar</dt><dd id="vacaciones-vuelta"></dd>
+        </dl>
+        <dl id="vacaciones-bloque-importe" class="vacaciones-detalle" hidden>
+          <dt>Pago por vacaciones</dt><dd><strong id="vacaciones-total"></strong></dd>
+          <dt>Valor del día (÷ 25)</dt><dd id="vacaciones-valor"></dd>
+          <dt>Plus vacacional</dt><dd id="vacaciones-plus"></dd>
+        </dl>
+        <p id="vacaciones-aviso" class="balances-mensaje balances-mensaje-alerta vacaciones-aviso" hidden></p>
+      </div>
+    </section>
+    <p class="balances-nota">No calcula vacaciones no gozadas al egreso. No sirve para casas particulares, temporada, reingresos, menores de 18 ni jornadas de pocos días por semana. Si el convenio da más días, vale el convenio.</p>
+  </main>
+
+  <script src="vacaciones.js?v=20261229"></script>
+</body>
+</html>

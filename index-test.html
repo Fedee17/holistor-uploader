@@ -864,6 +864,11 @@ function renderPanelRubros() {
   chip.innerHTML = `<i class="ti ti-alert-triangle" style="color:var(--balances-color-alerta);"></i> ${sinElegir.length} sin rubro`;
   if (sinElegir.some(k => !_rubroAvisadas.has(k)) && !document.getElementById('modalRubrosFondo')) abrirVentanaRubros();
 }
+// 29/12/2026: nota que cita una factura que no está en el sistema: se elige el rubro con el que se cargó en Holistor.
+function textoCita(cita) {
+  const varias = String(cita).includes(',');
+  return `Cita ${varias ? 'las facturas' : 'la factura'} <b>${escapeHtml(String(cita))}</b>, que no ${varias ? 'están' : 'está'} en el sistema. Elegí el rubro con el que ${varias ? 'las' : 'la'} cargaste en Holistor.`;
+}
 function abrirVentanaRubros() {
   const previa = document.getElementById('modalRubrosFondo'); if (previa) cerrarVentana(previa);
   const lista = [..._pendRubro.values()].filter(x => !_rubroElegido.has(String(x.k)));
@@ -890,12 +895,13 @@ function abrirVentanaRubros() {
     const desc = [x.comprobante, x.pdf ? _sinPrefijoCuit(x.pdf) : '', x.descripcion, x.sin_linea ? 'carga manual' : ''].filter(Boolean).map(v => escapeHtml(String(v))).join(' · ');
     fondo.innerHTML = `<div class="card" style="max-width:460px;width:100%;padding:0;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.3);">
       <div style="padding:1.25rem 1.25rem .25rem;display:flex;justify-content:space-between;align-items:baseline;">
-        <b style="font-size:14px;" id="modalRubrosTitulo">Factura sin rubro</b>${lista.length > 1 ? `<span style="font-size:12px;color:var(--balances-color-texto-secundario);">${i + 1} de ${lista.length}</span>` : ''}
+        <b style="font-size:14px;" id="modalRubrosTitulo">${x.cita ? 'Nota sin rubro' : 'Factura sin rubro'}</b>${lista.length > 1 ? `<span style="font-size:12px;color:var(--balances-color-texto-secundario);">${i + 1} de ${lista.length}</span>` : ''}
       </div>
       <div style="padding:.75rem 1.25rem 0;">
         <div style="font-size:15px;font-weight:600;">${escapeHtml(x.proveedor || '')}</div>
         <div style="font-size:14px;margin:2px 0 8px;">$ ${escapeHtml(formatoImporte(x.total))}</div>
         ${desc ? `<div style="font-size:12px;color:var(--balances-color-texto-secundario);margin-bottom:14px;overflow-wrap:anywhere;">${desc}</div>` : ''}
+        ${x.cita ? `<div style="font-size:13px;line-height:1.45;margin-bottom:12px;overflow-wrap:anywhere;">${textoCita(x.cita)}</div>` : ''}
         <select id="selRubroVentana" aria-label="Rubro" style="width:100%;padding:8px 10px;border:1px solid var(--balances-color-borde);border-radius:8px;background:var(--balances-color-superficie);color:var(--balances-color-texto);font-size:14px;"><option value="">Elegir rubro</option>${opciones}</select>
       </div>
       <div style="padding:1.25rem;display:flex;gap:8px;">
